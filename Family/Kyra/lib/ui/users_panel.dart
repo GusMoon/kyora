@@ -12,9 +12,12 @@ import 'settings_rows.dart';
 /// vieron), su rol y si ya verificaron su código. Desde aquí se **crea** una cuenta (nombre y contraseña, sin correo) y se le entrega su código
 /// de 6 dígitos, y se cambia el rol, se pide un código nuevo o se quita el acceso.
 class UsersPanel extends StatelessWidget {
-  const UsersPanel({super.key, required this.controller, this.now});
+  const UsersPanel({super.key, required this.controller, this.now, this.shrinkWrap = false});
 
   final UsersController controller;
+
+  /// Del alto de su contenido, sin desplazarse por sí mismo (dentro de algo que ya se desplaza, como Configuración con CyberKyora).
+  final bool shrinkWrap;
 
   /// El reloj (en las pruebas, uno fijo).
   final DateTime Function()? now;
@@ -27,6 +30,8 @@ class UsersPanel extends StatelessWidget {
       builder: (context, _) {
         final entries = controller.entries;
         return ListView(
+          shrinkWrap: shrinkWrap,
+          physics: shrinkWrap ? const NeverScrollableScrollPhysics() : null,
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
           children: [
             Padding(

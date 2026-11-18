@@ -54,6 +54,8 @@ import 'ui/widgets/app_backdrop.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // el estilo Cyber (fondo de cuadros, letra condensada + mono, transiciones que corren) es solo de KyraAdmin; KyraFamily sigue igual
+  useCyberStyle(AppFlavor.current == AppFlavor.admin);
   if (!AppConfig.isConfigured) {
     runApp(const _MissingConfigApp());
     return;

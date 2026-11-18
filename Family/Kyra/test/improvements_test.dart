@@ -314,11 +314,12 @@ void main() {
       await tester.pump();
     }
 
-    testWidgets('con su backend, el menú circular ofrece «Mejoras» y se llega a ella', (tester) async {
+    testWidgets('con su backend, Configuración ofrece «Mejoras» (ya no el menú circular) y se llega a ella', (tester) async {
       final backend = FakeImprovementBackend()..rows['a'] = _item('a', 'Calendario', functions: 'Vista');
       await openApp(tester, improvements: backend);
-      expect(await menuOptions(tester), contains('improvements'));
-      await goToSection(tester, 'improvements');
+      expect(await menuOptions(tester), isNot(contains('improvements')));
+      expect(await settingsTiles(tester), contains('improvements'));
+      await openFromSettings(tester, 'improvements');
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
       await tester.pumpAndSettle();
       expect(find.byType(ImprovementsPage), findsOneWidget);
@@ -328,6 +329,7 @@ void main() {
     testWidgets('sin backend no hay sección de mejoras', (tester) async {
       await openApp(tester);
       expect(await menuOptions(tester), isNot(contains('improvements')));
+      expect(await settingsTiles(tester), isNot(contains('improvements')));
     });
 
     testWidgets('si la sesión caduca no llama a Supabase: lo explica y deja reintentar', (tester) async {
@@ -337,7 +339,7 @@ void main() {
       account.expire(); // el administrador sigue dentro (no cerró sesión), pero ya no hay sesión con el servidor
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
       await tester.pump();
-      await goToSection(tester, 'improvements');
+      await openFromSettings(tester, 'improvements');
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('imp-error')), findsOneWidget);

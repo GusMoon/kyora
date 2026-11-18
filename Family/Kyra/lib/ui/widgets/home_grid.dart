@@ -1,12 +1,16 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../data/system_info.dart';
 import '../../state/system_controller.dart';
 import '../../state/weather_controller.dart';
 import '../../theme.dart';
 import '../../util/format.dart';
+import '../cyber/cyber_cell.dart';
+import '../cyber/cyber_grid.dart';
 import 'cyber_panel.dart';
 import 'cut_border.dart';
 import 'hack_text.dart';
@@ -20,7 +24,7 @@ import 'weather_detail.dart';
 /// **Tocar la hora** ([onOpenTime]) o **el clima** ([onOpenWeather]) no agranda la tesela: la pantalla de Inicio (`HomePage`) disuelve el
 /// tablero y enseña esa información a pantalla completa, sin marco, directamente sobre el fondo.
 class HomeGrid extends StatelessWidget {
-  const HomeGrid({super.key, required this.now, this.weather, this.system, this.onNeedCity, this.onOpenTime, this.onOpenWeather});
+  const HomeGrid({super.key, required this.now, this.weather, this.system, this.onNeedCity, this.onOpenTime, this.onHoldTime, this.onOpenWeather});
 
   final DateTime now;
 
@@ -36,6 +40,12 @@ class HomeGrid extends StatelessWidget {
   /// Se toca la hora: abre la agenda a pantalla completa. Sin esto la hora no se toca.
   final VoidCallback? onOpenTime;
 
+  /// Se **mantiene pulsada** la hora un instante ([holdTime]): abre el reloj. Sin esto la hora no responde a mantenerla.
+  final VoidCallback? onHoldTime;
+
+  /// Lo poco que hay que mantener pulsada la hora para abrir el reloj (casi inmediato).
+  static const holdTime = Duration(milliseconds: 120);
+
   /// Se toca el clima ya cargado: abre el detalle a pantalla completa. Sin esto se abre el detalle en un panel flotante.
   final VoidCallback? onOpenWeather;
 
@@ -46,8 +56,12 @@ class HomeGrid extends StatelessWidget {
   /// El tablero mide dos filas y el hueco.
   static const collapsedHeight = rowHeight * 2 + gap;
 
+  /// El hueco entre el tablero y lo que va debajo: con el estilo Cyber no hay (los paneles se tocan, como los cuadros del fondo).
+  static double get spacing => cyberStyle ? 0 : gap;
+
   @override
   Widget build(BuildContext context) {
+    if (cyberStyle) return _cyber();
     return LayoutBuilder(
       builder: (context, box) {
         final cw = (box.maxWidth - gap) / 2; // ancho de una celda de la cuadrícula
@@ -62,10 +76,38 @@ class HomeGrid extends StatelessWidget {
           child: Stack(
             clipBehavior: Clip.none,
             children: [
-              panel(Rect.fromLTWH(0, 0, cw, rowHeight), 0, MotionEdge.left, _TimeTile(now: now, onTap: onOpenTime)),
+              panel(Rect.fromLTWH(0, 0, cw, rowHeight), 0, MotionEdge.left, _TimeTile(now: now, onTap: onOpenTime, onHold: onHoldTime)),
               panel(Rect.fromLTWH(cw + gap, 0, cw, rowHeight), 1, MotionEdge.right, _WeatherTile(controller: weather, onNeedCity: onNeedCity, onOpen: onOpenWeather)),
               panel(Rect.fromLTWH(0, rowHeight + gap, cw, rowHeight), 2, MotionEdge.left, _SystemTile(controller: system)),
               panel(Rect.fromLTWH(cw + gap, rowHeight + gap, cw, rowHeight), 3, MotionEdge.right, _QuickTile(controller: system)),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  /// El estilo Cyber: cada panel ocupa **2 × 2 cuadros** de la retícula del fondo (`CyberGrid`), sin hueco entre ellos, así el tablero es
+  /// parte del fondo. El tablero va con el margen de la retícula, de modo que su ancho son justo sus columnas.
+  Widget _cyber() {
+    return LayoutBuilder(
+      builder: (context, box) {
+        final side = box.maxWidth / CyberGrid.defaultColumns * 2; // un panel: dos cuadros de lado
+        Widget panel(Rect rect, int order, MotionEdge edge, Widget child) => Positioned.fromRect(
+          rect: rect,
+          child: FlyIn(edge: edge, order: order, child: CyberCell(child: child)),
+        );
+
+        return SizedBox(
+          key: const Key('home-grid'),
+          height: side * 2,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              panel(Rect.fromLTWH(0, 0, side, side), 0, MotionEdge.left, _TimeTile(now: now, onTap: onOpenTime, onHold: onHoldTime)),
+              panel(Rect.fromLTWH(side, 0, side, side), 1, MotionEdge.right, _WeatherTile(controller: weather, onNeedCity: onNeedCity, onOpen: onOpenWeather)),
+              panel(Rect.fromLTWH(0, side, side, side), 2, MotionEdge.left, _SystemTile(controller: system)),
+              panel(Rect.fromLTWH(side, side, side, side), 3, MotionEdge.right, _QuickTile(controller: system)),
             ],
           ),
         );
@@ -76,13 +118,17 @@ class HomeGrid extends StatelessWidget {
 
 /// La cabecera técnica de un panel: un código corto en mono y el icono.
 class _TileHeader extends StatelessWidget {
-  const _TileHeader(this.code, {this.glyph});
+  const _TileHeader(this.code, {required this.index, this.glyph});
 
   final String code;
+
+  /// Su número en el tablero (`01`), para el estilo Cyber.
+  final String index;
   final PixelGlyph? glyph;
 
   @override
   Widget build(BuildContext context) {
+    if (cyberStyle) return CyberHeader(index: index, code: code.replaceAll('::', '.'), glyph: glyph);
     final c = context.colors;
     return Row(
       children: [
@@ -95,10 +141,13 @@ class _TileHeader extends StatelessWidget {
 
 /// La hora (con su fecha). Con [onTap] se puede tocar: abre la agenda a pantalla completa.
 class _TimeTile extends StatelessWidget {
-  const _TimeTile({required this.now, this.onTap});
+  const _TimeTile({required this.now, this.onTap, this.onHold});
 
   final DateTime now;
   final VoidCallback? onTap;
+
+  /// Mantenerla pulsada (un instante, [HomeGrid.holdTime]): abre el reloj.
+  final VoidCallback? onHold;
 
   @override
   Widget build(BuildContext context) {
@@ -108,7 +157,7 @@ class _TimeTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _TileHeader('SYS::TIME', glyph: onTap == null ? null : PixelGlyphs.calendar),
+          _TileHeader('SYS::TIME', index: '01', glyph: onTap == null ? null : PixelGlyphs.calendar),
           const Spacer(),
           FittedBox(
             fit: BoxFit.scaleDown,
@@ -120,11 +169,29 @@ class _TimeTile extends StatelessWidget {
         ],
       ),
     );
-    if (onTap == null) return body;
+    if (onTap == null && onHold == null) return body;
+    final hold = onHold;
     return Semantics(
       button: true,
       label: 'Abrir la agenda: tareas, hábitos y recordatorios',
-      child: GestureDetector(key: const Key('home-time-tile'), behavior: HitTestBehavior.opaque, onTap: onTap, child: body),
+      onLongPressHint: hold == null ? null : 'abrir el reloj',
+      child: RawGestureDetector(
+        key: const Key('home-time-tile'),
+        behavior: HitTestBehavior.opaque,
+        gestures: {
+          if (onTap != null) TapGestureRecognizer: GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(TapGestureRecognizer.new, (r) => r.onTap = onTap),
+          // casi inmediato: basta un instante, no el medio segundo de siempre
+          if (hold != null)
+            LongPressGestureRecognizer: GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
+              () => LongPressGestureRecognizer(duration: HomeGrid.holdTime),
+              (r) => r.onLongPress = () {
+                unawaited(HapticFeedback.selectionClick());
+                hold();
+              },
+            ),
+        },
+        child: body,
+      ),
     );
   }
 }
@@ -142,7 +209,7 @@ class _WeatherTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final controller = this.controller;
-    if (controller == null) return const Padding(padding: EdgeInsets.all(14), child: _TileHeader('ENV::WEATHER'));
+    if (controller == null) return const Padding(padding: EdgeInsets.all(14), child: _TileHeader('ENV::WEATHER', index: '02'));
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
@@ -168,10 +235,14 @@ class _WeatherTile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _TileHeader('ENV::WEATHER', glyph: weather == null ? PixelGlyphs.cloud : pixelWeatherGlyph(weather.code)),
+                _TileHeader('ENV::WEATHER', index: '02', glyph: weather == null ? PixelGlyphs.cloud : pixelWeatherGlyph(weather.code)),
                 const Spacer(),
                 if (weather != null)
-                  Text('${weather.temperature.round()}°', key: const Key('home-weather-temp'), style: display(size: 40, color: c.ink, weight: FontWeight.w500).copyWith(height: 1)),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text('${weather.temperature.round()}°', key: const Key('home-weather-temp'), maxLines: 1, style: display(size: 40, color: c.ink, weight: FontWeight.w500).copyWith(height: 1)),
+                  ),
                 const SizedBox(height: 4),
                 HackText(line, textKey: const Key('home-weather-text'), order: 2, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: monoFont, fontSize: 15, color: needsCity ? c.accent : c.dim)),
                 if (weather != null)
@@ -226,7 +297,7 @@ class _SystemTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const _TileHeader('SYS::STATUS'),
+          const _TileHeader('SYS::STATUS', index: '03'),
           const Spacer(),
           _Meter(key: const Key('home-battery'), label: 'BAT', value: s?.battery == null ? null : s!.battery! / 100, text: s?.battery == null ? '--' : '${s!.battery}%${s.charging ? '+' : ''}'),
           const SizedBox(height: 5),
@@ -271,7 +342,7 @@ class _Meter extends StatelessWidget {
         Row(
           children: [
             for (var i = 0; i < segments; i++)
-              Expanded(child: Container(height: 6, margin: const EdgeInsets.only(right: 2), color: i < lit ? c.accent : c.accent.withValues(alpha: 0.16))),
+              Expanded(child: Container(height: cyberStyle ? 4 : 6, margin: EdgeInsets.only(right: cyberStyle ? 1.5 : 2), color: i < lit ? c.accent : c.accent.withValues(alpha: 0.16))),
           ],
         ),
       ],
@@ -288,11 +359,11 @@ class _QuickTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final controller = this.controller;
     Widget body(SystemStats? s) => Padding(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+      padding: cyberStyle ? const EdgeInsets.fromLTRB(12, 10, 12, 10) : const EdgeInsets.fromLTRB(12, 12, 12, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const _TileHeader('NET::LINK'),
+          const _TileHeader('NET::LINK', index: '04'),
           const Spacer(),
           _QuickButton(
             key: const Key('quick-wifi'),
@@ -302,7 +373,7 @@ class _QuickTile extends StatelessWidget {
             onTap: controller == null ? null : () => unawaited(controller.openWifi()),
             onLongPress: controller == null ? null : () => unawaited(controller.openNetworkSettings()),
           ),
-          const SizedBox(height: 6),
+          SizedBox(height: cyberStyle ? 4 : 6),
           _QuickButton(
             key: const Key('quick-data'),
             icon: Icons.signal_cellular_alt_rounded,
@@ -312,7 +383,7 @@ class _QuickTile extends StatelessWidget {
             onTap: controller == null ? null : () => unawaited(controller.openInternetPanel()),
             onLongPress: controller == null ? null : () => unawaited(controller.openMobileData()),
           ),
-          const SizedBox(height: 6),
+          SizedBox(height: cyberStyle ? 4 : 6),
           _QuickButton(
             key: const Key('quick-bluetooth'),
             icon: Icons.bluetooth_rounded,
@@ -352,7 +423,7 @@ class _QuickButton extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         onLongPress: onLongPress,
-        child: Container(
+        child: cyberStyle ? _cyber(c, lit) : Container(
           height: 34,
           padding: const EdgeInsets.symmetric(horizontal: 10),
           decoration: cutDecoration(color: lit ? c.accent.withValues(alpha: 0.22) : Colors.black.withValues(alpha: 0.3), edge: lit ? c.accent : c.edge, cut: 8),
@@ -365,6 +436,27 @@ class _QuickButton extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  /// El estilo Cyber: una barra de filo fino; encendida, llena del acento con el texto encima (como «ALL SYSTEMS OPERATIONAL»).
+  Widget _cyber(KyoraColors c, bool lit) {
+    final ink = lit ? c.onAccent : c.ink;
+    return Container(
+      height: 32,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      decoration: BoxDecoration(
+        color: lit ? c.accent : Colors.black.withValues(alpha: 0.25),
+        border: Border.all(color: lit ? c.accent : Colors.white.withValues(alpha: 0.18)),
+      ),
+      child: Row(
+        children: [
+          LcdIcon(icon, size: 18, color: lit ? c.onAccent : c.dim),
+          const SizedBox(width: 8),
+          Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.clip, style: TextStyle(fontFamily: monoFont, fontSize: 15, letterSpacing: 1, color: ink))),
+          Text(on == null ? '--' : (lit ? 'ON' : 'OFF'), key: Key('$label-state'), style: TextStyle(fontFamily: monoFont, fontSize: 15, fontWeight: FontWeight.w700, color: lit ? c.onAccent : c.dim)),
+        ],
       ),
     );
   }

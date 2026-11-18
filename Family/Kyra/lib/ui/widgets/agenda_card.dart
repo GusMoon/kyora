@@ -104,7 +104,7 @@ class AgendaCard extends StatelessWidget {
                               item.title,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontFamily: appFont, fontSize: 17, fontWeight: FontWeight.w600, height: 1.2, color: item.done ? c.dim : c.ink, decoration: item.done ? TextDecoration.lineThrough : null),
+                              style: TextStyle(fontFamily: bodyFont, fontSize: 17, fontWeight: FontWeight.w600, height: 1.2, color: item.done ? c.dim : c.ink, decoration: item.done ? TextDecoration.lineThrough : null),
                             ),
                           ),
                           Icon(Icons.chevron_right_rounded, color: c.dim, size: 24),

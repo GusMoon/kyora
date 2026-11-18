@@ -42,6 +42,7 @@ Widget _entryIcon(RadialEntry entry, double size, Color color, {Key? key, Color?
       child: ScanlineAppIcon(
         bytes: entry.image!,
         size: size,
+        lines: !cyberStyle, // CyberKyora: el icono tal cual, con su diseño original
         errorBuilder: (_, _, _) =>
             LcdIcon(Icons.apps_rounded, size: size, color: color),
       ),

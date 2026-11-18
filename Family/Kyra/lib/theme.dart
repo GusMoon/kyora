@@ -180,23 +180,47 @@ extension KyoraColorsContext on BuildContext {
 const appFont = 'Space Grotesk';
 const monoFont = 'IBM Plex Mono';
 
+/// La letra de los títulos y cifras grandes con el estilo Cyber: condensada (la misma de KyraFamily).
+const displayFont = 'Bebas Neue';
+
+/// El **estilo Cyber** de KyraAdmin: fondo de cuadros (`CyberTiles`), títulos condensados (Bebas Neue) con texto monoespaciado (IBM Plex
+/// Mono, como KyraFamily) y transiciones de bloques que corren con desenfoque. Lo enciende `main()` solo en KyraAdmin; apagado (KyraFamily,
+/// las pruebas de siempre) todo queda como antes.
+bool get cyberStyle => _cyberStyle;
+bool _cyberStyle = false;
+
+/// Enciende o apaga el estilo Cyber. Se llama una vez al arrancar (y en las pruebas).
+void useCyberStyle(bool on) {
+  _cyberStyle = on;
+  _accentThemes.clear();
+}
+
 /// La misma dentro de las pantallas.
 const screenFont = appFont;
 
 /// Una etiqueta técnica: monoespaciada, en mayúsculas (se escriben así) y con las letras algo separadas.
 TextStyle hudLabel({double size = 15, Color? color}) =>
-    TextStyle(fontFamily: monoFont, fontSize: size, fontWeight: FontWeight.w500, letterSpacing: 1.1, color: color);
+    TextStyle(fontFamily: monoFont, fontSize: size, fontWeight: FontWeight.w500, letterSpacing: cyberStyle ? 1.4 : 1.1, color: color);
 
-/// Un título o una cifra grande: la grotesca, en seminegrita y con las letras algo juntas.
-TextStyle display({double size = 32, Color? color, FontWeight weight = FontWeight.w600}) =>
-    TextStyle(fontFamily: appFont, fontSize: size, fontWeight: weight, letterSpacing: -size * 0.03, height: 1.05, color: color);
+/// Un título o una cifra grande: la grotesca, en seminegrita y con las letras algo juntas. Con el estilo Cyber, la condensada (Bebas Neue,
+/// un poco más grande porque es estrecha), como los títulos de KyraFamily.
+TextStyle display({double size = 32, Color? color, FontWeight weight = FontWeight.w600}) => cyberStyle
+    ? TextStyle(fontFamily: displayFont, fontSize: size * cyberDisplayScale, fontWeight: FontWeight.w400, letterSpacing: size * 0.012, height: 0.98, color: color)
+    : TextStyle(fontFamily: appFont, fontSize: size, fontWeight: weight, letterSpacing: -size * 0.03, height: 1.05, color: color);
 
-/// Títulos de un grupo y botones: seminegrita.
-TextStyle lcdLabel({double size = 15, Color? color}) =>
-    TextStyle(fontFamily: appFont, fontSize: size, fontWeight: FontWeight.w600, letterSpacing: 0.3, color: color);
+/// Cuánto más grande va la condensada que la grotesca a la que sustituye (para que ocupe un alto parecido).
+const cyberDisplayScale = 1.2;
+
+/// Títulos de un grupo y botones: seminegrita. Con el estilo Cyber, monoespaciada con las letras separadas.
+TextStyle lcdLabel({double size = 15, Color? color}) => cyberStyle
+    ? TextStyle(fontFamily: monoFont, fontSize: size, fontWeight: FontWeight.w500, letterSpacing: 0.8, color: color)
+    : TextStyle(fontFamily: appFont, fontSize: size, fontWeight: FontWeight.w600, letterSpacing: 0.3, color: color);
 
 /// Un mensaje de estado («cargando…», «sin conexión»): atenuado (nunca por debajo de 15 px).
-TextStyle lcdStatus({double size = 15, Color? color}) => TextStyle(fontFamily: appFont, fontSize: size, color: color);
+TextStyle lcdStatus({double size = 15, Color? color}) => TextStyle(fontFamily: cyberStyle ? monoFont : appFont, fontSize: size, color: color);
+
+/// La letra del texto corrido: la grotesca o, con el estilo Cyber, la monoespaciada.
+String get bodyFont => cyberStyle ? monoFont : appFont;
 
 /// El tema para esos colores: oscuro, con tarjetas de esquinas cortadas y el acento de la paleta.
 ThemeData buildTheme([KyoraColors? colors]) {
@@ -223,13 +247,13 @@ ThemeData buildTheme([KyoraColors? colors]) {
     onInverseSurface: c.background,
     shadow: Colors.transparent,
   );
-  final base = TextStyle(fontFamily: appFont, color: c.ink, fontSize: 16);
+  final base = TextStyle(fontFamily: bodyFont, color: c.ink, fontSize: cyberStyle ? 15 : 16);
   final line = BorderSide(color: c.edge, width: 1);
   const round = CutBorder(cut: 12);
   const pill = CutBorder(cut: 10);
   return ThemeData(
     useMaterial3: true,
-    fontFamily: appFont,
+    fontFamily: bodyFont,
     brightness: Brightness.dark,
     colorScheme: scheme,
     extensions: [c],
@@ -266,13 +290,14 @@ ThemeData buildTheme([KyoraColors? colors]) {
     dividerTheme: DividerThemeData(color: c.edge, thickness: 1, space: 1),
     inputDecorationTheme: InputDecorationTheme(
       // de cristal: un velo del acento sobre lo que haya detrás (el fondo se ve), no un bloque negro
+      // CyberKyora: un velo translúcido con el filo de la retícula (se ve el cuadro de debajo) y el acento al escribir
       filled: true,
-      fillColor: c.accent.withValues(alpha: 0.07),
-      hintStyle: TextStyle(fontFamily: appFont, color: c.dim, fontSize: 16),
+      fillColor: cyberStyle ? Colors.black.withValues(alpha: 0.3) : c.accent.withValues(alpha: 0.07),
+      hintStyle: TextStyle(fontFamily: bodyFont, color: c.dim, fontSize: cyberStyle ? 15 : 16),
       contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-      border: OutlineInputBorder(borderRadius: BorderRadius.zero, borderSide: BorderSide(color: c.accent.withValues(alpha: 0.3))),
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.zero, borderSide: BorderSide(color: c.accent.withValues(alpha: 0.3))),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.zero, borderSide: BorderSide(color: c.accent, width: 1.5)),
+      border: OutlineInputBorder(borderRadius: BorderRadius.zero, borderSide: BorderSide(color: cyberStyle ? Colors.white.withValues(alpha: 0.18) : c.accent.withValues(alpha: 0.3))),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.zero, borderSide: BorderSide(color: cyberStyle ? Colors.white.withValues(alpha: 0.18) : c.accent.withValues(alpha: 0.3))),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.zero, borderSide: BorderSide(color: c.accent, width: cyberStyle ? 1.2 : 1.5)),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(

@@ -58,10 +58,12 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('con sus backends, el menú circular ofrece Finanzas y Contraseñas', (tester) async {
+  testWidgets('con sus backends, el menú circular ofrece Finanzas y Configuración ofrece Contraseñas (ya no está en el menú)', (tester) async {
     await openApp(tester);
     final options = await menuOptions(tester);
-    expect(options, containsAll(['home', 'music', 'finance', 'passwords']));
+    expect(options, containsAll(['home', 'music', 'finance']));
+    expect(options, isNot(contains('passwords')));
+    expect(await settingsTiles(tester), contains('passwords'));
   });
 
   testWidgets('sin ellos no hay secciones de finanzas ni de contraseñas', (tester) async {
@@ -69,6 +71,7 @@ void main() {
     final options = await menuOptions(tester);
     expect(options, isNot(contains('finance')));
     expect(options, isNot(contains('passwords')));
+    expect(await settingsTiles(tester), isNot(contains('passwords')));
   });
 
   testWidgets('se llega a Finanzas desde el menú y se anota un movimiento', (tester) async {
@@ -81,9 +84,9 @@ void main() {
     expect(find.byKey(const Key('fin-empty')), findsOneWidget);
   });
 
-  testWidgets('se llega a Contraseñas desde el menú: con sesión pide crear la bóveda', (tester) async {
+  testWidgets('se llega a Contraseñas desde Configuración: con sesión pide crear la bóveda', (tester) async {
     await openApp(tester);
-    await goToSection(tester, 'passwords');
+    await openFromSettings(tester, 'passwords');
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
     await tester.pumpAndSettle();
     expect(find.byType(PasswordsPage), findsOneWidget);
@@ -96,7 +99,7 @@ void main() {
     account.expire(); // el administrador sigue dentro (no cerró sesión), pero ya no hay sesión con el servidor
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
     await tester.pump();
-    await goToSection(tester, 'passwords');
+    await openFromSettings(tester, 'passwords');
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('pw-error')), findsOneWidget);

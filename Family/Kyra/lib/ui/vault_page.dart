@@ -415,7 +415,7 @@ class _Tile extends StatelessWidget {
                   children: [
                     Icon(_iconFor(entry), size: 30, color: entry.isDir ? c.accent : c.ink),
                     const SizedBox(height: 4),
-                    Flexible(child: Text(entry.name, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: TextStyle(fontFamily: appFont, fontSize: 15, height: 1.15, color: c.ink))),
+                    Flexible(child: Text(entry.name, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: TextStyle(fontFamily: bodyFont, fontSize: 15, height: 1.15, color: c.ink))),
                     if (!entry.isDir && entry.size > 0) Text(humanSize(entry.size), style: TextStyle(fontFamily: monoFont, fontSize: 15, color: c.dim)),
                   ],
                 ),
@@ -461,7 +461,7 @@ class _TreeRow extends StatelessWidget {
               else
                 SizedBox.square(dimension: 36, child: Icon(row.expanded ? Icons.folder_open_rounded : _iconFor(e), size: 24, color: e.isDir ? c.accent : c.ink)),
               const SizedBox(width: 10),
-              Expanded(child: Text(e.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: appFont, fontSize: 16, color: c.ink))),
+              Expanded(child: Text(e.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: bodyFont, fontSize: 16, color: c.ink))),
               if (!e.isDir && e.size > 0) Text(humanSize(e.size), style: TextStyle(fontFamily: monoFont, fontSize: 15, color: c.dim)),
             ],
           ),
@@ -499,22 +499,22 @@ class _VaultViewerPageState extends State<VaultViewerPage> {
     final c = context.colors;
     final entry = widget.images[_current];
     return Scaffold(
-      backgroundColor: Colors.black,
-      appBar: AppBar(
-        backgroundColor: Colors.black,
-        title: Text(entry.name, key: const Key('viewer-title'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: appFont, fontSize: 16, color: c.ink)),
+      backgroundColor: cyberStyle ? Colors.transparent : Colors.black,
+      appBar: FlyInBar(child: AppBar(
+        backgroundColor: cyberStyle ? Colors.transparent : Colors.black,
+        title: Text(entry.name, key: const Key('viewer-title'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: bodyFont, fontSize: 16, color: c.ink)),
         actions: [
           VaultActionsButton(vault: widget.controller, entry: entry, cloud: widget.cloud),
           Center(child: Padding(padding: const EdgeInsets.only(right: 16), child: Text('${_current + 1}/${widget.images.length}', key: const Key('viewer-count'), style: TextStyle(fontFamily: monoFont, fontSize: 15, color: c.dim)))),
         ],
-      ),
-      body: PageView.builder(
+      )),
+      body: FlyIn(edge: MotionEdge.bottom, order: 1, child: PageView.builder(
         key: const Key('viewer-pages'),
         controller: _pages,
         itemCount: widget.images.length,
         onPageChanged: (i) => setState(() => _current = i),
         itemBuilder: (context, i) => _FullImage(controller: widget.controller, entry: widget.images[i]),
-      ),
+      )),
     );
   }
 }

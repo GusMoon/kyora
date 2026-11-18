@@ -69,7 +69,7 @@ class _AppsPickerState extends State<AppsPicker> {
                     ListTile(
                       key: const Key('apps-picker-clear'),
                       leading: Icon(Icons.close_rounded, color: c.warn),
-                      title: Text('Dejar vacía', style: TextStyle(fontFamily: appFont, color: c.warn, fontSize: 16)),
+                      title: Text('Dejar vacía', style: TextStyle(fontFamily: bodyFont, color: c.warn, fontSize: 16)),
                       onTap: () async {
                         await widget.dock.clearSlot(widget.slot);
                         if (context.mounted) Navigator.of(context).pop();
@@ -87,8 +87,8 @@ class _AppsPickerState extends State<AppsPicker> {
                               final app = apps[i];
                               return ListTile(
                                 key: Key('apps-picker-${app.package}'),
-                                leading: ClipOval(child: Image.memory(app.icon, width: 40, height: 40, gaplessPlayback: true)),
-                                title: Text(app.label, style: TextStyle(fontFamily: appFont, color: c.ink, fontSize: 16)),
+                                leading: cyberStyle ? Image.memory(app.icon, width: 40, height: 40, gaplessPlayback: true) : ClipOval(child: Image.memory(app.icon, width: 40, height: 40, gaplessPlayback: true)),
+                                title: Text(app.label, style: TextStyle(fontFamily: bodyFont, color: c.ink, fontSize: 16)),
                                 trailing: app.package == current?.package ? Icon(Icons.check_rounded, color: c.accent) : null,
                                 onTap: () async {
                                   await widget.dock.setSlot(widget.slot, app.package);

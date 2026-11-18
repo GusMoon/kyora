@@ -233,7 +233,7 @@ class _SongArcListState extends State<SongArcList> {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(named.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: appFont, color: c.ink, fontSize: focused ? 17 : 16, fontWeight: focused ? FontWeight.w600 : FontWeight.w400)),
+        Text(named.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: bodyFont, color: c.ink, fontSize: focused ? 17 : 16, fontWeight: focused ? FontWeight.w600 : FontWeight.w400)),
         const SizedBox(height: 2),
         Row(
           children: [
@@ -242,7 +242,7 @@ class _SongArcListState extends State<SongArcList> {
               const SizedBox(width: 4),
             ],
             Expanded(
-              child: Text(widget.lineOf(track), maxLines: 1, overflow: TextOverflow.ellipsis, style: warn ? lcdStatus(color: c.warn) : TextStyle(fontFamily: appFont, color: c.dim, fontSize: 15)),
+              child: Text(widget.lineOf(track), maxLines: 1, overflow: TextOverflow.ellipsis, style: warn ? lcdStatus(color: c.warn) : TextStyle(fontFamily: bodyFont, color: c.dim, fontSize: 15)),
             ),
           ],
         ),

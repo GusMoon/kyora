@@ -9,6 +9,8 @@ import '../../data/audio_engine.dart';
 import '../../theme.dart';
 import '../../util/format.dart';
 import 'cover.dart';
+import '../cyber/cyber_cell.dart';
+import '../cyber/cyber_grid.dart';
 import 'cyber_panel.dart';
 import 'hack_text.dart';
 import 'section_motion.dart';
@@ -40,15 +42,20 @@ class HomePlayer extends StatelessWidget {
         final named = splitArtistTitle(track.title);
         final status = player.error ?? (player.loading ? 'cargando…' : null);
         final favorite = favorites?.isFavorite(track.durationKey) ?? false;
+        Widget panel(Widget child) => cyberStyle
+            // el estilo Cyber: un cuadro más del fondo, de alto redondeado a cuadros enteros (acaba en una línea de la retícula)
+            ? LayoutBuilder(builder: (context, box) => GridSnap(cell: box.maxWidth / CyberGrid.defaultColumns, child: CyberCell(key: const Key('home-player'), child: child)))
+            : CyberPanel(key: const Key('home-player'), child: child);
         return FlyIn(
           edge: MotionEdge.bottom,
           order: 4,
-          child: CyberPanel(
-            key: const Key('home-player'),
-            child: Padding(
+          child: panel(
+            Padding(
               padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
+                // con el estilo Cyber el panel puede quedar más alto que su contenido: el sobrante se reparte
+                mainAxisAlignment: cyberStyle ? MainAxisAlignment.spaceBetween : MainAxisAlignment.start,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Row(
@@ -64,7 +71,7 @@ class HomePlayer extends StatelessWidget {
                               textKey: const Key('home-player-title'),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontFamily: appFont, fontSize: 18, fontWeight: FontWeight.w700, color: c.ink),
+                              style: TextStyle(fontFamily: bodyFont, fontSize: 18, fontWeight: FontWeight.w700, color: c.ink),
                             ),
                             const SizedBox(height: 2),
                             HackText(

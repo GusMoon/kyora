@@ -977,7 +977,7 @@ class _HabitEditorState extends State<_HabitEditor> {
                           decoration: cutDecoration(color: _days & (1 << (d - 1)) != 0 ? c.accent : null, edge: _days & (1 << (d - 1)) != 0 ? c.accent : c.edge, cut: 10),
                           child: Text(
                             weekdayLetters[d - 1],
-                            style: TextStyle(fontFamily: appFont, color: _days & (1 << (d - 1)) != 0 ? c.onAccent : c.ink, fontSize: 16, fontWeight: FontWeight.w600),
+                            style: TextStyle(fontFamily: bodyFont, color: _days & (1 << (d - 1)) != 0 ? c.onAccent : c.ink, fontSize: 16, fontWeight: FontWeight.w600),
                           ),
                         ),
                       ),

@@ -222,7 +222,7 @@ class _ContactRow extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(contact.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: appFont, fontSize: 17, color: c.ink)),
+                      Text(contact.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: bodyFont, fontSize: 17, color: c.ink)),
                       if (!open && contact.phones.isNotEmpty)
                         Text(contact.phones.first, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: monoFont, fontSize: 15, color: c.dim)),
                     ],

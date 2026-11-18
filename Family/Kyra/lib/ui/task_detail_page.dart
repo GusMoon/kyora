@@ -9,6 +9,7 @@ import '../util/task_format.dart';
 import 'widgets/flat_form.dart';
 import 'widgets/focus_space.dart';
 import 'widgets/pixel_glyph.dart';
+import 'widgets/section_motion.dart';
 
 /// Una tarea: nombre, estado, entrega y tiempo esperado, descripción, subtareas y etiquetas, planos como el detalle del clima: un rótulo
 /// apagado (ENTREGA) y debajo el dato, sin paneles ni campos con caja. Los cambios se guardan solos (al cambiar el estado, la entrega o las
@@ -152,7 +153,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
         final tagsOn = {for (final t in _c.tagsOf(task.id)) t.id};
         final doneSubs = subs.where((s) => s.isDone).length;
         return FlatBackdrop(child: Scaffold(
-          appBar: AppBar(
+          appBar: FlyInBar(child: AppBar(
             backgroundColor: Colors.transparent,
             titleSpacing: 0,
             title: Row(
@@ -162,9 +163,9 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
               ],
             ),
             actions: [IconButton(key: const Key('task-delete'), tooltip: 'Borrar', icon: LcdIcon(Icons.delete_outline, color: c.warn), onPressed: () => _delete(task))],
-          ),
+          )),
           // como el detalle del clima: sin paneles ni campos con caja; un rótulo apagado encima de cada dato y el dato debajo, tal cual
-          body: ListView(
+          body: FlyIn(edge: MotionEdge.bottom, order: 1, child: ListView(
             padding: EdgeInsets.fromLTRB(20, 4, 20, 32 + MediaQuery.paddingOf(context).bottom),
             children: [
               TextField(
@@ -301,7 +302,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
                 ),
               ),
             ],
-          ),
+          )),
         ));
       },
     );

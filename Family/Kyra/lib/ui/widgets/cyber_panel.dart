@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../theme.dart';
+import '../cyber/cyber_cell.dart';
 
 /// El panel ciberpunk de una ficha: un cristal oscuro con **degradado** (más negro arriba, más ligero abajo; sin desenfoque ni líneas de
 /// barrido, que ya trae el fondo), de **esquinas rectas**, con un filo del acento y marcas en dos esquinas. Con [active] (la ficha
@@ -15,6 +16,8 @@ class CyberPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // CyberKyora: el contenedor nuevo (velo plano, filo fino y crucecitas; sin marcas en «L» ni degradado)
+    if (cyberStyle) return CyberCell(active: active, child: child);
     final accent = context.colors.accent;
     return CustomPaint(
       painter: _PanelPainter(accent: accent, active: active),

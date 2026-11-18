@@ -1,6 +1,8 @@
 
 import 'package:flutter/material.dart';
 
+import '../../theme.dart' show cyberStyle;
+
 /// La forma de los componentes de Kyra: un **rectángulo de esquinas rectas** (sin redondeos ni cortes). Se llama «CutBorder» por historia:
 /// `cut` y `all` se conservan para no tocar a quien la usa, pero ya no cortan nada. Sirve de `shape` de botones, tarjetas, campos y hojas, y
 /// también de `ShapeDecoration`.
@@ -79,6 +81,16 @@ class _FramePainter extends CustomPainter {
     // el filo
     final path = CutBorder(cut: cut).getOuterPath((Offset.zero & size).deflate(0.8));
     canvas.drawPath(path, Paint()..style = PaintingStyle.stroke..strokeWidth = focused ? 1.8 : 1.2..color = accent.withValues(alpha: focused ? 0.95 : 0.55));
+    if (cyberStyle) {
+      // CyberKyora: una crucecita en cada esquina, sin marcas en «L»
+      final plus = Paint()..strokeWidth = 1..color = accent.withValues(alpha: focused ? 1 : 0.8);
+      const arm = 4.0;
+      for (final o in [const Offset(1, 1), Offset(size.width - 1, 1), Offset(1, size.height - 1), Offset(size.width - 1, size.height - 1)]) {
+        canvas.drawLine(o.translate(-arm, 0), o.translate(arm, 0), plus);
+        canvas.drawLine(o.translate(0, -arm), o.translate(0, arm), plus);
+      }
+      return;
+    }
     // las marcas de las dos esquinas rectas
     final l = (size.shortestSide * 0.12).clamp(6.0, 16.0);
     final p = Paint()..style = PaintingStyle.stroke..strokeWidth = 2.2..strokeCap = StrokeCap.square..color = accent;

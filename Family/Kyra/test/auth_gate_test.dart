@@ -243,7 +243,8 @@ void main() {
       expect(find.byType(LoginPage), findsNothing); // se cerró sola
       expect(find.byType(GuestShell), findsNothing);
       expect(find.byKey(const Key('home-time')), findsOneWidget); // el launcher completo
-      expect(await menuOptions(tester), containsAll(['home', 'nube', 'music', 'settings']));
+      expect(await menuOptions(tester), containsAll(['home', 'music', 'settings']));
+      expect(await settingsTiles(tester), contains('nube')); // la Nube vive en Configuración
       expect(cache.roles['user-1'], Role.admin);
     });
 
@@ -274,13 +275,12 @@ void main() {
     testWidgets('el administrador entra a Inicio, y tiene inicio, nube (con el chat) y música para deslizar', (tester) async {
       final account = FakeAccount(uid: 'user-1', profile: admin);
       await openGate(tester, account);
-      expect(await menuOptions(tester), containsAll(['home', 'nube', 'music', 'chats', 'settings'])); // en la barra (y Configuración es una opción más); «Chats» es el chat privado
+      expect(await menuOptions(tester), containsAll(['home', 'music', 'chats', 'settings'])); // en la barra (y Configuración es una opción más); «Chats» es el chat privado
+      expect(await menuOptions(tester), isNot(contains('nube'))); // la Nube ya no está en el menú: vive en Configuración
       expect(find.byKey(const Key('home-time')), findsOneWidget); // empieza en Inicio
       expect(find.byKey(const Key('chat-terminal')), findsNothing);
-      await goToSection(tester, 'nube');
+      await openFromSettings(tester, 'nube');
       expect(find.byKey(const Key('chat-terminal')), findsOneWidget); // el chat, como terminal (sin Vault ni Supabase de archivos, es la única pestaña)
-      final nubeSection = tester.widget<SectionHost>(find.byType(SectionHost)).sections.firstWhere((s) => s.id == 'nube');
-      expect(nubeSection.icon, Icons.cloud_outlined); // con el icono de una nube
       expect(chat.calls, contains('ensure'));
       expect(cache.roles['user-1'], Role.admin);
     });
@@ -310,7 +310,7 @@ void main() {
       final account = FakeAccount(uid: 'user-1')..profileError = const ChatException('Sin conexión con Supabase', retryable: true, code: 'offline');
       await openGate(tester, account);
       expect(find.byType(GuestShell), findsNothing);
-      expect(await menuOptions(tester), contains('nube'));
+      expect(await settingsTiles(tester), contains('nube'));
     });
 
     testWidgets('sin internet y sin rol guardado lo dice y deja reintentar', (tester) async {
@@ -326,7 +326,7 @@ void main() {
       await settle(tester);
       await tester.pump();
       expect(find.byKey(const Key('role-error')), findsNothing);
-      expect(await menuOptions(tester), contains('nube'));
+      expect(await settingsTiles(tester), contains('nube'));
     });
 
     testWidgets('el rol guardado de otra cuenta no se usa', (tester) async {
@@ -482,7 +482,8 @@ void main() {
       await signInWith(tester, 'yo@correo.com');
       expect(account.signedIn, isTrue);
       expect(find.byKey(const Key('home-time')), findsOneWidget);
-      expect(await menuOptions(tester), containsAll(['home', 'nube', 'music', 'settings']));
+      expect(await menuOptions(tester), containsAll(['home', 'music', 'settings']));
+      expect(await settingsTiles(tester), contains('nube')); // la Nube vive en Configuración
     });
 
     testWidgets('una cuenta que no es de administrador NO entra: se cierra su sesión y se dice por qué', (tester) async {

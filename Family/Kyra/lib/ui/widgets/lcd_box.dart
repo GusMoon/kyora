@@ -37,7 +37,7 @@ class LcdTag extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final style = TextStyle(fontFamily: appFont, fontSize: size, color: inverse ? c.onAccent : c.ink, fontWeight: bold ? FontWeight.w600 : FontWeight.w500);
+    final style = TextStyle(fontFamily: bodyFont, fontSize: size, color: inverse ? c.onAccent : c.ink, fontWeight: bold ? FontWeight.w600 : FontWeight.w500);
     final label = Text(text, maxLines: maxLines, overflow: TextOverflow.ellipsis, style: style);
     if (!inverse) return label;
     return DecoratedBox(

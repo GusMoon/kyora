@@ -7,6 +7,8 @@ import '../../state/clock_controller.dart';
 import '../../theme.dart';
 import '../../util/agenda.dart' show hourParts;
 import '../../util/clock_format.dart';
+import '../cyber/cyber_cell.dart';
+import '../cyber/cyber_grid.dart';
 import 'cyber_panel.dart';
 import 'dot_matrix.dart';
 import 'hack_text.dart';
@@ -75,6 +77,7 @@ class _HomeClockPanelState extends State<HomeClockPanel> {
           if (showSw) _StopwatchTile(controller: sw),
           if (next != null) _AlarmTile(alarm: next.$1, at: next.$2, now: _now),
         ];
+        if (cyberStyle) return _cyber(context, tiles, showSw && sw.running);
         return Padding(
           key: const Key('home-clock'),
           padding: const EdgeInsets.only(top: 10),
@@ -107,6 +110,37 @@ class _HomeClockPanelState extends State<HomeClockPanel> {
       },
     );
   }
+
+  /// El estilo Cyber: una fila de la retícula (un cuadro de alto), los paneles pegados (cada uno de dos cuadros de ancho o, si va solo, de
+  /// todo el ancho), como cuadros del fondo.
+  Widget _cyber(BuildContext context, List<Widget> tiles, bool running) {
+    return LayoutBuilder(
+      key: const Key('home-clock'),
+      builder: (context, box) => FlyIn(
+        edge: MotionEdge.bottom,
+        order: 4,
+        child: SizedBox(
+          height: box.maxWidth / CyberGrid.defaultColumns,
+          child: Row(
+            children: [
+              for (var i = 0; i < tiles.length; i++)
+                Expanded(
+                  child: Semantics(
+                    button: true,
+                    label: 'Abrir el reloj',
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: widget.onOpen,
+                      child: CyberCell(active: i == 0 && running ? 0.6 : 0, child: tiles[i]),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _StopwatchTile extends StatelessWidget {
@@ -120,10 +154,13 @@ class _StopwatchTile extends StatelessWidget {
     final (main, fraction) = stopwatchParts(controller.elapsed);
     return Padding(
       key: const Key('home-clock-stopwatch'),
-      padding: const EdgeInsets.fromLTRB(14, 10, 12, 10),
+      padding: cyberStyle ? const EdgeInsets.fromLTRB(12, 8, 10, 8) : const EdgeInsets.fromLTRB(14, 10, 12, 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (cyberStyle)
+            CyberHeader(index: '05', code: 'SYS.STOPW', trailing: Container(width: 9, height: 9, color: controller.running ? c.accent : c.dim))
+          else
           Row(
             children: [
               Expanded(child: HackText('SYS::STOPW', maxLines: 1, overflow: TextOverflow.clip, style: TextStyle(fontFamily: monoFont, fontSize: 15, letterSpacing: 1.2, color: c.accent))),
@@ -162,6 +199,47 @@ class _AlarmTile extends StatelessWidget {
     final c = context.colors;
     final (h, ampm) = hourParts(alarm.minutes);
     final label = alarm.label.isEmpty ? 'Alarma' : alarm.label;
+    if (cyberStyle) {
+      return Padding(
+        key: const Key('home-clock-alarm'),
+        padding: const EdgeInsets.fromLTRB(12, 8, 10, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const CyberHeader(index: '06', code: 'SYS.ALARM', glyph: PixelGlyphs.alarm),
+            const Spacer(),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                // la hora se encoge si no cabe (nunca se desborda); lo que falta se lleva el resto
+                Flexible(
+                  flex: 2,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.bottomLeft,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        Text('$h:${alarm.minute.toString().padLeft(2, '0')}', key: const Key('home-clock-alarm-time'), style: display(size: 28, color: c.ink, weight: FontWeight.w700)),
+                        const SizedBox(width: 4),
+                        Text(ampm, style: TextStyle(fontFamily: monoFont, fontSize: 15, color: c.dim)),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 3,
+                  child: Text('$label · ${untilText(at.difference(now))}', key: const Key('home-clock-alarm-until'), maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.right, style: TextStyle(fontFamily: monoFont, fontSize: 15, color: c.dim)),
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
     return Padding(
       key: const Key('home-clock-alarm'),
       padding: const EdgeInsets.fromLTRB(14, 10, 12, 10),

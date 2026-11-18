@@ -6,6 +6,7 @@ import 'package:flutter/scheduler.dart';
 import '../models/clock_alarm.dart';
 import '../state/clock_controller.dart';
 import '../theme.dart';
+import 'cyber/cyber_cell.dart';
 import '../util/agenda.dart' show hourParts;
 import '../util/clock_format.dart';
 import '../util/format.dart' show weekdayLetters;
@@ -121,15 +122,19 @@ class _ClockPageState extends State<ClockPage> with SingleTickerProviderStateMix
             FlyIn(edge: MotionEdge.top, order: 1, child: _tabs(context)),
             const SizedBox(height: 8),
             Expanded(
-              child: FlyIn(
-                edge: MotionEdge.bottom,
-                order: 2,
-                child: ListenableBuilder(
-                  listenable: Listenable.merge([widget.alarms, widget.stopwatch]),
-                  builder: (context, _) => switch (_tab) {
-                    _Tab.alarms => _alarmsBody(context),
-                    _Tab.stopwatch => _stopwatchBody(context),
-                  },
+              // CyberKyora: al cambiar de pestaña, el cuerpo se va y llega el nuevo con el efecto de bloques
+              child: CyberSwitch(
+                index: _tab.index,
+                builder: (context, shown) => FlyIn(
+                  edge: MotionEdge.bottom,
+                  order: 2,
+                  child: ListenableBuilder(
+                    listenable: Listenable.merge([widget.alarms, widget.stopwatch]),
+                    builder: (context, _) => switch (_Tab.values[shown]) {
+                      _Tab.alarms => _alarmsBody(context),
+                      _Tab.stopwatch => _stopwatchBody(context),
+                    },
+                  ),
                 ),
               ),
             ),
@@ -154,8 +159,9 @@ class _ClockPageState extends State<ClockPage> with SingleTickerProviderStateMix
                 duration: const Duration(milliseconds: 200),
                 height: 44,
                 alignment: Alignment.center,
-                color: _tab == t ? c.accent.withValues(alpha: 0.16) : Colors.transparent,
-                child: Text(label.toUpperCase(), style: TextStyle(fontFamily: monoFont, fontSize: 15, letterSpacing: 1, fontWeight: _tab == t ? FontWeight.w700 : FontWeight.w400, color: _tab == t ? c.accent : c.dim)),
+                // CyberKyora: la elegida, llena del acento con el texto encima
+                color: _tab == t ? (cyberStyle ? c.accent : c.accent.withValues(alpha: 0.16)) : Colors.transparent,
+                child: Text(label.toUpperCase(), style: TextStyle(fontFamily: monoFont, fontSize: 15, letterSpacing: 1, fontWeight: _tab == t ? FontWeight.w700 : FontWeight.w400, color: _tab == t ? (cyberStyle ? c.onAccent : c.accent) : c.dim)),
               ),
             ),
           ),
@@ -163,7 +169,7 @@ class _ClockPageState extends State<ClockPage> with SingleTickerProviderStateMix
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: DecoratedBox(
-        decoration: cutDecoration(color: c.field, edge: c.edge),
+        decoration: cyberStyle ? cyberBarDecoration() : cutDecoration(color: c.field, edge: c.edge),
         child: Row(children: [tab(_Tab.alarms, 'Alarmas', 'clock-tab-alarms'), tab(_Tab.stopwatch, 'Cronómetro', 'clock-tab-stopwatch')]),
       ),
     );
@@ -193,7 +199,13 @@ class _ClockPageState extends State<ClockPage> with SingleTickerProviderStateMix
                   children: [
                     DotMatrixText('$h:${now.minute.toString().padLeft(2, '0')}', key: const Key('clock-now'), height: 56, color: c.accent, glow: false, dimOff: false, square: true),
                     const SizedBox(width: 10),
-                    Padding(padding: const EdgeInsets.only(bottom: 2), child: Text(ampm, style: display(size: 24, color: c.dim, weight: FontWeight.w500))),
+                    // se encoge si no cabe (con la letra condensada del estilo Cyber puede ir justa)
+                    Flexible(
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: 2),
+                        child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.bottomLeft, child: Text(ampm, maxLines: 1, style: display(size: 24, color: c.dim, weight: FontWeight.w500))),
+                      ),
+                    ),
                     const Spacer(),
                     Padding(padding: const EdgeInsets.only(bottom: 2), child: Text(now.second.toString().padLeft(2, '0'), key: const Key('clock-seconds'), style: TextStyle(fontFamily: monoFont, fontSize: 20, color: c.dim))),
                   ],
@@ -402,14 +414,20 @@ class _AlarmTile extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.baseline,
-                          textBaseline: TextBaseline.alphabetic,
-                          children: [
-                            Text('$h:${alarm.minute.toString().padLeft(2, '0')}', key: Key('alarm-time-${alarm.id}'), style: display(size: 40, color: ink, weight: FontWeight.w700)),
-                            const SizedBox(width: 8),
-                            Text(ampm, style: TextStyle(fontFamily: monoFont, fontSize: 15, color: c.dim)),
-                          ],
+                        // la hora se encoge si no cabe (nunca se desborda)
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.baseline,
+                            textBaseline: TextBaseline.alphabetic,
+                            children: [
+                              Text('$h:${alarm.minute.toString().padLeft(2, '0')}', key: Key('alarm-time-${alarm.id}'), style: display(size: 40, color: ink, weight: FontWeight.w700)),
+                              const SizedBox(width: 8),
+                              Text(ampm, style: TextStyle(fontFamily: monoFont, fontSize: 15, color: c.dim)),
+                            ],
+                          ),
                         ),
                         const SizedBox(height: 4),
                         Text(sub, key: Key('alarm-sub-${alarm.id}'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: monoFont, fontSize: 15, color: on ? c.dim : c.dim.withValues(alpha: 0.6))),

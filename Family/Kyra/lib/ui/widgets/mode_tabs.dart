@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../theme.dart';
+import '../cyber/cyber_cell.dart';
 import 'cut_border.dart';
 import 'pixel_glyph.dart';
 
@@ -36,7 +37,7 @@ class ModeTabs extends StatelessWidget {
         child: Container(
           height: 60,
           padding: const EdgeInsets.all(6),
-          decoration: ShapeDecoration(color: c.surface, shape: CutBorder(cut: 14, side: BorderSide(color: c.edge))),
+          decoration: cyberStyle ? cyberBarDecoration() : ShapeDecoration(color: c.surface, shape: CutBorder(cut: 14, side: BorderSide(color: c.edge))),
           child: Row(
             children: [
               for (final t in tabs)
@@ -99,7 +100,7 @@ class SegmentTabs extends StatelessWidget {
       child: Container(
         height: 48,
         padding: const EdgeInsets.all(4),
-        decoration: ShapeDecoration(color: c.surface, shape: CutBorder(cut: 14, side: BorderSide(color: c.edge))),
+        decoration: cyberStyle ? cyberBarDecoration() : ShapeDecoration(color: c.surface, shape: CutBorder(cut: 14, side: BorderSide(color: c.edge))),
         child: Row(
           children: [
             for (final t in tabs)

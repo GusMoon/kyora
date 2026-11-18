@@ -20,22 +20,27 @@ import '../state/wallpaper_controller.dart';
 import '../state/weather_controller.dart';
 import '../theme.dart';
 import 'folder_settings.dart';
+import 'cyber/cyber_grid.dart';
+import 'cyber/cyber_settings.dart';
 import 'settings_mosaic.dart';
 import 'voice_settings.dart';
 import 'settings_rows.dart';
 import 'users_panel.dart';
 import 'widgets/pixel_glyph.dart';
 import 'widgets/cut_border.dart';
+import 'widgets/section_motion.dart';
 
 /// Abre Configuración **a pantalla completa**: aparece con un fundido y un leve crecimiento (≈300 ms) sobre el fondo de pantalla de la app. Se
 /// cierra con «atrás» (primero cierra la ficha expandida, luego la página) o con la X de arriba.
 Future<void> showSettings(BuildContext context, Widget page) {
   return Navigator.of(context).push(
     PageRouteBuilder<void>(
-      transitionDuration: const Duration(milliseconds: 300),
-      reverseTransitionDuration: const Duration(milliseconds: 220),
+      // CyberKyora: entra y se va con el efecto de bloques (y la sección de debajo hace lo mismo)
+      transitionDuration: cyberStyle ? SectionMotion.total : const Duration(milliseconds: 300),
+      reverseTransitionDuration: cyberStyle ? SectionMotion.total : const Duration(milliseconds: 220),
       pageBuilder: (_, _, _) => page,
       transitionsBuilder: (context, animation, secondary, child) {
+        if (cyberStyle) return RouteMotion(animation: animation, secondary: secondary, child: child);
         final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
         return FadeTransition(
           opacity: curved,
@@ -68,6 +73,7 @@ class SettingsPage extends StatefulWidget {
     this.vault,
     this.voice,
     this.initialTile,
+    this.links = const [],
   });
 
   final MusicController music;
@@ -117,6 +123,10 @@ class SettingsPage extends StatefulWidget {
   /// Una ficha que se abre ya expandida (por ejemplo, la del clima desde Inicio).
   final String? initialTile;
 
+  /// Las fichas que son **una pantalla entera** (Nube, Contraseñas, Mejoras): tocarlas la abre encima, con su transición; «atrás» vuelve
+  /// aquí.
+  final List<SettingsLink> links;
+
   @override
   State<SettingsPage> createState() => _SettingsPageState();
 }
@@ -151,9 +161,31 @@ class _SettingsPageState extends State<SettingsPage> {
       if (widget.vault != null) _vaultEntry(widget.vault!),
       if (widget.voice != null) _voiceEntry(widget.voice!),
       if (widget.users != null && widget.role == Role.admin) _usersEntry(widget.users!),
+      for (final link in widget.links) _linkEntry(link),
       _account(),
     ];
   }
+
+  /// Una ficha que abre una pantalla entera.
+  MosaicEntry _linkEntry(SettingsLink link) => MosaicEntry(
+    id: link.id,
+    title: link.title,
+    code: link.code,
+    icon: link.icon,
+    colSpan: 1,
+    rowSpan: 1,
+    summary: (context, height) => _status(context, 'ABRIR', on: true),
+    onOpen: () => unawaited(Navigator.of(context).push(MaterialPageRoute<void>(builder: link.builder))),
+  );
+
+  /// Las filas de un ajuste: con el estilo CyberKyora, una columna **del alto de su contenido** (el contenedor no es más grande de lo que hace
+  /// falta; desplaza la página entera); si no, una lista que se desplaza dentro de la ficha expandida.
+  Widget _rows(List<Widget> children) => cyberStyle
+      ? Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: children),
+        )
+      : ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 16), children: children);
 
   // ---- fichas ----
 
@@ -188,7 +220,7 @@ class _SettingsPageState extends State<SettingsPage> {
         );
       },
     ),
-    detail: (context) => ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 16), children: [
+    detail: (context) => _rows([
       _hint(context, 'La imagen de Inicio y de toda la app. Los colores de la app salen de ella.'),
       WallpaperRow(controller: wallpaper),
     ]),
@@ -205,7 +237,7 @@ class _SettingsPageState extends State<SettingsPage> {
       listenable: dock,
       builder: (context, _) => _status(context, dock.isLauncher ? 'ACTIVO' : 'INACTIVO', on: dock.isLauncher),
     ),
-    detail: (context) => ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 16), children: [
+    detail: (context) => _rows([
       _hint(context, 'Que Kyra sea lo primero que ves al abrir el teléfono.'),
       LauncherRow(dock: dock),
     ]),
@@ -225,7 +257,7 @@ class _SettingsPageState extends State<SettingsPage> {
         return _status(context, w == null ? (weather.city ?? 'ELIGE CIUDAD').toUpperCase() : '${w.temperature.round()}° · ${w.city}'.toUpperCase(), on: w != null);
       },
     ),
-    detail: (context) => ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 16), children: [
+    detail: (context) => _rows([
       _hint(context, 'La ciudad del clima de Inicio.'),
       CityRow(weather: weather),
     ]),
@@ -262,7 +294,7 @@ class _SettingsPageState extends State<SettingsPage> {
         );
       },
     ),
-    detail: (context) => ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 16), children: [
+    detail: (context) => _rows([
       _hint(context, 'Las 8 apps de Inicio. Toca una ranura para cambiarla.'),
       DockRows(dock: dock),
     ]),
@@ -285,7 +317,7 @@ class _SettingsPageState extends State<SettingsPage> {
         );
       },
     ),
-    detail: (context) => ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 16), children: [
+    detail: (context) => _rows([
       _hint(context, 'Dónde se guardan las canciones y cómo suenan.'),
       ListenableBuilder(
         listenable: music,
@@ -319,7 +351,7 @@ class _SettingsPageState extends State<SettingsPage> {
         return _status(context, text, on: server.warnings.isEmpty);
       },
     ),
-    detail: (context) => ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 16), children: [
+    detail: (context) => _rows([
       _hint(context, 'Los límites de tu plan de Supabase: la Nube avisa al llegar al 80 %.'),
       ServerLimitsRow(controller: server),
     ]),
@@ -353,7 +385,7 @@ class _SettingsPageState extends State<SettingsPage> {
         child: Text(text, style: TextStyle(fontFamily: monoFont, fontSize: 15, letterSpacing: 0.5, color: signedIn ? c.accent : c.warn)),
       );
     }),
-    detail: (context) => _live((signedIn, expired) => ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 16), children: [
+    detail: (context) => _live((signedIn, expired) => _rows([
       _hint(
         context,
         signedIn
@@ -404,7 +436,7 @@ class _SettingsPageState extends State<SettingsPage> {
       listenable: users,
       builder: (context, _) => _status(context, users.entries.isEmpty ? 'SIN DATOS' : '${users.onlineCount} EN LÍNEA', on: users.onlineCount > 0),
     ),
-    detail: (context) => UsersPanel(controller: users),
+    detail: (context) => UsersPanel(controller: users, shrinkWrap: cyberStyle),
   );
 
   MosaicEntry _calendar(CalendarViewStore store) => MosaicEntry(
@@ -418,7 +450,7 @@ class _SettingsPageState extends State<SettingsPage> {
       listenable: store,
       builder: (context, _) => _status(context, calendarModeLabel[store.mode]!.toUpperCase(), on: true),
     ),
-    detail: (context) => ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 16), children: [
+    detail: (context) => _rows([
       _hint(context, 'La vista con la que se abre el calendario.'),
       CalendarViewRow(store: store),
     ]),
@@ -435,7 +467,7 @@ class _SettingsPageState extends State<SettingsPage> {
       listenable: vault,
       builder: (context, _) => _status(context, (vault.root?.name ?? 'SIN CARPETA').toUpperCase(), on: vault.root != null),
     ),
-    detail: (context) => ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 16), children: [
+    detail: (context) => _rows([
       _hint(context, 'La carpeta de tu almacenamiento donde la Nube guarda lo que exportas. Aquí se elige o se cambia; en la sección solo se ve.'),
       ListenableBuilder(
         listenable: vault,
@@ -479,7 +511,7 @@ class _SettingsPageState extends State<SettingsPage> {
       listenable: voice,
       builder: (context, _) => _status(context, voice.enabled ? 'ACTIVA · ${voice.packages.length} APPS' : 'APAGADA', on: voice.enabled),
     ),
-    detail: (context) => ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 16), children: [
+    detail: (context) => _rows([
       _hint(context, 'Con la pantalla apagada, Kyra lee en voz alta los mensajes de las apps que elijas.'),
       VoiceRows(voice: voice, dock: widget.dock),
     ]),
@@ -506,11 +538,75 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
+  /// CyberKyora: sin velo (el tono de Inicio), la cabecera ocupa una fila de la retícula y debajo van los cuadros de los ajustes, que se
+  /// desplazan; cada ajuste abierto mide lo que su contenido.
+  Widget _cyberBody(BuildContext context, List<MosaicEntry> entries) {
+    final c = context.colors;
+    final grid = CyberGrid.of(context);
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    return Padding(
+      padding: EdgeInsets.only(top: grid.top),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // la cabecera: una fila de cuadros de alto, así los ajustes empiezan en una línea de la retícula
+          SizedBox(
+            height: grid.cell,
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: grid.margin),
+              child: FlyIn(
+                edge: MotionEdge.top,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      // en una pantalla estrecha la fila es baja: la cabecera se encoge antes que desbordarse
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('/CFG · ${entries.length} MÓDULOS', style: TextStyle(fontFamily: monoFont, fontSize: 15, letterSpacing: 0.6, color: c.accent)),
+                            Text('CONFIGURACIÓN', key: const Key('settings-title'), maxLines: 1, softWrap: false, style: display(size: 30, color: c.ink).copyWith(height: 1)),
+                          ],
+                        ),
+                      ),
+                    ),
+                    IconButton(key: const Key('settings-close'), tooltip: 'Cerrar', onPressed: () => Navigator.of(context).maybePop(), icon: Icon(Icons.close_rounded, color: c.ink)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: SingleChildScrollView(
+              key: const Key('settings-scroll'),
+              padding: EdgeInsets.fromLTRB(grid.margin, 0, grid.margin, bottom + 24),
+              child: CyberSettingsGrid(entries: entries, expandedId: _open, onExpand: _expand),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final entries = _entries();
     final padding = MediaQuery.paddingOf(context);
+    if (cyberStyle) {
+      return PopScope(
+        // «atrás» cierra primero el ajuste abierto y después la página
+        canPop: _open == null,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _expand(null);
+        },
+        child: Scaffold(key: const Key('settings-page'), backgroundColor: Colors.transparent, body: _cyberBody(context, entries)),
+      );
+    }
     return PopScope(
       // «atrás» cierra primero la ficha expandida y después la página
       canPop: _open == null,
@@ -554,6 +650,22 @@ class _SettingsPageState extends State<SettingsPage> {
       ),
     );
   }
+}
+
+/// Una ficha de Configuración que abre **una pantalla entera** (Nube, Contraseñas, Mejoras) en lugar de expandirse.
+@immutable
+class SettingsLink {
+  const SettingsLink({required this.id, required this.title, required this.code, required this.icon, required this.builder});
+
+  final String id;
+  final String title;
+
+  /// La etiqueta técnica de la esquina, tipo «CFG·12».
+  final String code;
+  final IconData icon;
+
+  /// La pantalla que abre.
+  final WidgetBuilder builder;
 }
 
 /// Un `Listenable` que nunca avisa (cuando no hay nada que escuchar).

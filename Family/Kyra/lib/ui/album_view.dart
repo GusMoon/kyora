@@ -57,10 +57,12 @@ class AlbumEntry {
 /// Inicio: dos seguidos serían lentos); al volver siempre se deshace con el holograma.
 PageRoute<T> albumOpenRoute<T>({required WidgetBuilder builder, bool hologram = true}) => PageRouteBuilder<T>(
   opaque: true, // mientras dura la animación se ve la música debajo; al terminar ya no hace falta
-  transitionDuration: hologram ? const Duration(milliseconds: 360) : Duration.zero,
-  reverseTransitionDuration: const Duration(milliseconds: 280),
+  // CyberKyora: el efecto de bloques de las subsecciones (en KyraFamily, el holograma de siempre)
+  transitionDuration: hologram ? (cyberStyle ? SectionMotion.total : const Duration(milliseconds: 360)) : Duration.zero,
+  reverseTransitionDuration: cyberStyle ? SectionMotion.total : const Duration(milliseconds: 280),
   pageBuilder: (context, animation, secondaryAnimation) => builder(context),
-  transitionsBuilder: (context, animation, secondaryAnimation, child) => HologramReveal(animation: animation, child: child),
+  transitionsBuilder: (context, animation, secondaryAnimation, child) =>
+      cyberStyle ? RouteMotion(animation: animation, secondary: secondaryAnimation, child: child) : HologramReveal(animation: animation, child: child),
 );
 
 /// La vista de un álbum. De fondo, **la portada** nítida, con líneas de barrido y oscurecida; en el centro, algo más arriba que el medio,
@@ -767,7 +769,8 @@ class _AlbumViewState extends State<AlbumView> with TickerProviderStateMixin {
           fit: StackFit.expand,
           children: [
             CoverBackdrop(file: cover.file, url: cover.url),
-            const HackerScreen(),
+            // CyberKyora: los cuadros del fondo sobre la portada (el mismo tono que Inicio); si no, las líneas y el oscurecido de siempre
+            if (cyberStyle) Builder(builder: (context) => BackdropLayers.cyberTiles(null, cover, MediaQuery.of(context))) else const HackerScreen(),
           ],
         );
 

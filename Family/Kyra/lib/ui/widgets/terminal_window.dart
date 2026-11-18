@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../theme.dart';
+import '../cyber/cyber_cell.dart';
 import 'cut_border.dart';
 import 'hack_text.dart';
 
@@ -27,7 +28,9 @@ class TerminalWindow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return CustomPaint(
-      painter: _WindowPainter(accent: c.accent),
+      // CyberKyora: el contenedor nuevo
+      painter: cyberStyle ? CyberCellPainter(accent: c.accent, active: 0) : _WindowPainter(accent: c.accent),
+      foregroundPainter: cyberStyle ? CyberCornersPainter(accent: c.accent, active: 0) : null,
       child: ClipPath(
         clipper: const ShapeBorderClipper(shape: CutBorder(cut: cut)),
         child: Column(

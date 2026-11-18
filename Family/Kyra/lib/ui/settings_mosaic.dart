@@ -96,7 +96,8 @@ Map<String, Rect> mosaicRects(Size area, List<MosaicTile> tiles, String? expande
 
 /// Una ficha de Configuración: su sitio en el mosaico, cómo se ve cerrada (resumen) y qué hay dentro cuando se expande (detalle).
 class MosaicEntry {
-  const MosaicEntry({required this.id, required this.title, required this.code, required this.icon, required this.colSpan, required this.rowSpan, required this.summary, required this.detail});
+  const MosaicEntry({required this.id, required this.title, required this.code, required this.icon, required this.colSpan, required this.rowSpan, required this.summary, this.detail, this.onOpen})
+      : assert(detail != null || onOpen != null);
 
   final String id;
   final String title;
@@ -110,8 +111,11 @@ class MosaicEntry {
   /// Lo que se ve con la ficha cerrada, además del icono y el título: una vista previa en vivo. Recibe el alto disponible.
   final Widget Function(BuildContext context, double height) summary;
 
-  /// Lo que hay dentro con la ficha expandida (las filas de ajustes).
-  final WidgetBuilder detail;
+  /// Lo que hay dentro con la ficha expandida (las filas de ajustes). Sin esto la ficha no se expande: abre su pantalla ([onOpen]).
+  final WidgetBuilder? detail;
+
+  /// Para las fichas que son **una pantalla entera** (Nube, Contraseñas, Mejoras): tocarlas la abre en lugar de expandirse.
+  final VoidCallback? onOpen;
 
   MosaicTile get tile => MosaicTile(id, colSpan, rowSpan);
 }
@@ -253,7 +257,7 @@ class _MosaicViewState extends State<MosaicView> with TickerProviderStateMixin {
               ? panel
               : GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  onTap: () => widget.onExpand(e.id),
+                  onTap: e.onOpen ?? () => widget.onExpand(e.id),
                   child: Semantics(button: true, label: e.title, child: panel),
                 ),
         ),
@@ -364,7 +368,7 @@ class _Detail extends StatelessWidget {
           ),
         ),
         Container(height: 1, margin: const EdgeInsets.symmetric(horizontal: 16), color: c.accent.withValues(alpha: 0.35)),
-        Expanded(child: Material(type: MaterialType.transparency, child: entry.detail(context))),
+        Expanded(child: Material(type: MaterialType.transparency, child: entry.detail!(context))),
       ],
     );
   }

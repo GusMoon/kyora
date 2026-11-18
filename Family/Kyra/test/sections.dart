@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kyora_chat/theme.dart' show cyberStyle;
 import 'package:kyora_chat/ui/section_host.dart';
 import 'package:kyora_chat/ui/widgets/pixel_glyph.dart';
 
@@ -56,4 +57,25 @@ Finder findIcon(IconData icon) => find.byWidgetPredicate((w) => w is LcdIcon && 
 void reduceMotion(WidgetTester tester) {
   tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
   addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+}
+
+/// Abre Configuración desde el menú circular y toca la ficha [id] que abre **una pantalla entera** (Nube, Contraseñas, Mejoras: ya no están
+/// en el menú circular, viven en Configuración). Espera a que la pantalla termine de llegar.
+Future<void> openFromSettings(WidgetTester tester, String id) async {
+  await goToSection(tester, 'settings');
+  await tester.tap(find.byKey(Key(cyberStyle ? 'cyber-cfg-$id' : 'mosaic-tile-$id')));
+  await tester.pumpAndSettle();
+}
+
+/// Las fichas de Configuración que hay (la abre desde el menú circular y la cierra con «atrás»).
+Future<Set<String>> settingsTiles(WidgetTester tester) async {
+  await goToSection(tester, 'settings');
+  final prefix = cyberStyle ? 'cyber-cfg-' : 'mosaic-tile-';
+  final ids = <String>{
+    for (final w in tester.widgetList(find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith(prefix))))
+      (w.key! as ValueKey<String>).value.substring(prefix.length),
+  };
+  await tester.binding.handlePopRoute();
+  await tester.pumpAndSettle();
+  return ids;
 }

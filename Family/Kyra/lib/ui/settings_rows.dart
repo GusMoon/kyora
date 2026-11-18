@@ -385,12 +385,12 @@ class SettingsRow extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      style: TextStyle(fontFamily: appFont, color: tint, fontSize: 16, fontWeight: FontWeight.w600),
+                      style: TextStyle(fontFamily: bodyFont, color: tint, fontSize: 16, fontWeight: FontWeight.w600),
                     ),
                     if (subtitle != null)
                       Padding(
                         padding: const EdgeInsets.only(top: 2),
-                        child: Text(subtitle!, style: TextStyle(fontFamily: appFont, color: subtitleColor ?? c.dim, fontSize: 15, height: 1.3)),
+                        child: Text(subtitle!, style: TextStyle(fontFamily: bodyFont, color: subtitleColor ?? c.dim, fontSize: 15, height: 1.3)),
                       ),
                   ],
                 ),

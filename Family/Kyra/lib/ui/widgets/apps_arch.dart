@@ -499,6 +499,7 @@ class _AppsArchState extends State<AppsArch> with TickerProviderStateMixin {
                 child: ScanlineAppIcon(
                   bytes: app.icon,
                   size: half * 2,
+                  lines: !cyberStyle, // CyberKyora: el icono tal cual, con su diseño original
                   errorBuilder: (_, _, _) =>
                       Icon(Icons.apps_rounded, size: half * 2, color: c.dim),
                 ),

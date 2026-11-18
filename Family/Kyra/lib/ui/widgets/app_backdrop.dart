@@ -6,8 +6,10 @@ import '../../state/now_playing_backdrop.dart';
 import '../../state/wallpaper_controller.dart';
 
 import '../../theme.dart';
+import '../cyber/cyber_backdrop.dart';
 import 'cover_backdrop.dart';
 import 'device_shell.dart';
+import 'section_motion.dart';
 
 /// El fondo de pantalla elegido, para quien lo pinte (`BackdropLayers`): se pone una vez, encima de toda la app, y cambia cuando se cambia.
 class WallpaperScope extends InheritedNotifier<WallpaperController> {
@@ -124,10 +126,48 @@ class BackdropLayers extends StatelessWidget {
               ? const SizedBox.shrink(key: Key('now-playing-none'))
               : KeyedSubtree(key: ValueKey('now-playing-${playing.file ?? playing.url}'), child: CoverBackdrop(file: playing.file, url: playing.url)),
         ),
-        // el oscurecido plano (solo si hay una imagen que oscurecer) y las líneas, siempre
-        HackerScreen(dim: path != null || playing != null ? kBackdropDim : 0),
+        if (cyberStyle)
+          // KyraAdmin: el fondo de cuadros (cada uno con su exposición); al cambiar de imagen se funde, sin parpadeo
+          AnimatedSwitcher(
+            duration: coverFade,
+            child: cyberTiles(path, playing, media),
+          )
+        else
+          // el oscurecido plano (solo si hay una imagen que oscurecer) y las líneas, siempre
+          HackerScreen(dim: path != null || playing != null ? kBackdropDim : 0),
       ],
     );
+  }
+
+  /// Los cuadros del estilo Cyber sobre lo que se ve: la portada que suena o, si no, el fondo de pantalla (o nada). Se decodifica igual que
+  /// la imagen de debajo, así la comparten (una sola en memoria).
+  static Widget cyberTiles(String? path, ({String? file, String? url})? playing, MediaQueryData media) {
+    final ImageProvider? image;
+    final String? source;
+    if (playing != null) {
+      final width = (media.size.width * media.devicePixelRatio).round().clamp(240, 1080);
+      source = playing.file ?? playing.url;
+      image = playing.file != null
+          ? ResizeImage.resizeIfNeeded(width, null, FileImage(File(playing.file!)))
+          : (playing.url != null ? ResizeImage.resizeIfNeeded(width, null, NetworkImage(playing.url!)) : null);
+    } else if (path != null) {
+      source = path;
+      image = ResizeImage.resizeIfNeeded((media.size.width * media.devicePixelRatio).round(), null, FileImage(File(path)));
+    } else {
+      source = null;
+      image = null;
+    }
+    final seed = source == null ? 0 : _stableHash(source);
+    return CyberTiles(key: ValueKey('cyber-$seed'), image: image, seed: seed);
+  }
+
+  /// Un número fijo para un texto (el mismo en cada arranque).
+  static int _stableHash(String s) {
+    var h = 0x811c9dc5;
+    for (final unit in s.codeUnits) {
+      h = ((h ^ unit) * 0x01000193) & 0x7fffffff;
+    }
+    return h;
   }
 }
 
@@ -135,11 +175,12 @@ class BackdropLayers extends StatelessWidget {
 class QuickPageRoute<T> extends MaterialPageRoute<T> {
   QuickPageRoute({required super.builder});
 
+  // CyberKyora: también las carpetas cambian con el efecto de bloques (con su línea de tiempo)
   @override
-  Duration get transitionDuration => const Duration(milliseconds: 90);
+  Duration get transitionDuration => cyberStyle ? SectionMotion.total : const Duration(milliseconds: 90);
 
   @override
-  Duration get reverseTransitionDuration => const Duration(milliseconds: 90);
+  Duration get reverseTransitionDuration => cyberStyle ? SectionMotion.total : const Duration(milliseconds: 90);
 }
 
 /// Cómo llegan las pantallas empujadas (detalle de tarea, álbum, registro…): suben desde el borde de abajo, con suavidad, tapando la
@@ -147,8 +188,18 @@ class QuickPageRoute<T> extends MaterialPageRoute<T> {
 class LayerPageTransitions extends PageTransitionsBuilder {
   const LayerPageTransitions();
 
+  // CyberKyora: el cambio dura lo que el de sección (una pantalla se va, la otra llega)
+  @override
+  Duration get transitionDuration => cyberStyle ? SectionMotion.total : super.transitionDuration;
+
+  @override
+  Duration get reverseTransitionDuration => cyberStyle ? SectionMotion.total : super.reverseTransitionDuration;
+
   @override
   Widget buildTransitions<T>(PageRoute<T> route, BuildContext? context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) {
+    // CyberKyora: los bloques de la que llega entran uno por uno y los de la de debajo se van (también la primera, al taparla); sin fondo
+    // propio, detrás está el de la app
+    if (cyberStyle) return RouteMotion(animation: animation, secondary: secondaryAnimation, child: child);
     if (route.isFirst) return child;
     final entering = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
     return SlideTransition(

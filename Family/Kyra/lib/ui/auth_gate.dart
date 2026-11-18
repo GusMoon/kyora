@@ -790,6 +790,33 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
               vault: widget.vault,
               voice: widget.voice,
               initialTile: tile,
+              // las secciones que son una pantalla entera viven en Configuración (no en el menú circular): su ficha las abre encima
+              links: [
+                if (widget.vault != null || server != null || cloud != null || admin)
+                  SettingsLink(
+                    id: 'nube',
+                    title: 'Nube',
+                    code: 'CFG·NUBE',
+                    icon: Icons.cloud_outlined,
+                    builder: (context) => NubePage(
+                      account: account,
+                      admin: admin,
+                      server: server,
+                      cloud: cloud,
+                      vault: widget.vault,
+                      chat: widget.chat,
+                      player: player,
+                      // desde aquí, la carpeta del Vault se elige volviendo a Configuración
+                      onOpenSettings: () => unawaited(Navigator.of(context).maybePop()),
+                      onSignIn: () => _openLogin(context),
+                      now: widget.now,
+                    ),
+                  ),
+                if (_passwordsGate != null)
+                  SettingsLink(id: 'passwords', title: 'Contraseñas', code: 'CFG·PASS', icon: Icons.lock_outline_rounded, builder: (_) => PasswordsPage(backend: _passwordsGate)),
+                if (_improvementsGate != null)
+                  SettingsLink(id: 'improvements', title: 'Mejoras', code: 'CFG·MEJ', icon: Icons.checklist_rounded, builder: (_) => ImprovementsPage(backend: _improvementsGate)),
+              ],
             );
             _openClock();
             return SectionHost(
@@ -832,25 +859,6 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
                     calendarView: widget.calendarView,
                   ),
                 ),
-                if (widget.vault != null || server != null || cloud != null || admin)
-                  AppSection(
-                    id: 'nube',
-                    icon: Icons.cloud_outlined,
-                    glyph: PixelGlyphs.cloud,
-                    label: 'Nube',
-                    builder: (context) => NubePage(
-                      account: account,
-                      admin: admin,
-                      server: server,
-                      cloud: cloud,
-                      vault: widget.vault,
-                      chat: widget.chat,
-                      player: player,
-                      onOpenSettings: () => unawaited(showSettings(context, settingsPage(tile: 'vault'))),
-                      onSignIn: () => _openLogin(context),
-                      now: widget.now,
-                    ),
-                  ),
                 if (widget.clockStore != null)
                   AppSection(
                     id: 'clock',
@@ -897,22 +905,6 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
                           ? FinancePage(controller: snapshot.data!, now: widget.now)
                           : const Center(child: CircularProgressIndicator(strokeWidth: 2.4)),
                     ),
-                  ),
-                if (_improvementsGate != null)
-                  AppSection(
-                    id: 'improvements',
-                    icon: Icons.checklist_rounded,
-                    glyph: PixelGlyphs.checklist,
-                    label: 'Mejoras',
-                    builder: (_) => ImprovementsPage(backend: _improvementsGate),
-                  ),
-                if (_passwordsGate != null)
-                  AppSection(
-                    id: 'passwords',
-                    icon: Icons.lock_outline_rounded,
-                    glyph: PixelGlyphs.lock,
-                    label: 'Contraseñas',
-                    builder: (_) => PasswordsPage(backend: _passwordsGate),
                   ),
               ],
             );

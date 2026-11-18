@@ -20,6 +20,7 @@ import '../util/agenda.dart' show CalendarMode;
 import '../util/format.dart';
 import 'agenda_view.dart';
 import 'section_host.dart';
+import 'cyber/cyber_cell.dart';
 import 'widgets/home_grid.dart';
 import 'widgets/home_player.dart';
 import 'widgets/section_motion.dart';
@@ -217,12 +218,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver, Ticker
                 system: widget.system,
                 onNeedCity: widget.onOpenSettings,
                 onOpenTime: _hasAgenda ? () => unawaited(_go(_Focus.agenda)) : null,
+                // mantener pulsada la hora un instante abre el reloj (si la app tiene esa sección)
+                onHoldTime: widget.alarms != null || widget.stopwatch != null ? () => SectionHost.goTo(context, 'clock') : null,
                 onOpenWeather: widget.weather == null ? null : () => unawaited(_go(_Focus.weather)),
               ),
               if (widget.alarms != null && widget.stopwatch != null)
                 HomeClockPanel(alarms: widget.alarms!, stopwatch: widget.stopwatch!, now: widget.now, onOpen: () => SectionHost.goTo(context, 'clock')),
               if (widget.player != null) ...[
-                const SizedBox(height: HomeGrid.gap),
+                SizedBox(height: HomeGrid.spacing),
                 HomePlayer(player: widget.player!, favorites: widget.favorites, onOpenMusic: _openAlbumOfCurrent),
                 const SizedBox(height: 14),
               ],
@@ -234,7 +237,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver, Ticker
   }
 
   /// Una vista a pantalla completa, sin marco: una barra fina con el código, algo a la derecha y (si [closable]) el botón de cerrar, y debajo [child].
-  Widget _full({required String code, Widget? trailing, bool closable = true, bool flush = false, required Widget child}) {
+  Widget _full({required String code, String index = '01', Widget? trailing, bool closable = true, bool flush = false, required Widget child}) {
     final c = context.colors;
     return SafeArea(
       child: Padding(
@@ -251,7 +254,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver, Ticker
                 child: Row(
                   children: [
                     const SizedBox(width: 4),
-                    Expanded(child: Text(code, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: monoFont, fontSize: 15, letterSpacing: 1.2, color: c.accent))),
+                    Expanded(
+                      child: cyberStyle
+                          ? CyberHeader(index: index, code: code.replaceAll('::', '.'))
+                          : Text(code, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: monoFont, fontSize: 15, letterSpacing: 1.2, color: c.accent)),
+                    ),
                     if (trailing != null) ...[const SizedBox(width: 8), trailing],
                     if (closable)
                       IconButton(
@@ -295,6 +302,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver, Ticker
       },
       child: _full(
         code: 'ENV::WEATHER',
+        index: '02',
         child: FlyIn(
           edge: MotionEdge.bottom,
           order: 1,

@@ -7,6 +7,7 @@ import '../data/installed_apps.dart';
 import '../data/nav_hint_store.dart';
 import '../state/dock_controller.dart';
 import '../theme.dart';
+import 'cyber/cyber_cell.dart';
 import 'widgets/apps_arch.dart';
 import 'widgets/app_section.dart';
 import 'widgets/cut_border.dart';
@@ -551,7 +552,8 @@ class _SectionHostState extends State<SectionHost>
           moving: moving,
           // cada sección con su `ScaffoldMessenger`, para que sus avisos salgan solo en su pantalla
           child: ScaffoldMessenger(
-            child: Builder(builder: widget.sections[i].builder),
+            // el número de la sección, para las cabeceras CyberKyora (`/03 …`)
+            child: SectionIndex(number: i + 1, child: Builder(builder: widget.sections[i].builder)),
           ),
         ),
       ),
@@ -579,7 +581,7 @@ class _SectionHostState extends State<SectionHost>
       child: Material(
         type: MaterialType.transparency,
         child: DefaultTextStyle.merge(
-          style: TextStyle(fontFamily: screenFont, color: c.ink),
+          style: TextStyle(fontFamily: bodyFont, color: c.ink),
           child: KeyedSubtree(
             key: SectionHost.screenKey,
             child: SwirlDetector(

@@ -13,6 +13,7 @@ import '../state/vault_controller.dart';
 import '../theme.dart';
 import '../util/format.dart';
 import 'vault_actions.dart';
+import 'widgets/section_motion.dart';
 
 /// Cómo se crea el reproductor de un vídeo del Vault (en las pruebas, uno falso: el real necesita el plugin de Android).
 typedef VideoFactory = VideoPlayerController Function(String uri);
@@ -31,13 +32,13 @@ class VaultTextPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Scaffold(
-      backgroundColor: Colors.black,
-      appBar: AppBar(
-        backgroundColor: Colors.black,
-        title: Text(entry.name, key: const Key('viewer-title'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: appFont, fontSize: 16, color: c.ink)),
+      backgroundColor: cyberStyle ? Colors.transparent : Colors.black,
+      appBar: FlyInBar(child: AppBar(
+        backgroundColor: cyberStyle ? Colors.transparent : Colors.black,
+        title: Text(entry.name, key: const Key('viewer-title'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: bodyFont, fontSize: 16, color: c.ink)),
         actions: [VaultActionsButton(vault: controller, entry: entry, cloud: cloud)],
-      ),
-      body: FutureBuilder<Uint8List>(
+      )),
+      body: FlyIn(edge: MotionEdge.bottom, order: 1, child: FutureBuilder<Uint8List>(
         future: controller.read(entry),
         builder: (context, snapshot) {
           if (snapshot.hasError) return Center(child: Text('No se pudo abrir este archivo', style: TextStyle(fontFamily: monoFont, fontSize: 15, color: c.warn)));
@@ -47,7 +48,7 @@ class VaultTextPage extends StatelessWidget {
             child: SelectableText(utf8.decode(snapshot.data!, allowMalformed: true), key: const Key('viewer-text'), style: TextStyle(fontFamily: monoFont, fontSize: 15, height: 1.4, color: c.ink)),
           );
         },
-      ),
+      )),
     );
   }
 }
@@ -100,13 +101,13 @@ class _VaultVideoPageState extends State<VaultVideoPage> {
     final video = _video;
     final ready = video != null && video.value.isInitialized && _error == null;
     return Scaffold(
-      backgroundColor: Colors.black,
-      appBar: AppBar(
-        backgroundColor: Colors.black,
-        title: Text(widget.entry.name, key: const Key('viewer-title'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: appFont, fontSize: 16, color: c.ink)),
+      backgroundColor: cyberStyle ? Colors.transparent : Colors.black,
+      appBar: FlyInBar(child: AppBar(
+        backgroundColor: cyberStyle ? Colors.transparent : Colors.black,
+        title: Text(widget.entry.name, key: const Key('viewer-title'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: bodyFont, fontSize: 16, color: c.ink)),
         actions: [VaultActionsButton(vault: widget.controller, entry: widget.entry, cloud: widget.cloud)],
-      ),
-      body: _error != null
+      )),
+      body: FlyIn(edge: MotionEdge.bottom, order: 1, child: _error != null
           ? Center(child: Text(_error!, key: const Key('video-error'), style: TextStyle(fontFamily: monoFont, fontSize: 15, color: c.warn)))
           : !ready
           ? const Center(child: SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 2.4)))
@@ -139,7 +140,7 @@ class _VaultVideoPageState extends State<VaultVideoPage> {
                   ),
                 ),
               ],
-            ),
+            )),
     );
   }
 }
@@ -196,13 +197,13 @@ class _VaultAudioPageState extends State<VaultAudioPage> {
         final entry = widget.entries.firstWhere((e) => 'vault:${e.uri}' == track?.id, orElse: () => widget.entries[widget.index]);
         return Scaffold(
           key: const Key('vault-audio'),
-          backgroundColor: Colors.black,
-          appBar: AppBar(
-            backgroundColor: Colors.black,
-            title: Text(entry.name, key: const Key('viewer-title'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: appFont, fontSize: 16, color: c.ink)),
+          backgroundColor: cyberStyle ? Colors.transparent : Colors.black,
+          appBar: FlyInBar(child: AppBar(
+            backgroundColor: cyberStyle ? Colors.transparent : Colors.black,
+            title: Text(entry.name, key: const Key('viewer-title'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: bodyFont, fontSize: 16, color: c.ink)),
             actions: [VaultActionsButton(vault: widget.controller, entry: entry, cloud: widget.cloud)],
-          ),
-          body: Padding(
+          )),
+          body: FlyIn(edge: MotionEdge.bottom, order: 1, child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -254,7 +255,7 @@ class _VaultAudioPageState extends State<VaultAudioPage> {
                 if (player.error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(player.error!, style: TextStyle(fontFamily: monoFont, fontSize: 15, color: c.warn))),
               ],
             ),
-          ),
+          )),
         );
       },
     );

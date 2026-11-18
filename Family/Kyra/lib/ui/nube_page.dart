@@ -12,11 +12,13 @@ import '../state/player_controller.dart';
 import '../state/server_controller.dart';
 import '../state/vault_controller.dart';
 import '../theme.dart';
+import 'cyber/cyber_cell.dart';
 import 'chat_page.dart';
 import 'image_viewer.dart';
 import 'vault_page.dart';
 import 'widgets/cut_border.dart';
 import 'widgets/cyber_panel.dart';
+import 'widgets/section_motion.dart';
 import 'widgets/focus_space.dart';
 import 'widgets/pixel_glyph.dart';
 
@@ -170,13 +172,17 @@ class _NubePageState extends State<NubePage> with WidgetsBindingObserver {
               child: MediaQuery.removePadding(
                 context: context,
                 removeTop: true,
-                child: IndexedStack(
+                // CyberKyora: al cambiar de pestaña, los bloques de la que se ve se van y llegan los de la nueva
+                child: CyberSwitch(
                   index: tabs.indexOf(current),
-                  children: [
-                    for (final t in tabs)
-                      // Local y el Vault solo se montan cuando se ven (su «atrás» sube de carpeta); lo demás se queda vivo una vez abierto
-                      if (t == NubeTab.local ? t == current : _visited.contains(t) || t == current) _body(t) else const SizedBox.shrink(),
-                  ],
+                  builder: (context, shown) => IndexedStack(
+                    index: shown,
+                    children: [
+                      for (final t in tabs)
+                        // Local y el Vault solo se montan cuando se ven (su «atrás» sube de carpeta); lo demás se queda vivo una vez abierto
+                        if (t == NubeTab.local ? tabs.indexOf(t) == shown : _visited.contains(t) || tabs.indexOf(t) == shown) _body(t) else const SizedBox.shrink(),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -203,7 +209,7 @@ class _Tabs extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
       child: DecoratedBox(
-        decoration: cutDecoration(color: c.field, edge: c.edge),
+        decoration: cyberStyle ? cyberBarDecoration() : cutDecoration(color: c.field, edge: c.edge),
         child: Row(
           children: [
             for (final t in tabs)
@@ -219,12 +225,13 @@ class _Tabs extends StatelessWidget {
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 220),
                       padding: const EdgeInsets.only(top: 11),
-                      color: t == active ? c.accent.withValues(alpha: 0.12) : Colors.transparent,
+                      // CyberKyora: la elegida, llena del acento con el texto encima
+                      color: t == active ? (cyberStyle ? c.accent : c.accent.withValues(alpha: 0.12)) : Colors.transparent,
                       child: Column(
                         children: [
                           Text(
                             t == active ? '[${_tabLabels[t]}]' : _tabLabels[t]!,
-                            style: TextStyle(fontFamily: monoFont, fontSize: 15, letterSpacing: 0.5, fontWeight: t == active ? FontWeight.w700 : FontWeight.w400, color: t == active ? c.accent : c.dim),
+                            style: TextStyle(fontFamily: monoFont, fontSize: 15, letterSpacing: 0.5, fontWeight: t == active ? FontWeight.w700 : FontWeight.w400, color: t == active ? (cyberStyle ? c.onAccent : c.accent) : c.dim),
                           ),
                           const SizedBox(height: 8),
                           AnimatedContainer(duration: const Duration(milliseconds: 220), height: 2, color: t == active ? c.accent : Colors.transparent),
@@ -290,7 +297,7 @@ class _CloudTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bottom = 20 + MediaQuery.paddingOf(context).bottom;
-    return RefreshIndicator(
+    return FlyIn(edge: MotionEdge.bottom, order: 1, child: RefreshIndicator(
       onRefresh: () async => onRefresh(),
       child: ListView(
         key: const Key('nube-cloud'),
@@ -301,7 +308,7 @@ class _CloudTab extends StatelessWidget {
           if (cloud != null) CloudFiles(controller: cloud!, openUrl: openUrl, now: now),
         ],
       ),
-    );
+    ));
   }
 }
 
