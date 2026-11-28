@@ -21,7 +21,7 @@ La lista completa está en **`COMANDOS.md`**.
 | Atajo | Acción |
 |---|---|
 | `Ctrl+Shift+Espacio` | Buscador (apps, archivos y carpetas; `<` apps, `/` carpetas, `@` archivos) |
-| `Ctrl+Shift+T` / `Ctrl+Shift+N` / `Ctrl+Shift+C` | Tareas / notas / chat (Supabase) |
+| `Ctrl+Shift+N` / `Ctrl+Shift+C` | Notas / chat (Supabase) |
 | `Ctrl+Shift+flechas` | Mover la ventana un paso (en el mosaico, cambiar de hueco) |
 | `Ctrl+Shift+Alt+flechas` | Orientación: pegarla arriba, abajo o a un lado; abajo otra vez la minimiza |
 | `Ctrl+Shift+F` | Pasar el foco a la siguiente ventana |
@@ -41,11 +41,11 @@ La lista completa está en **`COMANDOS.md`**.
 
 El icono de ajustes de la barra de arriba muestra todos los atajos (por sección o por tecla) y los ejecutables.
 
-**El escritorio de Kyora** está siempre puesto detrás de las ventanas, en lugar del escritorio de Windows (`Ctrl+Shift+H` lo trae al frente; `Esc` lo devuelve): tu fondo oscurecido y un reactor con la hora, la fecha y el clima en el centro, las apps de cada escritorio, las pestañas de los escritorios y los porcentajes del equipo. Las ventanas de Kyora salen centradas, una a la vez y con el efecto holograma; Wi‑Fi, Bluetooth, Configuración y Calendario se abren escribiendo su nombre en el buscador. **Para cerrar Kyora:** `Ctrl+Alt+Q` (con el `Alt` izquierdo). **El móvil:** la carpeta `mobile\` es una app Flutter (Android) con el mismo chat, para ver en el teléfono lo que mandas desde la PC (ver `Family\Kyra\README.md`). **Diseño:** todo sigue la rúbrica de `DISEÑO.md`. **Buscador (`Ctrl+Shift+Espacio`):** ventanas, páginas web (las que añades en Configuración › Atajos › Páginas web, con el navegador que eliges en Configuración › Predeterminados), apps, carpetas y archivos; `/ y @` (archivos en árbol), `/carpeta` y `@archivo`; `Ctrl+Shift+T` (tareas como pasos; `Enter` abre una ahí mismo y `Esc` vuelve; `Ctrl+N` nueva, `Ctrl+Enter` terminar, `Ctrl+Supr` dos veces borrar, `Ctrl+K` el tablero Kanban) y `Ctrl+Shift+N` (notas con formato, guardadas en Markdown), con el buscador más ancho en el Kanban y las notas. Tareas y notas se manejan todas desde el buscador, sin ventanas aparte ni diálogos; `Ctrl+Shift+W` (fondo y colores); `Win+C` (desconectar, reiniciar o actualizar Kyora…) y `Win+C` (los atajos). **Música (`Ctrl+Shift+M`):** muestra las listas de tu cuenta de YouTube (con las cookies de tu navegador: pon `"music": {"browser": "firefox"}` en `config.json` si Chrome no funciona; por defecto `chrome`). `Enter` (o clic) abre una lista o **reproduce** la canción en streaming, sin bajarla (la barra del pie tiene pausa, siguiente y tiempo; `Espacio` pausa y al acabar sigue con la siguiente); `D` (o la flecha de la fila) la baja; `Descargar` baja todas las que faltan, `Detener` corta, y volver a pulsar `Descargar` (`Reintentar`) solo baja las que no se pudieron. Si Chrome o Edge fallan al leer las cookies (error de DPAPI), exporta un `cookies.txt` con una extensión del navegador (formato Netscape) y guárdalo como `%APPDATA%\Kyora\cookies.txt` (o pon su ruta en `music.cookies_file`): si existe, se usa en vez del navegador. Los MP3 van directo a tu carpeta Música. Necesita FFmpeg: si falta, la página ofrece instalarlo con winget. El foco con el ratón ya no tiene atajo (se cambia con `focus_follows_mouse` en `config.json`). El clima sale de donde estés (por tu IP); si prefieres una ciudad fija, ponla en `%APPDATA%\Kyora\config.json`: `"weather": {"city": "Tu ciudad"}` y reinicia Kyora.
+**El escritorio de Kyora** está siempre puesto detrás de las ventanas, en lugar del escritorio de Windows (`Ctrl+Shift+H` lo trae al frente; `Esc` lo devuelve): tu fondo oscurecido y un reactor con la hora, la fecha y el clima en el centro, las apps de cada escritorio, las pestañas de los escritorios y los porcentajes del equipo. Las ventanas de Kyora salen centradas, una a la vez y con el efecto holograma; Wi‑Fi, Bluetooth, Configuración y Calendario se abren escribiendo su nombre en el buscador. **Para cerrar Kyora:** `Ctrl+Alt+Q` (con el `Alt` izquierdo). **El móvil:** `Platform\Kyra\` es la app Flutter (Android) con el mismo chat, para ver en el teléfono lo que mandas desde la PC (ver `Platform\Kyra\README.md`). **Diseño:** todo sigue la rúbrica de `DISEÑO.md`. **Buscador (`Ctrl+Shift+Espacio`):** ventanas, páginas web (las que añades en Configuración › Atajos › Páginas web, con el navegador que eliges en Configuración › Predeterminados), apps, carpetas y archivos; `/ y @` (archivos en árbol), `/carpeta` y `@archivo`; `Ctrl+Shift+N` (notas con formato, guardadas en Markdown), con el buscador más ancho. Las notas y el chat se manejan desde el buscador, sin ventanas aparte ni diálogos; `Ctrl+Shift+W` (fondo y colores); y la ventana de Configuración (reiniciar, actualizar, desconectar y los atajos). **Música (`Ctrl+Shift+M`):** muestra las listas de tu cuenta de YouTube (con las cookies de tu navegador: pon `"music": {"browser": "firefox"}` en `config.json` si Chrome no funciona; por defecto `chrome`). `Enter` (o clic) abre una lista o **reproduce** la canción en streaming, sin bajarla (la barra del pie tiene pausa, siguiente y tiempo; `Espacio` pausa y al acabar sigue con la siguiente); `D` (o la flecha de la fila) la baja; `Descargar` baja todas las que faltan, `Detener` corta, y volver a pulsar `Descargar` (`Reintentar`) solo baja las que no se pudieron. Si Chrome o Edge fallan al leer las cookies (error de DPAPI), exporta un `cookies.txt` con una extensión del navegador (formato Netscape) y guárdalo como `%APPDATA%\Kyora\cookies.txt` (o pon su ruta en `music.cookies_file`): si existe, se usa en vez del navegador. Los MP3 van directo a tu carpeta Música. Necesita FFmpeg: si falta, la página ofrece instalarlo con winget. El foco con el ratón ya no tiene atajo (se cambia con `focus_follows_mouse` en `config.json`). El clima sale de donde estés (por tu IP); si prefieres una ciudad fija, ponla en `%APPDATA%\Kyora\config.json`: `"weather": {"city": "Tu ciudad"}` y reinicia Kyora.
 
 ## 3. Cómo se ve y cómo se ajusta
 
-- **Todo el diseño** está en `Family\Kyora\kyora\ui\theme.py`: colores, márgenes del mosaico, la cuadrícula (`grid_cell`, `grid_line`, `grid_dot`), las ventanas emergentes (`card_alpha`, `card_edge`), contorno de la ventana activa y tiempos de las animaciones. Edita el valor, guarda y reinicia Kyora.
+- **Todo el diseño** está en `Platform\Kyora\kyora\ui\theme.py`: colores, márgenes del mosaico, la cuadrícula (`grid_cell`, `grid_line`, `grid_dot`), las ventanas emergentes (`card_alpha`, `card_edge`), contorno de la ventana activa y tiempos de las animaciones. Edita el valor, guarda y reinicia Kyora.
   - `window_gap`: separación entre ventanas del mosaico (6).
   - `animate_windows` (`true`): las ventanas se deslizan a su hueco al abrirse o repartirse (`false`: aparecen de golpe).
 - `window_margin_single`, `window_margin_multi`: margen entre el mosaico y el borde de la pantalla (12, con una ventana o con varias).
@@ -68,15 +68,15 @@ Cómo funciona, por qué se eligió este método y cómo comprobarlo: `Scripts\K
 
 1. Cierra Kyora (icono de ajustes → Ejecutables → Desconectar Kyora).
 2. Haz una copia de seguridad de `%APPDATA%\Kyora\config.json` (tus atajos) si los personalizaste.
-3. Reemplaza los archivos del proyecto con la versión nueva (la carpeta `Family\Kyora\kyora` y la carpeta `Scripts`). **No borres** `Family\Kyora\.venv` salvo que quieras reinstalar el entorno.
+3. Reemplaza los archivos del proyecto con la versión nueva (la carpeta `Platform\Kyora\kyora` y la carpeta `Scripts`). **No borres** `Platform\Kyora\.venv` salvo que quieras reinstalar el entorno.
 4. Doble clic en `Scripts\Kyora\actualizar_kyora.bat`. Cierra Kyora si seguía abierta, instala dependencias (`requirements-dev.txt`), pasa las pruebas y abre Kyora. Si algo falla se detiene y no abre una versión rota.
 5. Si el archivo `config.json` es de una versión anterior, Kyora lo guarda como `config.old.json` y crea uno nuevo con los valores por defecto. Puedes copiar tus atajos de ahí.
 
 **Reinstalar el entorno desde cero** (por ejemplo, equipo nuevo):
 
 ```
-cd Family\Kyora
-py -3.14 -m venv .venv
+cd Platform\Kyora
+py -3.12 -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 ```
 
@@ -98,5 +98,5 @@ py -3.14 -m venv .venv
 - `Scripts\Kyora\Kyora.vbs`: abre Kyora sin consola (doble clic o acceso directo). El arranque con Windows va por la tarea programada.
 - `Scripts\Kyora\` y `Scripts\Kyra\`: los scripts esenciales de cada app; `Scripts\LEEME.md` explica cada uno y `Scripts\Kyora\ARRANQUE.md` el arranque automático.
 - `Docs\COMANDOS.md`: todos los atajos y lo que hace cada pieza de los paneles.
-- `Family\Kyora\kyora\ui`: interfaz (Qt). `Family\Kyora\kyora\wm`: gestor de ventanas. `Family\Kyora\kyora\system`: Windows. `Family\Kyora\kyora\tasks`: Tareas (SQLite). `Family\Kyora\kyora\brain`: Segundo Cerebro (archivos .md). `Family\Kyora\tests`: pruebas.
-- `Docs\kyoraBase.md`: documento del proyecto (objetivo, stack, arquitectura).
+- `Platform\Kyora\kyora\ui`: interfaz (Qt). `kyora\wm`: gestor de ventanas. `kyora\system`: Windows. `kyora\notes`: notas (archivos .md). `kyora\chat` y `kyora\music`: chat y música. `Platform\Kyora\tests`: pruebas.
+- `Docs\General-Kyora-Context.md`: contexto general actualizado. `Docs\kyoraBase.md`: documento original del proyecto (histórico).

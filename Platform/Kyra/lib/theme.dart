@@ -180,12 +180,11 @@ extension KyoraColorsContext on BuildContext {
 const appFont = 'Space Grotesk';
 const monoFont = 'IBM Plex Mono';
 
-/// La letra de los títulos y cifras grandes con el estilo Cyber: condensada (la misma de KyraFamily).
+/// La letra de los títulos y cifras grandes con el estilo Cyber: condensada (estrecha).
 const displayFont = 'Bebas Neue';
 
 /// El **estilo Cyber** de KyraAdmin: fondo de cuadros (`CyberTiles`), títulos condensados (Bebas Neue) con texto monoespaciado (IBM Plex
-/// Mono, como KyraFamily) y transiciones de bloques que corren con desenfoque. Lo enciende `main()` solo en KyraAdmin; apagado (KyraFamily,
-/// las pruebas de siempre) todo queda como antes.
+/// Mono) y transiciones de bloques que corren con desenfoque. Lo enciende `main()`; apagado (solo en pruebas) queda el estilo anterior.
 bool get cyberStyle => _cyberStyle;
 bool _cyberStyle = false;
 
@@ -203,7 +202,7 @@ TextStyle hudLabel({double size = 15, Color? color}) =>
     TextStyle(fontFamily: monoFont, fontSize: size, fontWeight: FontWeight.w500, letterSpacing: cyberStyle ? 1.4 : 1.1, color: color);
 
 /// Un título o una cifra grande: la grotesca, en seminegrita y con las letras algo juntas. Con el estilo Cyber, la condensada (Bebas Neue,
-/// un poco más grande porque es estrecha), como los títulos de KyraFamily.
+/// un poco más grande porque es estrecha), como sus títulos.
 TextStyle display({double size = 32, Color? color, FontWeight weight = FontWeight.w600}) => cyberStyle
     // ronda 18 (HUD): cifras y títulos grandes delgados, de números del mismo ancho (como «11:34» de la referencia)
     ? TextStyle(fontFamily: appFont, fontSize: size * cyberDisplayScale, fontWeight: FontWeight.w300, letterSpacing: size * 0.01, height: 1.0, color: color, fontFeatures: const [FontFeature.tabularFigures()])

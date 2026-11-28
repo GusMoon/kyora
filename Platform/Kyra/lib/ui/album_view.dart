@@ -200,7 +200,7 @@ class _AlbumViewState extends State<AlbumView> with TickerProviderStateMixin {
     local.toggleSelect(base[_focus(e, base)]);
   }
 
-  /// Las acciones de música (las mismas que en KyraFamily), con los paneles de KyraAdmin.
+  /// Las acciones de música, con sus paneles.
   MusicActions? _actions() {
     final local = widget.local;
     return local == null ? null : MusicActions(local: local, player: widget.player, dialogs: AdminMusicDialogs(this));

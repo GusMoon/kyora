@@ -2,7 +2,7 @@
 
 - paint_glass (el nombre es de antes): la placa. `hi`: la elegida, más clara y con corchetes del acento.
 - paint_well: el hueco de un campo o un carril: translúcido, se adivina la cuadrícula.
-- paint_flat / paint_flat_well: tarjetas y columnas (tareas, notas y chat).
+- paint_flat / paint_flat_well: tarjetas y columnas (notas y chat).
 - Glass: un widget que es solo una placa (para meter contenido dentro).
 - Card: un título suelto encima y debajo la placa, en `self.inner`.
 - BarChart: barras redondeadas con la actual más clara; al pasar el ratón, una tarjetita con el valor.
@@ -36,7 +36,7 @@ FLAT_EDGE = QColor(255, 255, 255, 31)  # el borde fino de las superficies (el mi
 
 
 def paint_flat(p, theme, rect, radius=12, hi=False, fill=None):
-    """Una tarjeta de tareas, notas o chat: relleno liso, esquinas rectas y un borde de 1 px. `hi`: la elegida, algo
+    """Una tarjeta de notas o chat: relleno liso, esquinas rectas y un borde de 1 px. `hi`: la elegida, algo
     más clara. `fill`: otro color liso."""
     t = theme
     box = QRectF(rect).adjusted(0.5, 0.5, -0.5, -0.5)
@@ -49,7 +49,7 @@ def paint_flat(p, theme, rect, radius=12, hi=False, fill=None):
 
 
 def paint_flat_well(p, theme, rect, radius=12):
-    """Fondo translúcido (columnas del Kanban, la píldora de la fecha), con el mismo borde fino."""
+    """Fondo translúcido (columnas y píldoras), con el mismo borde fino."""
     paint_flat(p, theme, rect, radius, fill=theme.field)
 
 

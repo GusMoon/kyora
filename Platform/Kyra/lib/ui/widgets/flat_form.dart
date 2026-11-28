@@ -4,7 +4,7 @@ import '../../theme.dart';
 import 'hack_text.dart';
 import 'section_motion.dart';
 
-/// Las piezas del estilo **plano** de Kyra (el de la ficha de una tarea y el detalle del clima): sin paneles ni campos con caja; un rótulo
+/// Las piezas del estilo **plano** de Kyra (el del detalle del clima): sin paneles ni campos con caja; un rótulo
 /// apagado en mayúsculas, debajo el dato y una línea fina entre un dato y el siguiente.
 
 /// El fondo de una pantalla plana: un velo oscuro sobre el fondo de pantalla de la app, para que el texto (que ya no va sobre paneles) se lea

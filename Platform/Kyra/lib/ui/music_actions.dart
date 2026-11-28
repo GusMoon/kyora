@@ -7,7 +7,7 @@ import 'move_sheet.dart' show MoveTarget;
 import 'album_view.dart' show AlbumEntry;
 
 /// Las preguntas y avisos que necesitan las acciones de música. Cada app las pone a su manera: KyraAdmin con sus paneles sci-fi
-/// (`AdminMusicDialogs`) y KyraFamily con los del diseño cyber-brutalista (`NeoMusicDialogs`). La lógica (`MusicActions`) es la misma.
+/// (`AdminMusicDialogs`). La lógica (`MusicActions`) no depende de ellos.
 abstract class MusicDialogs {
   /// ¿Sigue a la vista quien pregunta? (si no, las acciones se paran a medias sin tocar nada más).
   bool get alive;
@@ -35,7 +35,7 @@ abstract class MusicDialogs {
 }
 
 /// Lo que se puede hacer con la música del teléfono: crear, renombrar y borrar álbumes; mover, renombrar y borrar canciones (una o las
-/// marcadas). Lo comparten KyraAdmin y KyraFamily. Antes de tocar los archivos de lo que suena (o está en la cola) se para el reproductor,
+/// marcadas). Antes de tocar los archivos de lo que suena (o está en la cola) se para el reproductor,
 /// porque sus direcciones dejarían de valer.
 class MusicActions {
   MusicActions({required this.local, required this.dialogs, this.player});

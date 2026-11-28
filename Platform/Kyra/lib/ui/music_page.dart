@@ -181,7 +181,7 @@ class _MusicPageState extends State<MusicPage> {
     );
   }
 
-  /// Las acciones de música (las mismas que en KyraFamily), con los paneles de KyraAdmin.
+  /// Las acciones de música, con sus paneles.
   MusicActions _actions(LocalMusicController local) => MusicActions(local: local, player: widget.player, dialogs: AdminMusicDialogs(this));
 
   /// «Mover»: elige el álbum de destino para las canciones marcadas y las mueve de verdad.

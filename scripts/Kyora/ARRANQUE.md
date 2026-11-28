@@ -20,8 +20,8 @@ Kyora arranca sola al iniciar sesión en Windows mediante una **tarea programada
 |---|---|---|
 | Cuándo | Al iniciar sesión, este usuario | Kyora es una interfaz gráfica: necesita el escritorio, no puede arrancar antes |
 | Retraso | 5 segundos | Deja cargar el escritorio y la barra de Windows antes de que Kyora ponga su marco |
-| Programa | `Family\Kyora\.venv\Scripts\pythonw.exe -m kyora` | Python sin ventana de consola. Se ejecuta directamente (no por `Scripts\Kyora\Kyora.vbs`) para que la tarea figure **En ejecución** mientras Kyora vive |
-| Carpeta de trabajo | `Family\Kyora\` | Igual que `iniciar_kyora.bat` |
+| Programa | `Platform\Kyora\.venv\Scripts\pythonw.exe -m kyora` | Python sin ventana de consola. Se ejecuta directamente (no por `Scripts\Kyora\Kyora.vbs`) para que la tarea figure **En ejecución** mientras Kyora vive |
+| Carpeta de trabajo | `Platform\Kyora\` | Igual que `iniciar_kyora.bat` |
 | Con batería | Arranca y no se detiene | Ver abajo |
 | Límite de tiempo | Sin límite | Ver abajo |
 | Varias instancias | Se ignora la nueva | Si Kyora ya está en la tarea, no se abre una segunda |
@@ -50,7 +50,7 @@ Para uso personal, los tres primeros son mecanismos normales de Windows para arr
 - **No reinicia Kyora si se cae.** Se probó expresamente: con el ajuste "reiniciar si falla" de Windows, una tarea cuyo programa termina con error se ejecutó una sola vez y no se reinició. Por eso la tarea **no** lo incluye. Si Kyora se cierra por un fallo, vuelve en el siguiente inicio de sesión, o con `schtasks /run /tn Kyora`.
 - **No la reabre si la cierras tú** con el botón de salir. Es lo esperado: la salida es voluntaria.
 - **Solo al iniciar sesión.** No arranca antes de que inicies sesión, ni al desbloquear la pantalla.
-- **Depende de `Family\Kyora\.venv`.** Si mueves la carpeta de Kyora o borras `.venv`, la tarea apunta a un sitio que ya no existe. Mueve la carpeta, y vuelve a ejecutar `instalar_inicio.bat`.
+- **Depende de `Platform\Kyora\.venv`.** Si mueves la carpeta de Kyora o borras `.venv`, la tarea apunta a un sitio que ya no existe. Mueve la carpeta, y vuelve a ejecutar `instalar_inicio.bat`.
 - **Solo para este usuario de Windows.**
 
 ## Qué pasa con el método anterior
@@ -71,7 +71,7 @@ Para uso personal, los tres primeros son mecanismos normales de Windows para arr
 
 | Quiero probar… | Hago… |
 |---|---|
-| El código, sin abrir nada | `Family\Kyora\.venv\Scripts\python -m pytest` (hoy pasan 219) |
+| El código, sin abrir nada | `Platform\Kyora\.venv\Scripts\python -m pytest` |
 | Kyora a mano, viendo errores | `Scripts\Kyora\iniciar_kyora.bat`; con `--no-taskbar` no oculta la barra de Windows |
 | La tarea, sin reiniciar | `schtasks /run /tn Kyora` y luego `Scripts\Kyora\tarea_inicio.ps1 estado` |
 | Una versión nueva | `Scripts\Kyora\actualizar_kyora.bat` |

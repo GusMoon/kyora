@@ -1,12 +1,4 @@
-"""El icono de cada estado de una tarea, el mismo en la línea de tiempo, el Kanban, la tarjeta de la tarea y sus
-subtareas:
-
-- Pendiente: un aro de pedacitos (punteado) gris.
-- En proceso: un aro completo gris con un círculo pequeño dentro.
-- En revisión: un círculo relleno con el color de énfasis y un círculo pequeño dentro.
-- Finalizada: un círculo relleno con el color de énfasis y una palomita dentro.
-- Las subtareas solo tienen dos: sin terminar ("open": un aro vacío) y terminada (como Finalizada).
-"""
+"""El icono de cada estado (pendiente, en proceso, en revisión, terminado): lo usa la página de Música para sus canciones."""
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QPainter, QPen, QPixmap
 
