@@ -387,20 +387,6 @@ def task(p, box):
     p.drawPath(path)
 
 
-def brain(p, box):
-    """Segundo Cerebro: una neurona (núcleo y dendritas que salen de él)."""
-    center = _at(box, 0.5, 0.5)
-    r = box.width() * 0.13
-    p.drawEllipse(center, r, r)
-    for angle in (-90, -18, 54, 126, 198):
-        a = math.radians(angle)
-        start = QPointF(center.x() + math.cos(a) * r, center.y() + math.sin(a) * r)
-        end = QPointF(center.x() + math.cos(a) * box.width() * 0.36, center.y() + math.sin(a) * box.width() * 0.36)
-        p.drawLine(start, end)
-        tip = box.width() * 0.045
-        p.drawEllipse(end, tip, tip)
-
-
 def clock(p, box):
     """Reloj pequeño (la hora de entrega de una tarea)."""
     center = _at(box, 0.5, 0.5)

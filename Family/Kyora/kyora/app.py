@@ -27,7 +27,6 @@ import win32event
 import winerror
 
 from kyora import config as config_module
-from kyora.brain.service import BrainService
 from kyora.chat.service import ChatService
 from kyora.music.sync import MusicSync
 from kyora.core.actions import ActionError, ActionRegistry
@@ -168,7 +167,6 @@ class Kyora:
             shell.known_folder, shell.recycle, shell.open_with,
         )
         self.tasks = TaskService(config_module.data_dir())
-        self.brain = BrainService(config_module.data_dir(), shell.recycle, documents=shell.known_folder("documents"))
         self.notes = NotesService(shell.known_folder("documents"), shell.recycle)
         # «Descargar» ya no guarda en la carpeta Música: baja a una carpeta temporal y lo manda a quien elijas
         self.music = MusicService(
@@ -236,7 +234,6 @@ class Kyora:
         r.register("app.restart", self.restart)
         self.directory.register(r)
         self.tasks.register(r)
-        self.brain.register(r)
         self.notes.register(r)
         self.music.register(r)
         self.chat.register(r)

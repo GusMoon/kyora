@@ -9,7 +9,7 @@ import os
 import threading
 import time
 
-from kyora.brain.links import normalize
+from kyora.search.text import normalize
 
 log = logging.getLogger("kyora.search")
 

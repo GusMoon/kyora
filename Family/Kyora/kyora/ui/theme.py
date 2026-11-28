@@ -136,7 +136,7 @@ class Theme:
     scrim_ms: int = 150
     content_fade_ms: int = 90
 
-    # ---------- panel superior (Win+I/E/T/B/K): Lobby, Archivos, Tareas, Segundo Cerebro y Kyora ----------
+    # ---------- panel superior (Win+I/E/T/B/K): Lobby, Archivos, Tareas y Kyora ----------
     hub_width: float = 0.68  # fracción del ancho del hueco
     hub_height: float = 0.74  # fracción del alto del hueco
     card: str = "#14161a"  # tarjeta exterior

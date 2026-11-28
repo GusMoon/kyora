@@ -9,7 +9,7 @@ import re
 import secrets
 from datetime import datetime
 
-from kyora.brain import vault
+from kyora.core import mdfile
 from kyora.core.actions import ActionError
 
 STAMP = "%Y-%m-%d %H:%M"
@@ -18,7 +18,7 @@ COLORS = 4  # tintes de las tarjetas, por turno
 
 
 def _parse(path):
-    note = vault.read_note(path)
+    note = mdfile.read_note(path)
     body = note["body"]
     first, _, rest = body.partition("\n")
     title = first[2:].strip() if first.startswith("# ") else ""
@@ -73,7 +73,7 @@ class NotesStore:
         name = f"{now.strftime('%Y%m%d-%H%M%S')}-{secrets.token_hex(2)}.md"
         stamp = now.strftime(STAMP)
         meta = {"creada": stamp, "actualizada": stamp, "color": str(count % COLORS), "formato": FORMAT}
-        vault.write_atomic(os.path.join(self.folder, name), vault.join_front(meta, f"# {title.strip()}\n\n{text}"))
+        mdfile.write_atomic(os.path.join(self.folder, name), mdfile.join_front(meta, f"# {title.strip()}\n\n{text}"))
         return _parse(os.path.join(self.folder, name))
 
     def save(self, id, title, text):
@@ -81,10 +81,10 @@ class NotesStore:
         path = self._path(id)
         if not os.path.exists(path):
             raise ActionError("missing", "Esa nota ya no existe")
-        meta = vault.read_note(path)["meta"]
+        meta = mdfile.read_note(path)["meta"]
         meta["actualizada"] = self._now().strftime(STAMP)
         meta["formato"] = FORMAT
-        vault.write_atomic(path, vault.join_front(meta, f"# {title.strip()}\n\n{text}"))
+        mdfile.write_atomic(path, mdfile.join_front(meta, f"# {title.strip()}\n\n{text}"))
         return _parse(path)
 
     def delete(self, id):

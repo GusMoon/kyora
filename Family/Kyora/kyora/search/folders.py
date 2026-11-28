@@ -4,7 +4,7 @@ la carpeta de fondos de `>wallpaper`.
 import os
 import string
 
-from kyora.brain.links import normalize
+from kyora.search.text import normalize
 
 IMAGE_TYPES = (".jpg", ".jpeg", ".png", ".bmp", ".webp")
 LIMIT = 200  # hijos que enseña una carpeta del árbol
