@@ -1,4 +1,4 @@
-"""Prepara `Family/Kyra/env.json` para compilar la app del móvil: `python -m kyora.chat.mobile_env` (lo llama Scripts\\Kyra\\preparar_movil.bat).
+"""Prepara `Platform/Kyra/env.json` para compilar la app del móvil: `python -m kyora.chat.mobile_env` (lo llama Scripts\\Kyra\\preparar_movil.bat).
 
 La app solo necesita la URL de tu proyecto de Supabase y su clave pública (anon); el correo y la contraseña se escriben en la
 pantalla de acceso del móvil y nunca van dentro de la app. Los datos salen del mismo .env que usa la PC, con su mismo lector.
@@ -14,8 +14,8 @@ KEYS = {"SUPABASE_URL": "url", "SUPABASE_ANON_KEY": "anon_key"}
 
 
 def target_path():
-    """Family/Kyra/env.json del repositorio (esta carpeta es Family/Kyora/kyora/chat)."""
-    return Path(__file__).resolve().parents[4] / "Family" / "Kyra" / "env.json"
+    """Platform/Kyra/env.json del repositorio (esta carpeta es Platform/Kyora/kyora/chat)."""
+    return Path(__file__).resolve().parents[4] / "Platform" / "Kyra" / "env.json"
 
 
 def build(env):

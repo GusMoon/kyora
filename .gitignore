@@ -7,18 +7,18 @@ Server/supabase/.temp/
 # Python
 __pycache__/
 *.pyc
-Family/Kyora/.venv/
+Platform/Kyora/.venv/
 .pytest_cache/
 .ruff_cache/
 
 # La app del movil (Flutter): lo que se genera al compilar y los datos de tu proyecto de Supabase
-Family/Kyra/env.json
-Family/Kyra/build/
-Family/Kyra/.dart_tool/
-Family/Kyra/.flutter-plugins*
-Family/Kyra/android/.gradle/
-Family/Kyra/android/local.properties
-Family/Kyra/android/captures/
+Platform/Kyra/env.json
+Platform/Kyra/build/
+Platform/Kyra/.dart_tool/
+Platform/Kyra/.flutter-plugins*
+Platform/Kyra/android/.gradle/
+Platform/Kyra/android/local.properties
+Platform/Kyra/android/captures/
 *.apk
 *.aab
 

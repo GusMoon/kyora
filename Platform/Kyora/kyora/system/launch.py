@@ -6,8 +6,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[4]  # la raíz del repositorio (la que tiene Family/, Scripts/ y Server/)
-CODE = ROOT / "Family" / "Kyora"
+ROOT = Path(__file__).resolve().parents[4]  # la raíz del repositorio (la que tiene Platform/, Scripts/ y Server/)
+CODE = ROOT / "Platform" / "Kyora"
 CREATE_NO_WINDOW = 0x08000000
 DETACHED_PROCESS = 0x00000008
 CREATE_NEW_PROCESS_GROUP = 0x00000200

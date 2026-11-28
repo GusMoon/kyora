@@ -1,18 +1,18 @@
 @echo off
 rem Compila KyraAdmin (la app del administrador: solo acepta cuentas de administrador y gestiona todas las cuentas) y deja el APK en
-rem Family\Kyra\KyraAdmin.apk. Si falta Family\Kyra\env.json lo crea antes (ver preparar_movil.bat). La primera compilacion tarda varios minutos.
+rem Platform\Kyra\KyraAdmin.apk. Si falta Platform\Kyra\env.json lo crea antes (ver preparar_movil.bat). La primera compilacion tarda varios minutos.
 setlocal
 set "FLAVOR=admin"
 set "APK=KyraAdmin.apk"
 goto :build
 
 :build
-cd /d "%~dp0..\..\Family\Kyra"
+cd /d "%~dp0..\..\Platform\Kyra"
 if not exist "env.json" (
-  echo [0/3] Falta Family\Kyra\env.json: ejecutando preparar_movil.bat...
+  echo [0/3] Falta Platform\Kyra\env.json: ejecutando preparar_movil.bat...
   call "%~dp0preparar_movil.bat"
   if errorlevel 1 exit /b 1
-  cd /d "%~dp0..\..\Family\Kyra"
+  cd /d "%~dp0..\..\Platform\Kyra"
 )
 echo [1/3] Analizando el codigo...
 call flutter analyze

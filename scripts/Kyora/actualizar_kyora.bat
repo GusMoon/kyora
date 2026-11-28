@@ -2,7 +2,7 @@
 rem Actualiza Kyora despues de reemplazar sus archivos: cierra Kyora, instala dependencias, pasa las pruebas y la vuelve a abrir.
 rem Si algo falla se detiene y NO abre una version rota.
 setlocal
-cd /d "%~dp0..\..\Family\Kyora"
+cd /d "%~dp0..\..\Platform\Kyora"
 echo [1/4] Cerrando Kyora...
 ".venv\Scripts\python.exe" -c "import win32gui,win32con;h=win32gui.FindWindow(None,'KyoraBar');h and win32gui.PostMessage(h,win32con.WM_CLOSE,0,0)"
 timeout /t 4 /nobreak >nul

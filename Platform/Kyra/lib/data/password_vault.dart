@@ -5,7 +5,7 @@ import 'dart:typed_data';
 import 'package:cryptography/cryptography.dart';
 import 'package:unorm_dart/unorm_dart.dart' as unorm;
 
-/// Cifrado de la bóveda de contraseñas, **idéntico byte a byte al de Merida** (`Family/Merida/src/vault/crypto.ts`): lo que se guarda aquí se
+/// Cifrado de la bóveda de contraseñas, **idéntico byte a byte al de Merida**: lo que se guarda aquí se
 /// abre allí con la misma contraseña maestra, y al revés.
 ///
 ///  - La clave sale de la contraseña maestra (normalizada NFKC) con PBKDF2-SHA-256 (600 000 vueltas) y una sal aleatoria de 16 bytes propia del

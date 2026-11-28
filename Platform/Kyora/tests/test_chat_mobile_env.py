@@ -1,4 +1,4 @@
-"""Family/Kyra/env.json: solo lo público (URL y clave anon), nunca el correo ni la contraseña."""
+"""Platform/Kyra/env.json: solo lo público (URL y clave anon), nunca el correo ni la contraseña."""
 import json
 
 from kyora.chat import env as chat_env

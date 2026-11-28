@@ -217,7 +217,7 @@ class _MissingConfigApp extends StatelessWidget {
           child: Center(
             child: Text(
               'Esta app se compiló sin los datos de Supabase.\n\n'
-              'Ejecuta Scripts\\Kyra\\preparar_movil.bat (crea Family\\Kyra\\env.json desde Server\\supabase\\.env) y vuelve a compilarla.',
+              'Ejecuta Scripts\\Kyra\\preparar_movil.bat (crea Platform\\Kyra\\env.json desde Server\\supabase\\.env) y vuelve a compilarla.',
               textAlign: TextAlign.center,
             ),
           ),

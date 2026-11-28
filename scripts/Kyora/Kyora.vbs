@@ -7,5 +7,5 @@ raiz = fso.GetParentFolderName(fso.GetParentFolderName(fso.GetParentFolderName(W
 If WScript.Arguments.Count > 0 Then
   If LCase(WScript.Arguments(0)) = "/inicio" Then WScript.Sleep 5000
 End If
-shell.CurrentDirectory = raiz & "\Family\Kyora"
-shell.Run """" & raiz & "\Family\Kyora\.venv\Scripts\pythonw.exe"" -m kyora", 0, False
+shell.CurrentDirectory = raiz & "\Platform\Kyora"
+shell.Run """" & raiz & "\Platform\Kyora\.venv\Scripts\pythonw.exe"" -m kyora", 0, False

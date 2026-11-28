@@ -1,4 +1,4 @@
-"""El efecto holograma de Kyra (Family/Kyra/lib/ui/widgets/section_motion.dart), aquí en Qt.
+"""El efecto holograma de Kyra (Platform/Kyra/lib/ui/widgets/section_motion.dart), aquí en Qt.
 
 Lo que aparece **se materializa**: salta de lado a saltos, parpadea y lo cruzan franjas de interferencia del acento y
 líneas de barrido, hasta quedar nítido en su sitio. Lo que se va **se apaga** rápido y limpio, con un temblor leve y sin
