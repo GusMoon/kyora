@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.app.ActivityManager
 import android.app.ActivityOptions
+import android.app.KeyguardManager
 import android.bluetooth.BluetoothManager
 import android.os.BatteryManager
 import android.os.StatFs
@@ -30,7 +31,6 @@ import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.Settings
 import android.speech.tts.TextToSpeech
-import java.util.Locale
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
@@ -50,8 +50,16 @@ class MainActivity : AudioServiceActivity() {
     private var importDir: String = ""
     private var importMove: Boolean = true
 
+    /// Los comandos de voz (y el aviso de «Kyra»).
+    private var speech: KyraSpeech? = null
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        wakeScreenFor(intent)
+        speech = KyraSpeech(this).also {
+            it.configure(flutterEngine)
+            it.handleIntent(intent)
+        }
         configureAudioLevels(flutterEngine)
         configureBackground(flutterEngine)
         configureApps(flutterEngine)
@@ -120,6 +128,37 @@ class MainActivity : AudioServiceActivity() {
 
     private var testVoice: TextToSpeech? = null
 
+    /// Prepara una voz con el motor [engineName] (o el del sistema) y, cuando está lista, la da a [use] (`null` si no arrancó). Sustituye a la
+    /// anterior (una prueba nueva corta la que estuviera hablando).
+    private fun withVoice(engineName: String?, use: (TextToSpeech?) -> Unit) {
+        testVoice?.shutdown()
+        var engine: TextToSpeech? = null
+        val listener = TextToSpeech.OnInitListener { status ->
+            use(if (status == TextToSpeech.SUCCESS) engine else null)
+        }
+        engine = if (engineName == null) TextToSpeech(this, listener) else TextToSpeech(this, listener, engineName)
+        testVoice = engine
+    }
+
+    /// Dice [parts] ya mismo con el motor [engineName]: la voz de Kyra o uno de Android (con la voz, la velocidad y el tono dados). Si la de
+    /// Kyra no carga, lo dice el del sistema.
+    private fun sayNow(engineName: String?, voice: String?, rate: Float, pitch: Float, parts: List<String>, id: String) {
+        if (engineName == KyraVoice.NEURAL_ENGINE) {
+            testVoice?.stop()
+            KyraNeuralVoice.speak(this, parts, rate, flush = true) {
+                runOnUiThread { sayNow(null, null, rate, pitch, parts, id) }
+            }
+            return
+        }
+        KyraNeuralVoice.stop()
+        withVoice(engineName) { tts ->
+            if (tts != null) {
+                KyraVoice.apply(tts, voice, rate, pitch)
+                KyraVoice.speak(this, tts, parts, id, flush = true)
+            }
+        }
+    }
+
     private fun configureVoice(flutterEngine: FlutterEngine) {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "kyora/voice").setMethodCallHandler { call, result ->
             val prefs = getSharedPreferences(KyraNotificationListener.PREFS, Context.MODE_PRIVATE)
@@ -135,29 +174,207 @@ class MainActivity : AudioServiceActivity() {
                     mapOf(
                         "enabled" to prefs.getBoolean(KyraNotificationListener.KEY_ENABLED, false),
                         "packages" to (prefs.getStringSet(KyraNotificationListener.KEY_PACKAGES, emptySet()) ?: emptySet()).toList(),
+                        "voice" to prefs.getString(KyraVoice.KEY_VOICE, null),
+                        "engine" to KyraVoice.engineOf(this, prefs),
+                        "rate" to prefs.getFloat(KyraVoice.KEY_RATE, KyraVoice.DEFAULT_RATE).toDouble(),
+                        "pitch" to prefs.getFloat(KyraVoice.KEY_PITCH, KyraVoice.DEFAULT_PITCH).toDouble(),
                     ),
                 )
                 "setConfig" -> {
-                    prefs.edit()
+                    val edit = prefs.edit()
                         .putBoolean(KyraNotificationListener.KEY_ENABLED, call.argument<Boolean>("enabled") ?: false)
                         .putStringSet(KyraNotificationListener.KEY_PACKAGES, (call.argument<List<String>>("packages") ?: emptyList()).toSet())
-                        .apply()
+                    val voice = call.argument<String>("voice")
+                    if (voice.isNullOrEmpty()) edit.remove(KyraVoice.KEY_VOICE) else edit.putString(KyraVoice.KEY_VOICE, voice)
+                    KyraVoice.saveEngine(this, edit, call.argument<String>("engine"))
+                    call.argument<Double>("rate")?.let { edit.putFloat(KyraVoice.KEY_RATE, it.toFloat()) }
+                    call.argument<Double>("pitch")?.let { edit.putFloat(KyraVoice.KEY_PITCH, it.toFloat()) }
+                    edit.apply()
                     result.success(true)
                 }
-                // «Probar voz»: dice una frase de ejemplo ya mismo (sin esperar a que se apague la pantalla).
+                // «Probar voz»: dice una frase de ejemplo ya mismo (sin esperar a que se apague la pantalla), con lo guardado o con la voz, el
+                // motor, la velocidad y el tono que se le pasen (para escuchar una voz antes de elegirla).
                 "testSpeak" -> {
                     val phrase = call.argument<String>("text") ?: "Mensaje de WhatsApp. Ana dice: ya llegué."
-                    testVoice?.shutdown()
-                    var engine: TextToSpeech? = null
-                    engine = TextToSpeech(this) { status ->
-                        val tts = engine ?: return@TextToSpeech
-                        if (status == TextToSpeech.SUCCESS) {
-                            tts.setLanguage(Locale("es", "MX"))
-                            tts.speak(phrase, TextToSpeech.QUEUE_FLUSH, null, "kyra-test")
+                    val engineName = if (call.hasArgument("engine")) call.argument<String>("engine")?.takeIf { it.isNotEmpty() } else KyraVoice.engineOf(this, prefs)
+                    val voice = if (call.hasArgument("voice")) call.argument<String>("voice") else prefs.getString(KyraVoice.KEY_VOICE, null)
+                    val rate = call.argument<Double>("rate")?.toFloat() ?: prefs.getFloat(KyraVoice.KEY_RATE, KyraVoice.DEFAULT_RATE)
+                    val pitch = call.argument<Double>("pitch")?.toFloat() ?: prefs.getFloat(KyraVoice.KEY_PITCH, KyraVoice.DEFAULT_PITCH)
+                    sayNow(engineName, voice, rate, pitch, KyraVoice.split(phrase), "kyra-test")
+                    result.success(true)
+                }
+                // Las voces en español del motor elegido (o del que se pase). La voz de Kyra es una sola: no hay lista.
+                "listVoices" -> {
+                    val engineName = if (call.hasArgument("engine")) call.argument<String>("engine")?.takeIf { it.isNotEmpty() } else KyraVoice.engineOf(this, prefs)
+                    if (engineName == KyraVoice.NEURAL_ENGINE) {
+                        result.success(emptyList<Map<String, Any?>>())
+                        return@setMethodCallHandler
+                    }
+                    var replied = false
+                    withVoice(engineName) { tts ->
+                        if (!replied) {
+                            replied = true
+                            result.success(if (tts == null) emptyList<Map<String, Any?>>() else KyraVoice.voices(tts))
                         }
                     }
-                    testVoice = engine
+                }
+                // Los motores de voz instalados (Google, Samsung…) y cuál es el del sistema.
+                "listEngines" -> {
+                    val probe = TextToSpeech(this) { }
+                    val engines = try {
+                        probe.engines.map { mapOf("name" to it.name, "label" to it.label) }
+                    } catch (e: Exception) {
+                        emptyList()
+                    }
+                    val default = try {
+                        probe.defaultEngine
+                    } catch (e: Exception) {
+                        null
+                    }
+                    probe.shutdown()
+                    val neural = if (KyraNeuralVoice.isAvailable(this)) listOf(mapOf("name" to KyraVoice.NEURAL_ENGINE, "label" to "Voz de Kyra")) else emptyList()
+                    result.success(mapOf("engines" to neural + engines, "default" to default))
+                }
+                // Kyra dice algo con la voz elegida (las respuestas de los comandos de voz).
+                "say" -> {
+                    val phrase = call.argument<String>("text") ?: ""
+                    sayNow(
+                        KyraVoice.engineOf(this, prefs),
+                        prefs.getString(KyraVoice.KEY_VOICE, null),
+                        prefs.getFloat(KyraVoice.KEY_RATE, KyraVoice.DEFAULT_RATE),
+                        prefs.getFloat(KyraVoice.KEY_PITCH, KyraVoice.DEFAULT_PITCH),
+                        listOf(phrase),
+                        "kyra-say",
+                    )
                     result.success(true)
+                }
+                // La escucha de «Kyra»: si se puede (KyraAdmin), si está activada, si el modelo está descargado y los permisos.
+                "wakeStatus" -> result.success(
+                    mapOf(
+                        "available" to KyraWakeService.isAvailable(this),
+                        "enabled" to prefs.getBoolean(KyraWakeService.KEY_WAKE, false),
+                        "screenOnly" to prefs.getBoolean(KyraWakeService.KEY_SCREEN_ONLY, true),
+                        "modelReady" to KyraWakeService.isModelReady(this),
+                        "overlay" to KyraWakeService.canOpenFromBackground(this),
+                        "microphone" to (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED),
+                        "running" to KyraWakeService.running,
+                    ),
+                )
+                "setWake" -> {
+                    val enabled = call.argument<Boolean>("enabled") ?: false
+                    prefs.edit()
+                        .putBoolean(KyraWakeService.KEY_WAKE, enabled)
+                        .putBoolean(KyraWakeService.KEY_SCREEN_ONLY, call.argument<Boolean>("screenOnly") ?: true)
+                        .apply()
+                    if (enabled) {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), ASK_AUDIO)
+                        }
+                        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+                            requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), ASK_NOTIFY)
+                        }
+                        KyraWakeService.startIfEnabled(this)
+                        KyraWakeService.settingsChanged()
+                    } else {
+                        KyraWakeService.stop(this)
+                    }
+                    result.success(true)
+                }
+                // Descarga el modelo de la escucha de «Kyra» (~40 MB, una vez).
+                "downloadWakeModel" -> inThread(result, "download_failed", "No se pudo descargar el modelo de voz.") {
+                    KyraWakeService.downloadModel(this)
+                    KyraWakeService.isModelReady(this)
+                }
+                // El permiso de «mostrar sobre otras apps»: para que Kyra pueda abrirse sola al oír su nombre.
+                "openOverlaySettings" -> result.success(
+                    try {
+                        startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        true
+                    } catch (e: Exception) {
+                        false
+                    },
+                )
+                // Lo demás del asistente (ronda 18): pausar lo que suena al hablar, cómo se leen los avisos, la escucha de «Kyra» y la batería.
+                "getAssist" -> {
+                    KyraBattery.register(this)
+                    result.success(
+                        mapOf(
+                            "masterOn" to prefs.getBoolean(KyraNotificationListener.KEY_MASTER, true),
+                            "pauseAudio" to prefs.getBoolean(KyraFocus.KEY_PAUSE_AUDIO, true),
+                            "readAlways" to prefs.getBoolean(KyraNotificationListener.KEY_ALWAYS, false),
+                            "readAllApps" to prefs.getBoolean(KyraNotificationListener.KEY_ALL_APPS, false),
+                            "readReminders" to prefs.getBoolean(KyraNotificationListener.KEY_READ_REMINDERS, false),
+                            "wakeSensitivity" to prefs.getInt(KyraWakeService.KEY_SENSITIVITY, 1),
+                            "wakeBeep" to prefs.getBoolean(KyraWakeService.KEY_BEEP, true),
+                            "batteryLowOn" to prefs.getBoolean(KyraBattery.KEY_LOW_ON, false),
+                            "batteryLow" to prefs.getInt(KyraBattery.KEY_LOW, KyraBattery.DEFAULT_LOW),
+                            "batteryFullOn" to prefs.getBoolean(KyraBattery.KEY_FULL_ON, false),
+                            "batteryFull" to prefs.getInt(KyraBattery.KEY_FULL, KyraBattery.DEFAULT_FULL),
+                            "batterySpeak" to prefs.getBoolean(KyraBattery.KEY_SPEAK, true),
+                            "batteryPlug" to prefs.getBoolean(KyraBattery.KEY_PLUG, false),
+                            "level" to KyraBattery.level,
+                            "charging" to KyraBattery.charging,
+                        ),
+                    )
+                }
+                "setAssist" -> {
+                    val masterBefore = prefs.getBoolean(KyraNotificationListener.KEY_MASTER, true)
+                    val edit = prefs.edit()
+                    fun bool(name: String, key: String) = call.argument<Boolean>(name)?.let { edit.putBoolean(key, it) }
+                    fun int(name: String, key: String) = call.argument<Int>(name)?.let { edit.putInt(key, it) }
+                    bool("masterOn", KyraNotificationListener.KEY_MASTER)
+                    bool("pauseAudio", KyraFocus.KEY_PAUSE_AUDIO)
+                    bool("readAlways", KyraNotificationListener.KEY_ALWAYS)
+                    bool("readAllApps", KyraNotificationListener.KEY_ALL_APPS)
+                    bool("readReminders", KyraNotificationListener.KEY_READ_REMINDERS)
+                    int("wakeSensitivity", KyraWakeService.KEY_SENSITIVITY)
+                    bool("wakeBeep", KyraWakeService.KEY_BEEP)
+                    bool("batteryLowOn", KyraBattery.KEY_LOW_ON)
+                    int("batteryLow", KyraBattery.KEY_LOW)
+                    bool("batteryFullOn", KyraBattery.KEY_FULL_ON)
+                    int("batteryFull", KyraBattery.KEY_FULL)
+                    bool("batterySpeak", KyraBattery.KEY_SPEAK)
+                    bool("batteryPlug", KyraBattery.KEY_PLUG)
+                    edit.apply()
+                    // los avisos de batería necesitan el permiso de notificaciones
+                    if ((call.argument<Boolean>("batteryLowOn") == true || call.argument<Boolean>("batteryFullOn") == true) &&
+                        Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED
+                    ) {
+                        requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), ASK_NOTIFY)
+                    }
+                    KyraBattery.register(this)
+                    // el interruptor general cambió: apagado, se deja de escuchar «Kyra» y se calla lo que hablara; encendido, vuelve a escuchar
+                    val masterAfter = prefs.getBoolean(KyraNotificationListener.KEY_MASTER, true)
+                    if (masterBefore != masterAfter) {
+                        if (masterAfter) {
+                            KyraWakeService.startIfEnabled(this)
+                        } else {
+                            KyraWakeService.stop(this)
+                            KyraNeuralVoice.stop()
+                        }
+                    }
+                    result.success(true)
+                }
+                // Dice el nivel de la batería ya (para probar el aviso).
+                "testBattery" -> {
+                    KyraBattery.register(this)
+                    val level = KyraBattery.level
+                    KyraBattery.say(this, if (level < 0) "No sé cuánta batería queda." else "Batería al $level %." + if (KyraBattery.charging) " Cargando." else "")
+                    result.success(true)
+                }
+                // Abre la descarga de voces del motor (las de alta calidad suelen venir aparte).
+                "installVoices" -> {
+                    val engineName = KyraVoice.engineOf(this, prefs)?.takeIf { it != KyraVoice.NEURAL_ENGINE }
+                    val intent = Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    if (engineName != null) intent.setPackage(engineName)
+                    result.success(
+                        try {
+                            startActivity(intent)
+                            true
+                        } catch (e: Exception) {
+                            openPanel("com.android.settings.TTS_SETTINGS")
+                        },
+                    )
                 }
                 else -> result.notImplemented()
             }
@@ -178,9 +395,13 @@ class MainActivity : AudioServiceActivity() {
                 }
                 // El panel flotante con los interruptores del Wi-Fi y de los datos (Android 10+); antes, los ajustes del Wi-Fi.
                 "openWifi", "openInternetPanel" -> result.success(openPanel(if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) Settings.Panel.ACTION_INTERNET_CONNECTIVITY else Settings.ACTION_WIFI_SETTINGS))
+                "openBluetooth" -> result.success(openPanel(Settings.ACTION_BLUETOOTH_SETTINGS))
                 "openNetworkSettings" -> result.success(openPanel(Settings.ACTION_WIRELESS_SETTINGS))
                 "openMobileData" -> result.success(openPanel(Settings.ACTION_DATA_ROAMING_SETTINGS) || openPanel(Settings.ACTION_NETWORK_OPERATOR_SETTINGS))
-                "openBluetooth" -> result.success(openPanel(Settings.ACTION_BLUETOOTH_SETTINGS))
+                // Apagar la pantalla (el doble toque de Inicio): lo hace el servicio de accesibilidad de Kyra, si la persona lo activó.
+                "lockScreen" -> result.success(KyraLockService.lock())
+                "canLockScreen" -> result.success(KyraLockService.available())
+                "openLockSettings" -> result.success(openPanel(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                 else -> result.notImplemented()
             }
         }
@@ -345,7 +566,14 @@ class MainActivity : AudioServiceActivity() {
     // ---------- qué tan fuerte suena (para los aros del reproductor) ----------
 
     private var visualizer: Visualizer? = null
-    private var levelSink: EventChannel.EventSink? = null
+
+    /// Por dónde llegan los niveles del audio a la app: del proceso, no de la actividad (como el `sink` de KyraSpeech: el motor de Flutter
+    /// sobrevive a la actividad y, si cada una tuviera el suyo, al recrearse dejarían de llegar).
+    private var levelSink: EventChannel.EventSink?
+        get() = LevelChannel.sink
+        set(value) {
+            LevelChannel.sink = value
+        }
     private var pendingLevels: MethodChannel.Result? = null
 
     private fun configureAudioLevels(flutterEngine: FlutterEngine) {
@@ -385,6 +613,10 @@ class MainActivity : AudioServiceActivity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == KyraSpeech.ASK_SPEECH) {
+            speech?.onPermission(grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)
+            return
+        }
         if (requestCode == ASK_CONTACTS) {
             val asked = pendingContacts ?: return
             pendingContacts = null
@@ -392,6 +624,8 @@ class MainActivity : AudioServiceActivity() {
             return
         }
         if (requestCode != ASK_AUDIO) return
+        // con el micrófono concedido, la escucha de «Kyra» (si está activada) ya puede empezar
+        KyraWakeService.startIfEnabled(this)
         val result = pendingLevels ?: return
         pendingLevels = null
         result.success(grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED && startVisualizer())
@@ -465,12 +699,41 @@ class MainActivity : AudioServiceActivity() {
 
     // En segundo plano Android calla el sonido que lee el Visualizer y medirlo solo gasta batería: al dejar la pantalla se apaga (al volver,
     // la app lo enciende otra vez).
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        wakeScreenFor(intent)
+        speech?.handleIntent(intent)
+    }
+
+    /// Al oír «Kyra» con la pantalla apagada (si se escucha también así): la enciende y pide desbloquear (nunca enseña Kyra encima del bloqueo).
+    private fun wakeScreenFor(intent: Intent?) {
+        if (intent?.getBooleanExtra(KyraSpeech.EXTRA_COMMAND, false) != true) return
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                setTurnScreenOn(true)
+                (getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).requestDismissKeyguard(this, null)
+            } else {
+                @Suppress("DEPRECATION")
+                window.addFlags(android.view.WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON or android.view.WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD)
+            }
+        } catch (e: Exception) {
+            // sin pantalla que encender
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // la escucha de «Kyra» (si está activada): Android solo deja empezarla con la app delante
+        KyraWakeService.startIfEnabled(this)
+    }
+
     override fun onStop() {
         stopVisualizer()
         super.onStop()
     }
 
     override fun onDestroy() {
+        speech?.dispose()
         stopVisualizer()
         testVoice?.shutdown()
         testVoice = null
@@ -610,7 +873,8 @@ class MainActivity : AudioServiceActivity() {
                 runOnUiThread { result.success(value) }
             } catch (e: FolderLostException) {
                 runOnUiThread { result.error("folder_lost", e.message, null) }
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
+                // también los errores (sin memoria, clases que faltan): se le dicen a la pantalla en lugar de cerrar la app
                 runOnUiThread { result.error(code, e.message ?: fallback, null) }
             }
         }.start()
@@ -1309,8 +1573,14 @@ class MainActivity : AudioServiceActivity() {
         const val REQUEST_HOME_ROLE = 4713
         const val ASK_AUDIO = 4712
         const val ASK_CONTACTS = 4714
+        const val ASK_NOTIFY = 4718
         const val MAX_VAULT = 5000
         const val MAX_SONGS = 3000
         const val COVER_SIDE = 1200
     }
+}
+
+/// El canal de los niveles del audio, uno por proceso (ver `MainActivity.levelSink`).
+private object LevelChannel {
+    @Volatile var sink: EventChannel.EventSink? = null
 }

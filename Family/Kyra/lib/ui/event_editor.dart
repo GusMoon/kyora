@@ -5,13 +5,13 @@ import '../state/event_controller.dart';
 import '../theme.dart';
 import '../util/agenda.dart';
 import 'widgets/cut_border.dart';
-import 'widgets/focus_space.dart';
+import 'widgets/form_page.dart';
 import 'widgets/pixel_glyph.dart';
 
 /// Crea un evento, o edita `existing`: título, día, hora de inicio y fin (o todo el día), color y notas. Uno nuevo empieza en `day` (sin él, hoy)
 /// y, si se da, a `minutes` desde medianoche.
 Future<void> showEventEditor(BuildContext context, EventController controller, {CalendarEvent? existing, DateTime? day, int? minutes}) {
-  return showFocusPanel<void>(context, builder: (_) => _EventEditor(controller: controller, existing: existing, day: day, minutes: minutes));
+  return showFormPage<void>(context, builder: (_) => _EventEditor(controller: controller, existing: existing, day: day, minutes: minutes));
 }
 
 class _EventEditor extends StatefulWidget {

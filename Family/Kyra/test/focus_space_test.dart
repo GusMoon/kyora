@@ -95,6 +95,7 @@ void main() {
       expect(s.storageUsed, 0.75);
       expect(s.wifi, isFalse);
       expect(s.bluetooth, isNull);
+      expect(SystemStats.fromMap(const {'bluetooth': true}).bluetooth, isTrue);
       expect(SystemStats.fromMap(const {}).ramUsed, isNull);
     });
 

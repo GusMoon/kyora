@@ -135,34 +135,80 @@ void main() {
     });
   });
 
-  group('el rango que se ve', () {
-    test('el mes son 42 días de lunes a domingo y la semana, 7', () {
-      final month = daysFor(CalendarMode.month, DateTime(2026, 11, 5));
-      expect(month.length, 42);
-      expect(month.first, DateTime(2026, 10, 26)); // el 1 de noviembre de 2026 es domingo: la rejilla empieza el lunes anterior
-      expect(month.first.weekday, DateTime.monday);
-      expect(month.last, DateTime(2026, 12, 6));
-      final week = daysFor(CalendarMode.week, DateTime(2026, 11, 5));
-      expect((week.first, week.last), (DateTime(2026, 11, 2), DateTime(2026, 11, 8)));
-      expect(CalendarMode.values, [CalendarMode.week, CalendarMode.month]); // ya no hay vista Día
+  test('la semana ISO', () {
+    expect(isoWeek(DateTime(2026, 11, 5)), 45);
+    expect(isoWeek(DateTime(2026, 1, 1)), 1);
+    expect(isoWeek(DateTime(2027, 1, 1)), 53); // el viernes 1 de enero de 2027 aún es de la última semana de 2026
+  });
+
+  group('agendaSections: la lista del calendario', () {
+    TaskItem undated(String id, String name, {TaskStatus status = TaskStatus.pending}) => TaskItem(id: id, name: name, status: status, createdAt: stamp, updatedAt: stamp);
+
+    String label(AgendaSection s) => switch (s.kind) {
+      AgendaSectionKind.day => 'd${s.day!.day}${s.overdue ? '!' : ''}',
+      AgendaSectionKind.undated => 'sin',
+      AgendaSectionKind.done => 'hechos',
+    };
+
+    test('una tarjeta por día con algo, en orden; luego SIN FECHA y TERMINADOS; lo vacío no sale', () {
+      final d = data(
+        tasks: [
+          task('t-old', 'Informe viejo', DateTime(2026, 11, 3, 18)),
+          task('t-today', 'Informe', DateTime(2026, 11, 5, 18)),
+          task('t-next', 'Entrega', DateTime(2026, 11, 8, 12)),
+          undated('t-none', 'Ordenar el Vault'),
+          task('t-done', 'Ya hecha', DateTime(2026, 11, 2, 9), status: TaskStatus.done),
+        ],
+        reminders: [reminder('r-old', 'Pagar luz', DateTime(2026, 11, 3, 10))],
+        events: [event('e-next', 'Dentista', DateTime(2026, 11, 6, 10))],
+      );
+      final sections = agendaSections(d, thursday);
+      // el 3 (vencido: dos cosas en una sola tarjeta), hoy, el 6, el 8; los días sin nada no salen
+      expect(sections.map(label), ['d3!', 'd5', 'd6', 'd8', 'sin', 'hechos']);
+      expect(sections[0].items.map((i) => i.id), ['r-old', 't-old']); // por hora
+      expect(sections[1].items.map((i) => i.id), containsAll(['t-today', 'h1', 'h2']));
+      expect(sections[4].items.single.id, 't-none');
+      expect(sections[4].items.single.time, 'sin fecha');
+      expect(sections[5].items.single.id, 't-done');
+      expect(sections[5].items.single.done, isTrue);
+
+      expect(agendaSections(const AgendaData(), thursday), isEmpty);
     });
 
-    test('los títulos', () {
-      expect(titleFor(CalendarMode.month, thursday), 'Noviembre 2026');
-      expect(titleFor(CalendarMode.week, thursday), '2 – 8 nov 2026');
-      expect(titleFor(CalendarMode.week, DateTime(2026, 11, 30)), '30 nov – 6 dic 2026');
+    test('lo terminado sale de su día y pasa a TERMINADOS (lo último primero); el hábito cumplido se queda en hoy, al final', () {
+      final t1 = TaskItem(id: 'a', name: 'Primera', due: DateTime(2026, 11, 5, 9).toUtc(), status: TaskStatus.done, createdAt: stamp, updatedAt: stamp, finished: DateTime(2026, 11, 4, 9).toUtc());
+      final t2 = TaskItem(id: 'b', name: 'Segunda', status: TaskStatus.done, createdAt: stamp, updatedAt: stamp, finished: DateTime(2026, 11, 5, 8).toUtc());
+      final d = AgendaData(
+        tasks: [t1, t2],
+        reminders: [Reminder(id: 'r', notifId: 1, title: 'Llamar', at: DateTime(2026, 11, 5, 9).toUtc(), createdAt: stamp, done: true, updatedAt: DateTime(2026, 11, 5, 8, 30).toUtc())],
+        habitsOn: (day) => day == DateTime(2026, 11, 5) ? [Habit(id: 'h', name: 'Agua', weekdays: Habit.everyDay, createdAt: stamp, updatedAt: stamp)] : const [],
+        habitDone: (_, _) => true,
+      );
+      final sections = agendaSections(d, thursday);
+      expect(sections.map(label), ['d5', 'hechos']);
+      expect(sections[0].items.map((i) => i.id), ['h']); // solo el hábito (hecho)
+      expect(sections[1].items.map((i) => i.id), ['r', 'b', 'a']); // lo más reciente primero (el recordatorio, por su `updatedAt`)
     });
 
-    test('ir adelante y atrás: un mes (sin pasarse de los días que tiene), una semana', () {
-      expect(stepSelected(CalendarMode.month, DateTime(2026, 1, 31), 1), DateTime(2026, 2, 28));
-      expect(stepSelected(CalendarMode.month, thursday, -1), DateTime(2026, 10, 5));
-      expect(stepSelected(CalendarMode.week, thursday, 1), DateTime(2026, 11, 12));
+    test('los hábitos solo salen hoy y lo hecho de hoy va al final', () {
+      final sections = agendaSections(data(done: {'h2|${dayKey(thursday)}'}), thursday, days: 14);
+      expect(sections.map(label), ['d5']);
+      expect(sections.single.items.map((i) => i.id), ['h1', 'h2']); // «Agua» está hecho: al final
+      expect(sections.single.pending, 1);
     });
 
-    test('la semana ISO', () {
-      expect(isoWeek(DateTime(2026, 11, 5)), 45);
-      expect(isoWeek(DateTime(2026, 1, 1)), 1);
-      expect(isoWeek(DateTime(2027, 1, 1)), 53); // el viernes 1 de enero de 2027 aún es de la última semana de 2026
+    test('solo las clases que se piden', () {
+      final d = data(tasks: [undated('t', 'Sin fecha')], reminders: [reminder('r', 'Hoy', DateTime(2026, 11, 5, 9))]);
+      final sections = agendaSections(d, thursday, kinds: {AgendaKind.reminder});
+      expect(sections.expand((g) => g.items).map((i) => i.id), ['r']);
+    });
+
+    test('el título de la tarjeta de un día', () {
+      expect(dayCardTitle(thursday, thursday), ('HOY', 'JUE 5 NOV'));
+      expect(dayCardTitle(DateTime(2026, 11, 6), thursday), ('MAÑANA', 'VIE 6 NOV'));
+      expect(dayCardTitle(DateTime(2026, 11, 4), thursday), ('AYER', 'MIÉ 4 NOV'));
+      expect(dayCardTitle(DateTime(2026, 11, 7), thursday), ('SÁBADO', '7 NOV'));
+      expect(dayCardTitle(DateTime(2027, 1, 2), thursday), ('SÁBADO', '2 ENE 2027'));
     });
   });
 

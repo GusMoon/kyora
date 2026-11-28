@@ -16,6 +16,7 @@ import 'cyber/cyber_cell.dart';
 import 'chat_page.dart';
 import 'image_viewer.dart';
 import 'vault_page.dart';
+import 'hud/hud_meters.dart';
 import 'widgets/cut_border.dart';
 import 'widgets/cyber_panel.dart';
 import 'widgets/section_motion.dart';
@@ -462,12 +463,16 @@ class _Meter extends StatelessWidget {
                   children: [
                     Positioned.fill(child: ColoredBox(color: c.edge)),
                     Positioned(left: 0, top: 0, bottom: 0, width: box.maxWidth * quota.ratio.clamp(0.0, 1.0), child: ColoredBox(key: Key('srv-bar-$id'), color: color)),
+                    // ronda 18 (HUD): la barra en segmentos, como las de la referencia
+                    const Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _SegmentGaps()))),
                     // la marca del 80 %: de aquí en adelante hay advertencia
                     Positioned(left: box.maxWidth * warnAt - 1, top: 0, bottom: 0, width: 2, child: ColoredBox(key: Key('srv-mark-$id'), color: c.ink.withValues(alpha: 0.7))),
                   ],
                 ),
               ),
             ),
+            const SizedBox(height: 2),
+            const HudRuler(step: 6),
             const SizedBox(height: 4),
             Text('${formatBytes(quota.used)} de ${formatBytes(quota.limit)}', style: lcdStatus(color: c.dim)),
           ],
@@ -642,7 +647,7 @@ class _FilterChip extends StatelessWidget {
           height: 34,
           padding: const EdgeInsets.symmetric(horizontal: 10),
           alignment: Alignment.center,
-          decoration: BoxDecoration(color: on ? c.accent.withValues(alpha: 0.16) : null, border: Border.all(color: on ? c.accent : c.edge)),
+          decoration: BoxDecoration(color: on ? c.accent.withValues(alpha: 0.1) : null, border: Border.all(color: on ? c.accent.withValues(alpha: 0.6) : c.edge)),
           child: Text('$label $count', style: TextStyle(fontSize: 15, color: on ? c.ink : c.dim)),
         ),
       ),
@@ -675,7 +680,7 @@ class _FileRow extends StatelessWidget {
     return Container(
       key: Key('cloud-file-${file.id}'),
       margin: const EdgeInsets.only(bottom: 6),
-      decoration: BoxDecoration(color: c.field.withValues(alpha: 0.7), border: Border.all(color: c.edge)),
+      decoration: BoxDecoration(color: c.field.withValues(alpha: 0.4), border: Border.all(color: c.edge)),
       child: Row(
         children: [
           Expanded(
@@ -719,4 +724,21 @@ class _FileRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Los cortes que parten la barra de un medidor en 25 segmentos (del negro del fondo).
+class _SegmentGaps extends CustomPainter {
+  const _SegmentGaps();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()..strokeWidth = 2..color = const Color(0xFF050607);
+    for (var i = 1; i < 25; i++) {
+      final x = size.width * i / 25;
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _SegmentGaps old) => false;
 }

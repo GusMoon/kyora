@@ -209,11 +209,10 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('sin nada lo dice; «+» → Recordatorio crea uno con su título y notas', (tester) async {
+    testWidgets('sin nada lo dice; doble toque → Recordatorio crea uno con su título y notas', (tester) async {
       await open(tester);
-      expect(find.byKey(const Key('cal-day-empty')), findsOneWidget);
-      await tester.tap(find.byKey(const Key('cal-add')));
-      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('cal-empty')), findsOneWidget);
+      await doubleTapList(tester);
       expect(find.byKey(const Key('cal-add-task')), findsNothing); // sin tareas no se ofrecen
       await tester.tap(find.byKey(const Key('cal-add-reminder')));
       await tester.pumpAndSettle();
@@ -226,48 +225,43 @@ void main() {
       await tester.pumpAndSettle();
       expect(c.items.single.title, 'Pagar la luz');
       expect(c.items.single.notes, 'vence el 10');
+      final at = c.items.single.at.toLocal();
+      expect((at.year, at.month, at.day), (2026, 11, 5)); // empieza hoy
     });
 
-    testWidgets('sale en su día; la casilla lo marca como hecho, tocarlo lo edita y desde ahí se borra', (tester) async {
-      final r = (await c.add('Llamar', DateTime(2026, 11, 5, 15).toUtc()))!;
+    testWidgets('sale en HOY; la casilla lo marca como hecho, tocarlo lo abre con sus datos y desde ahí se edita y se borra', (tester) async {
+      final r = (await c.add('Llamar', DateTime(2026, 11, 5, 15).toUtc(), notes: 'a Ana'))!;
       await open(tester);
       expect(find.byKey(Key('cal-reminder-${r.id}')), findsOneWidget);
-      // la hora va en el bloque de color de la tarjeta, en 12 h: 3 PM
-      expect(find.descendant(of: find.byKey(Key('card-time-reminder-${r.id}')), matching: find.text('3')), findsOneWidget);
-      expect(find.descendant(of: find.byKey(Key('card-time-reminder-${r.id}')), matching: find.text('PM')), findsOneWidget);
-      await tester.tap(find.byKey(Key('cal-reminder-check-${r.id}')));
-      await tester.pumpAndSettle();
-      expect(c.items.single.done, isTrue);
-      await tester.tap(find.text('Llamar'));
-      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(find.byKey(Key('card-time-reminder-${r.id}'))).data, '15:00');
+      expect(tester.widget<Text>(find.byKey(Key('card-tag-reminder-${r.id}'))).data, 'RECORD.');
+      // abierta: sus datos y sus acciones
+      await tapLater(tester, find.text('Llamar'));
+      expect(find.byKey(Key('cal-details-${r.id}')), findsOneWidget);
+      expect(find.text('a Ana'), findsOneWidget);
+      await tapLater(tester, find.byKey(Key('cal-action-edit-${r.id}')));
       expect(find.text('Editar recordatorio'), findsOneWidget);
       await tester.enterText(find.byKey(const Key('reminder-title')), 'Llamar a Ana');
       await tester.tap(find.byKey(const Key('reminder-save')));
       await tester.pumpAndSettle();
       expect(find.text('Llamar a Ana'), findsOneWidget);
-      await tester.tap(find.text('Llamar a Ana'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('reminder-delete')));
+      await tapLater(tester, find.byKey(Key('cal-action-delete-${r.id}')));
+      await tester.tap(find.byKey(const Key('cal-delete-confirm')));
+      await tester.runAsync(pumpEventQueue);
       await tester.pumpAndSettle();
       expect(c.items, isEmpty);
-      expect(find.byKey(const Key('cal-day-empty')), findsOneWidget);
+      expect(find.byKey(const Key('cal-empty')), findsOneWidget);
     });
 
-    testWidgets('el «+» empieza el recordatorio en el día elegido', (tester) async {
+    testWidgets('deslizar la tarjeta de lado también la abre, y otra vez la cierra', (tester) async {
+      final r = (await c.add('Llamar', DateTime(2026, 11, 5, 15).toUtc()))!;
       await open(tester);
-      // el día se elige tocando su banda de la semana
-      await tester.tap(find.byKey(const Key('cal-week-day-2026-11-07')));
+      await tester.drag(find.byKey(Key('card-time-reminder-${r.id}')), const Offset(-80, 0));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('cal-add')));
+      expect(find.byKey(Key('cal-details-${r.id}')), findsOneWidget);
+      await tester.drag(find.byKey(Key('card-time-reminder-${r.id}')), const Offset(80, 0));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('cal-add-reminder')));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(const Key('reminder-title')), 'Sábado');
-      await tester.tap(find.byKey(const Key('reminder-save')));
-      await tester.pumpAndSettle();
-      final at = c.items.single.at.toLocal();
-      expect((at.year, at.month, at.day, at.hour), (2026, 11, 7, 9));
-      expect(find.text('Sábado'), findsOneWidget); // sale en el día elegido
+      expect(find.byKey(Key('cal-details-${r.id}')), findsNothing);
     });
 
     testWidgets('si las notificaciones están bloqueadas, el Calendario lo avisa', (tester) async {

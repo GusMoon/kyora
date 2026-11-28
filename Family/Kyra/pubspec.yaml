@@ -55,6 +55,8 @@ dependencies:
   cryptography_flutter: ^2.3.4
   unorm_dart: ^0.3.3
   video_player: ^2.14.1
+  # el reloj del doble toque de Inicio (en las pruebas es el reloj falso)
+  clock: ^1.1.3
 dev_dependencies:
   flutter_test:
     sdk: flutter

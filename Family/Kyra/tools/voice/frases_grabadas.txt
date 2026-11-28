@@ -1,0 +1,63 @@
+Buenos días.
+Buenas tardes.
+Buenas noches.
+Hola, ¿cómo estás?
+Te he echado de menos.
+Es un placer verte de nuevo.
+Tienes un nuevo mensaje.
+Tienes una llamada entrante.
+Nuevo correo recibido.
+Tienes una notificación.
+Se actualizó tu información.
+Conexión establecida.
+Conexión perdida.
+Intenta de nuevo más tarde.
+Tienes una reunión próximamente.
+Tu evento comienza en
+Recordatorio de tu cita.
+Evento agregado al calendario.
+Tu día está ocupado.
+No tienes eventos hoy.
+Se agregó un evento.
+Evento cancelado.
+Nuevo mensaje de tu familia.
+Alguien te escribió.
+Mensaje leído.
+Escribiendo.
+Mensaje enviado.
+No se pudo enviar el mensaje.
+Conversación archivada.
+Entendido.
+Listo.
+Cancelado.
+Hecho.
+Error, intenta de nuevo.
+Operación completada.
+Por favor, intenta más tarde.
+Acceso denegado.
+Batería baja.
+Dispositivo sobrecalentado.
+Actualización disponible.
+Se requieren permisos.
+Acceso a notificaciones permitido.
+Kyra está lista.
+Escuchando.
+No entendí, por favor repite.
+Volumen aumentado.
+Volumen reducido.
+Micrófono desactivado.
+Hola, soy Kyra tu asistente personal de voz, estoy aquí para ayudarte con tus notificaciones y recordatorios.
+Para que pueda leer tus notificaciones, necesito que actives el permiso de acceso a notificaciones en los ajustes de tu dispositivo.
+He detectado que tienes múltiples mensajes sin leer de tu familia, ¿deseas que los lea ahora?
+Tu próxima reunión con el equipo de desarrollo es en treinta minutos en la sala de conferencias.
+Se ha guardado correctamente tu configuración de voz, ahora utilizaré esta voz para todos tus mensajes.
+Parece que no tengo conexión a internet en este momento, algunos mensajes podrían no llegar correctamente.
+Tu batería está por debajo del veinte por ciento, te recomiendo que conectes tu dispositivo a un cargador pronto.
+He recibido tu comando pero necesito confirmación, ¿deseas realmente eliminar este evento del calendario?
+Tienes un recordatorio pendiente sobre la reunión con el cliente que debe ocurrir en dos horas.
+La aplicación se ha actualizado correctamente, algunos cambios en la interfaz podrían ser diferentes.
+He detectado que acabas de recibir un mensaje urgente de tu supervisor, ¿quieres que lo lea ahora?
+Lamentablemente no pude conectarme al servidor en este intento, por favor intenta sincronizar nuevamente más tarde.
+Tu calendario está completamente lleno para mañana, tendrás nueve reuniones programadas a lo largo del día.
+Se ha activado correctamente el modo silencioso, no recibirás notificaciones de voz hasta que lo desactives.
+Necesito actualizar tu lista de contactos para poder leer correctamente los nombres de las personas que te escriben.

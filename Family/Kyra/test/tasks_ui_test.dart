@@ -224,9 +224,6 @@ void main() {
       await settle(tester);
     }
 
-    /// El campo «Añadir una tarea…» del día abierto de la semana.
-    Finder weekField() => find.descendant(of: find.byKey(const Key('cal-week')), matching: find.byType(TextField));
-
     testWidgets('el administrador anota tareas desde la hora de Inicio y lo anotado sube a Supabase', (tester) async {
       await gate(tester, FakeAccount(uid: 'u1', profile: const Profile(id: 'u1', username: 'gustavo', role: Role.admin)));
       final options = await menuOptions(tester);
@@ -234,9 +231,12 @@ void main() {
       expect(options, isNot(contains('tasks')));
       await openAgenda(tester);
       expect(find.byKey(const Key('cal-all-tasks')), findsNothing); // ya no hay una página aparte de tareas
-      await tester.ensureVisible(weekField());
-      await tester.enterText(weekField(), 'Desde el móvil');
-      await tester.testTextInput.receiveAction(TextInputAction.done);
+      // doble toque en la lista: crear → tarea
+      await doubleTapList(tester);
+      await tester.tap(find.byKey(const Key('cal-add-task')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('quick-task-name')), 'Desde el móvil');
+      await tester.tap(find.byKey(const Key('quick-task-save')));
       await settle(tester);
       expect(backend.tasks.values.single.name, 'Desde el móvil');
     });

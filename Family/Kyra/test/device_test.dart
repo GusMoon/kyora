@@ -48,8 +48,6 @@ void main() {
     test('cada icono con nombre es un icono redondeado de Material, y glyphFor devuelve el mismo icono', () {
       expect(PixelGlyphs.home.icon, Icons.grid_view_rounded);
       expect(glyphFor(Icons.ac_unit), PixelGlyph(Icons.ac_unit));
-      expect(pixelWeatherGlyph(0), PixelGlyphs.sun);
-      expect(pixelWeatherGlyph(95), PixelGlyphs.storm);
     });
 
     testWidgets('LcdIcon pinta el icono de Material en una caja del tamaño pedido, y PixelIcon el del glifo', (tester) async {
@@ -318,7 +316,7 @@ void main() {
       final screen = tester.getRect(find.byType(DeviceScreenFrame));
       final page = tester.getRect(find.ancestor(of: find.text('Encima'), matching: find.byType(Scaffold)));
       expect(screen.contains(page.topLeft) && screen.contains(page.bottomRight - const Offset(1, 1)), isTrue);
-      await drawCircle(tester);
+      await zoomOut(tester);
       expect(find.byKey(const Key('radial-menu')), findsNothing);
       await tester.pumpAndSettle();
       await tester.binding.handlePopRoute();

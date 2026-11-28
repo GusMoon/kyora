@@ -8,6 +8,7 @@ import '../state/passwords_controller.dart';
 import '../theme.dart';
 import 'widgets/flat_form.dart';
 import 'widgets/focus_space.dart';
+import 'widgets/form_page.dart';
 import 'widgets/pixel_glyph.dart';
 import 'widgets/section_motion.dart';
 
@@ -59,7 +60,7 @@ class _PasswordsPageState extends State<PasswordsPage> with WidgetsBindingObserv
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$label copiado. Se borrará del portapapeles en 30 segundos.')));
   }
 
-  Future<void> _edit({VaultItem? existing}) => showFocusPanel<void>(
+  Future<void> _edit({VaultItem? existing}) => showFormPage<void>(
     context,
     builder: (_) => _ItemEditor(controller: _ctrl, existing: existing),
   );

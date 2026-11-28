@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import '../models/event.dart';
 import '../models/habit.dart';
 import '../models/reminder.dart';
@@ -74,11 +72,6 @@ const agendaKindLabel = {
   AgendaKind.reminder: 'Recordatorio',
   AgendaKind.habit: 'Hábito',
 };
-
-/// Cómo se ve el calendario: la semana (los días apilados) o el mes (la cuadrícula de cuadros).
-enum CalendarMode { week, month }
-
-const calendarModeLabel = {CalendarMode.week: 'Semana', CalendarMode.month: 'Mes'};
 
 /// Un evento de varios días se pinta unido de un día al siguiente.
 enum Span { single, start, mid, end }
@@ -288,48 +281,151 @@ List<AgendaItem> agendaForDay(AgendaData data, DateTime day, {Set<AgendaKind>? k
   return list;
 }
 
-// ---------- el rango que se ve ----------
-
-/// Los 42 días (6 semanas, de lunes a domingo) que pinta el mes de [day].
-List<DateTime> monthGridDays(DateTime day) {
-  final first = DateTime(day.year, day.month, 1);
-  final start = mondayOf(first);
-  return [for (var i = 0; i < 42; i++) addDays(start, i)];
-}
-
-/// Los días que se pintan: 42 en el mes y 7 en la semana.
-List<DateTime> daysFor(CalendarMode mode, DateTime selected) => switch (mode) {
-      CalendarMode.month => monthGridDays(selected),
-      CalendarMode.week => [for (var i = 0; i < 7; i++) addDays(mondayOf(selected), i)],
-    };
-
-String _abbr(int month) => monthNames[month - 1].substring(0, 3).toLowerCase();
-
-/// El título de lo que se ve: «Noviembre 2026» o «2 – 8 nov 2026».
-String titleFor(CalendarMode mode, DateTime selected) {
-  final d = dateOnly(selected);
-  switch (mode) {
-    case CalendarMode.month:
-      return '${monthNames[d.month - 1]} ${d.year}';
-    case CalendarMode.week:
-      final a = mondayOf(d);
-      final b = addDays(a, 6);
-      return a.month == b.month ? '${a.day} – ${b.day} ${_abbr(b.month)} ${b.year}' : '${a.day} ${_abbr(a.month)} – ${b.day} ${_abbr(b.month)} ${b.year}';
-  }
-}
-
-/// El día elegido tras ir [delta] pasos hacia delante o atrás: un mes o una semana.
-DateTime stepSelected(CalendarMode mode, DateTime selected, int delta) {
-  final d = dateOnly(selected);
-  switch (mode) {
-    case CalendarMode.month:
-      final month = DateTime(d.year, d.month + delta, 1);
-      final last = DateTime(month.year, month.month + 1, 0).day;
-      return DateTime(month.year, month.month, math.min(d.day, last));
-    case CalendarMode.week:
-      return addDays(d, 7 * delta);
-  }
-}
-
 /// La hora del día [day] a [minutes] desde medianoche, en la hora local (devuelta en UTC, como se guarda).
 DateTime atMinutes(DateTime day, int minutes) => DateTime(day.year, day.month, day.day, minutes ~/ 60, minutes % 60).toUtc();
+
+// ---------- la lista de pendientes ----------
+
+/// Las clases de bloque (de tarjeta) de la lista del calendario.
+enum AgendaSectionKind { day, undated, done }
+
+/// Un bloque de la lista: **un día con algo**, las tareas **sin fecha** o lo **terminado**.
+class AgendaSection {
+  const AgendaSection({required this.kind, required this.items, this.day, this.overdue = false});
+
+  final AgendaSectionKind kind;
+
+  /// El día (solo en los bloques de día).
+  final DateTime? day;
+
+  /// Un día de antes de hoy con cosas sin hacer.
+  final bool overdue;
+
+  final List<AgendaItem> items;
+
+  /// Las que faltan por hacer.
+  int get pending => items.where((i) => !i.done).length;
+}
+
+/// El título de la tarjeta de un día y su segunda línea: «HOY» · «JUE 5 NOV», o «SÁBADO» · «7 NOV».
+(String, String) dayCardTitle(DateTime day, DateTime today) {
+  final d = dateOnly(day);
+  final t = dateOnly(today);
+  final short = '${d.day} ${monthNames[d.month - 1].substring(0, 3).toUpperCase()}${d.year == t.year ? '' : ' ${d.year}'}';
+  final relative = d == t ? 'HOY' : (d == addDays(t, 1) ? 'MAÑANA' : (d == addDays(t, -1) ? 'AYER' : null));
+  if (relative == null) return (weekdayNames[d.weekday - 1].toUpperCase(), short);
+  return (relative, '${weekdayNames[d.weekday - 1].substring(0, 3).toUpperCase()} $short');
+}
+
+String _hm(DateTime moment) {
+  final l = moment.toLocal();
+  return '${l.hour.toString().padLeft(2, '0')}:${l.minute.toString().padLeft(2, '0')}';
+}
+
+/// Un día corto: «Ayer», «Mañana» o «3 nov».
+String shortDayLabel(DateTime moment, DateTime today) {
+  final d = dateOnly(moment);
+  final t = dateOnly(today);
+  if (d == addDays(t, -1)) return 'Ayer';
+  if (d == addDays(t, 1)) return 'Mañana';
+  return '${d.day} ${monthNames[d.month - 1].substring(0, 3).toLowerCase()}';
+}
+
+/// Lo de antes de hoy que sigue sin hacerse (tareas y recordatorios), de lo más antiguo a lo más nuevo.
+List<AgendaItem> overdueItems(AgendaData data, DateTime today, {Set<AgendaKind>? kinds}) {
+  final t = dateOnly(today);
+  bool want(AgendaKind k) => kinds == null || kinds.contains(k);
+  final out = <AgendaItem>[];
+  if (want(AgendaKind.reminder)) {
+    for (final r in data.reminders) {
+      if (r.isDeleted || r.done || !dateOnly(r.at).isBefore(t)) continue;
+      out.add(AgendaItem(kind: AgendaKind.reminder, id: r.id, title: r.title, day: dateOnly(r.at), start: _minutesOf(r.at), end: null, allDay: false, done: false, span: Span.single, time: _hm(r.at), subtitle: r.notes.trim(), footer: 'Recordatorio'));
+    }
+  }
+  if (want(AgendaKind.task)) {
+    for (final task in data.tasks) {
+      final due = task.due;
+      if (task.isDeleted || task.isDone || due == null || !dateOnly(due).isBefore(t)) continue;
+      out.add(AgendaItem(kind: AgendaKind.task, id: task.id, title: task.name, day: dateOnly(due), start: _minutesOf(due), end: null, allDay: false, done: false, span: Span.single, time: _hm(due), subtitle: task.description.trim(), footer: taskFooter(data.taskProgress?.call(task))));
+    }
+  }
+  out.sort((a, b) {
+    final byDay = a.day.compareTo(b.day);
+    return byDay != 0 ? byDay : (a.start ?? 0) - (b.start ?? 0);
+  });
+  return out;
+}
+
+/// Las tareas sin fecha de entrega que siguen pendientes.
+List<AgendaItem> undatedItems(AgendaData data, DateTime today) {
+  final out = <AgendaItem>[
+    for (final task in data.tasks)
+      if (!task.isDeleted && !task.isDone && task.due == null)
+        AgendaItem(kind: AgendaKind.task, id: task.id, title: task.name, day: dateOnly(today), start: null, end: null, allDay: true, done: false, span: Span.single, time: 'sin fecha', subtitle: task.description.trim(), footer: taskFooter(data.taskProgress?.call(task))),
+  ];
+  out.sort((a, b) => a.title.compareTo(b.title));
+  return out;
+}
+
+/// Las tareas y los recordatorios **terminados** (de la fecha que sea), lo último que se terminó primero. Los hábitos no: se repiten y se
+/// quedan en su día.
+List<AgendaItem> doneItems(AgendaData data, DateTime today, {Set<AgendaKind>? kinds}) {
+  final t = dateOnly(today);
+  bool want(AgendaKind k) => kinds == null || kinds.contains(k);
+  final out = <(DateTime, AgendaItem)>[];
+  if (want(AgendaKind.task)) {
+    for (final task in data.tasks) {
+      if (task.isDeleted || !task.isDone) continue;
+      final due = task.due;
+      out.add((
+        task.finished ?? task.updatedAt,
+        AgendaItem(kind: AgendaKind.task, id: task.id, title: task.name, day: dateOnly(due ?? task.updatedAt), start: due == null ? null : _minutesOf(due), end: null, allDay: due == null, done: true, span: Span.single, time: due == null ? 'sin fecha' : '${shortDayLabel(due, t)} ${_hm(due)}', subtitle: task.description.trim(), footer: taskFooter(data.taskProgress?.call(task))),
+      ));
+    }
+  }
+  if (want(AgendaKind.reminder)) {
+    for (final r in data.reminders) {
+      if (r.isDeleted || !r.done) continue;
+      out.add((r.updatedAt, AgendaItem(kind: AgendaKind.reminder, id: r.id, title: r.title, day: dateOnly(r.at), start: _minutesOf(r.at), end: null, allDay: false, done: true, span: Span.single, time: '${shortDayLabel(r.at, t)} ${_hm(r.at)}', subtitle: r.notes.trim(), footer: 'Recordatorio')));
+    }
+  }
+  out.sort((a, b) => b.$1.compareTo(a.$1));
+  return [for (final (_, item) in out) item];
+}
+
+/// La lista del calendario, en tarjetas: **un día por tarjeta, solo los días con algo** (los de antes de hoy con cosas sin hacer, hoy y los
+/// próximos [days]; los hábitos solo salen hoy, porque se repiten), después **SIN FECHA** (tareas sin entrega) y, al final, **TERMINADOS** (lo
+/// que ya se hizo; sale de su día en cuanto se termina). Lo que no tiene nada no sale.
+List<AgendaSection> agendaSections(AgendaData data, DateTime today, {Set<AgendaKind>? kinds, int days = 30}) {
+  final t = dateOnly(today);
+  bool want(AgendaKind k) => kinds == null || kinds.contains(k);
+  final out = <AgendaSection>[];
+
+  final late = <DateTime, List<AgendaItem>>{};
+  for (final item in overdueItems(data, t, kinds: kinds)) {
+    late.putIfAbsent(item.day, () => []).add(item);
+  }
+  for (final e in late.entries) {
+    out.add(AgendaSection(kind: AgendaSectionKind.day, day: e.key, overdue: true, items: e.value));
+  }
+
+  // hoy: lo terminado (tareas y recordatorios) pasa a TERMINADOS; un hábito cumplido se queda, al final
+  final todayItems = agendaForDay(data, t, kinds: kinds).where((i) => !(i.done && i.kind != AgendaKind.habit)).toList();
+  final ordered = [...todayItems.where((i) => !i.done), ...todayItems.where((i) => i.done)];
+  if (ordered.isNotEmpty) out.add(AgendaSection(kind: AgendaSectionKind.day, day: t, items: ordered));
+
+  final upcomingKinds = {for (final k in AgendaKind.values) if (want(k) && k != AgendaKind.habit) k};
+  for (var i = 1; i <= days; i++) {
+    final day = addDays(t, i);
+    final items = agendaForDay(data, day, kinds: upcomingKinds).where((x) => !x.done).toList();
+    if (items.isNotEmpty) out.add(AgendaSection(kind: AgendaSectionKind.day, day: day, items: items));
+  }
+
+  if (want(AgendaKind.task)) {
+    final undated = undatedItems(data, t);
+    if (undated.isNotEmpty) out.add(AgendaSection(kind: AgendaSectionKind.undated, items: undated));
+  }
+  final done = doneItems(data, t, kinds: kinds);
+  if (done.isNotEmpty) out.add(AgendaSection(kind: AgendaSectionKind.done, items: done));
+  return out;
+}

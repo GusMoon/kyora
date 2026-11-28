@@ -113,7 +113,7 @@ class _HackTextState extends State<HackText> with SingleTickerProviderStateMixin
       if (motion != null && motion.leaving) {
         _finish();
       } else {
-        _begin((motion == null ? 0.0 : SectionMotion.waitFor(motion.animation.value, widget.order)) + widget.delay.inMilliseconds);
+        _begin((motion == null || motion.direct ? 0.0 : SectionMotion.waitFor(motion.animation.value, widget.order)) + widget.delay.inMilliseconds);
       }
     }
   }

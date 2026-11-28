@@ -4,11 +4,12 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kyora_chat/data/dock_store.dart';
+import 'package:kyora_chat/data/gesture_settings.dart';
 import 'package:kyora_chat/data/installed_apps.dart';
 import 'package:kyora_chat/data/system_info.dart';
-import 'package:kyora_chat/data/wallpaper_store.dart';
 import 'package:kyora_chat/data/weather_service.dart';
 import 'package:kyora_chat/data/weather_store.dart';
+import 'package:kyora_chat/data/wallpaper_store.dart';
 import 'package:kyora_chat/state/dock_controller.dart';
 import 'package:kyora_chat/state/system_controller.dart';
 import 'package:kyora_chat/state/wallpaper_controller.dart';
@@ -16,10 +17,9 @@ import 'package:kyora_chat/state/weather_controller.dart';
 import 'package:kyora_chat/theme.dart';
 import 'package:kyora_chat/ui/home_page.dart';
 import 'package:kyora_chat/ui/section_host.dart';
-import 'package:kyora_chat/ui/widgets/app_icon_lines.dart';
+import 'package:kyora_chat/ui/settings_rows.dart' show GestureRows;
 import 'package:kyora_chat/ui/widgets/app_section.dart';
 import 'package:kyora_chat/ui/widgets/cyber_panel.dart';
-import 'package:kyora_chat/ui/widgets/radial_menu.dart';
 import 'package:kyora_chat/ui/widgets/app_backdrop.dart';
 import 'package:kyora_chat/ui/widgets/home_clock.dart' show softFade, softStops;
 import 'package:kyora_chat/ui/widgets/mode_tabs.dart';
@@ -27,7 +27,7 @@ import 'package:kyora_chat/ui/widgets/pixel_glyph.dart';
 import 'package:kyora_chat/util/format.dart';
 import 'package:kyora_chat/util/wallpaper_color.dart';
 
-import 'sections.dart' show drawCircle;
+import 'sections.dart' show pinch, zoomOut;
 import 'weather_test.dart' show FakeWeather;
 
 /// Un lunes (el 9 de noviembre de 2026), por la mañana.
@@ -78,6 +78,7 @@ void main() {
     List<void Function()>? taps,
     Future<void> Function()? seed,
     Size size = const Size(400, 850),
+    GestureSettings? gestures,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -93,6 +94,7 @@ void main() {
         dock: withDock ? dock : null,
         system: system,
         now: now ?? () => monday,
+        gestures: gestures,
       ),
     ));
     await tester.runAsync(pumpEventQueue);
@@ -107,7 +109,7 @@ void main() {
     expect(longDate(DateTime(2027, 3, 7)), 'Dom, 7 de marzo');
   });
 
-  group('el tablero: una cuadrícula de 2 × 2', () {
+  group('el tablero', () {
     testWidgets('cuatro paneles: la hora, el clima, el sistema y los accesos rápidos, en dos filas de dos', (tester) async {
       await open(tester);
       expect(find.byKey(const Key('home-grid')), findsOneWidget);
@@ -122,7 +124,10 @@ void main() {
       expect(quick.center.dx, greaterThan(200)); // abajo a la derecha
       expect(systemBox.top, greaterThan(time.bottom));
       expect(quick.top, greaterThan(weatherBox.bottom - 1));
-      // ya no hay disco de apps ni lista alfabética
+      // los accesos rápidos son tres (Wi-Fi, datos y Bluetooth); sin disco de apps ni lista alfabética
+      expect(find.byKey(const Key('quick-wifi')), findsOneWidget);
+      expect(find.byKey(const Key('quick-data')), findsOneWidget);
+      expect(find.byKey(const Key('quick-bluetooth')), findsOneWidget);
       expect(find.byKey(const Key('app-disc')), findsNothing);
       expect(find.byKey(const Key('disc-center')), findsNothing);
     });
@@ -265,7 +270,7 @@ void main() {
     });
   });
 
-  group('el menú circular: un giro del dedo, y elegir', () {
+  group('la navegación: pellizco → funciones, giro → apps', () {
     final went = <String>[];
 
     Future<void> openInHost(WidgetTester tester) async {
@@ -279,7 +284,7 @@ void main() {
         home: SectionHost(
           dock: dock,
           sections: [
-            AppSection(id: 'home', icon: Icons.home_outlined, label: 'Inicio', builder: (context) => HomePage(onOpenSettings: () {}, dock: dock, system: system, now: () => monday)),
+            AppSection(id: 'home', icon: Icons.home_outlined, label: 'Inicio', builder: (context) => HomePage(dock: dock, system: system, now: () => monday)),
             AppSection(id: 'chat', icon: Icons.chat_outlined, label: 'Chat', builder: (_) => const Text('Pantalla chat')),
             AppSection(id: 'music', icon: Icons.music_note_outlined, label: 'Música', builder: (_) => const Text('Pantalla música')),
           ],
@@ -290,289 +295,238 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    /// Donde se dibuja el círculo: el centro de la pantalla.
     const free = Offset(200, 425);
 
-    Future<void> swirl(WidgetTester tester, {required bool clockwise}) async {
-      await drawCircle(tester, center: free, clockwise: clockwise);
+    /// Antes era un giro del dedo; ahora las apps salen con un zoom de dos dedos (el parámetro queda por compatibilidad).
+    Future<void> swirl(WidgetTester tester, {bool clockwise = true}) async {
+      await zoomOut(tester, center: free);
       await tester.pumpAndSettle();
     }
 
-    /// Gira el aro abierto con el dedo alrededor de su centro: `clockwise` = a la derecha.
-    Future<void> turn(WidgetTester tester, {required bool clockwise}) async {
-      const r = 100.0;
-      final sign = clockwise ? 1 : -1;
-      final gesture = await tester.startGesture(free + const Offset(r, 0));
-      for (var i = 1; i <= 12; i++) {
-        await gesture.moveTo(free + Offset.fromDirection(sign * i * 0.12, r));
-        await tester.pump();
-      }
-      await gesture.up();
+    Future<void> pinchOpen(WidgetTester tester) async {
+      await pinch(tester, center: free);
       await tester.pumpAndSettle();
     }
 
-    String label(WidgetTester tester) => tester.widget<Text>(find.byKey(const Key('radial-label'))).data!;
+    String letter(WidgetTester tester) => tester.widget<Text>(find.byKey(const Key('sphere-letter'))).data!;
+    String front(WidgetTester tester) => tester.widget<Text>(find.byKey(const Key('ring-front'))).data!;
 
-    testWidgets('ni un toque ni mantener el dedo lo abren; un giro a la derecha abre el aro de funciones ahí mismo', (tester) async {
+    /// La clave del icono de la esfera más al frente (el más opaco).
+    String frontApp(WidgetTester tester) {
+      final icons = tester
+          .widgetList<Opacity>(find.byWidgetPredicate((w) => w is Opacity && w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('sphere-app-')))
+          .toList()
+        ..sort((a, b) => b.opacity.compareTo(a.opacity));
+      return (icons.first.key! as ValueKey<String>).value;
+    }
+
+    Future<void> tapFrontApp(WidgetTester tester) => tester.tapAt(tester.getCenter(find.byKey(Key(frontApp(tester)))));
+
+    testWidgets('ni un toque ni mantener el dedo abren nada; un pellizco abre el anillo de funciones y el contenido se oculta', (tester) async {
       await openInHost(tester);
       await tester.tapAt(free);
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('radial-menu')), findsNothing);
       final hold = await tester.startGesture(free);
       await tester.pump(const Duration(seconds: 1));
       await hold.up();
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('radial-menu')), findsNothing);
-      await swirl(tester, clockwise: true);
-      expect(find.byKey(const Key('radial-menu')), findsOneWidget);
+      expect(find.byKey(const Key('function-ring')), findsNothing);
+      await pinchOpen(tester);
+      expect(find.byKey(const Key('function-ring')), findsOneWidget);
       for (final id in ['home', 'chat', 'music', 'settings']) {
-        expect(find.byKey(Key('radial-$id')), findsOneWidget, reason: id);
+        expect(find.byKey(Key('ring-$id')), findsOneWidget, reason: id);
       }
-      expect(label(tester), 'Inicio'); // la sección en la que se está
-      expect(find.byKey(const Key('radial-turn-hint')), findsOneWidget);
-      final center = tester.getCenter(find.byKey(const Key('radial-label')));
-      expect((center - free).distance, lessThan(80)); // el aro va donde se dibujó el círculo
-    });
-
-    testWidgets('un giro a la izquierda abre el aro de aplicaciones (las 8 elegidas)', (tester) async {
-      await openInHost(tester);
-      await swirl(tester, clockwise: false);
-      expect(label(tester), 'APPS');
-      for (var i = 1; i <= 8; i++) {
-        expect(find.byKey(Key('radial-app-com.app$i')), findsOneWidget, reason: 'app $i');
-      }
-      expect(find.byKey(const Key('radial-app-com.app9')), findsNothing);
-      expect(find.byKey(const Key('radial-chat')), findsNothing);
-      expect(find.byKey(const Key('radial-all-hint')), findsOneWidget);
-      // los iconos de las apps llevan sus colores de siempre (sin teñir) y las líneas de barrido
-      for (var i = 1; i <= 8; i++) {
-        expect(find.descendant(of: find.byKey(Key('radial-app-com.app$i')), matching: find.byKey(const Key('icon-lines'))), findsOneWidget, reason: 'líneas de la app $i');
-        final filter = tester.widget<ColorFiltered>(find.descendant(of: find.byKey(Key('radial-app-com.app$i')), matching: find.byType(ColorFiltered))).colorFilter;
-        expect(filter, ScanlineAppIcon.sameColors, reason: 'app $i sin teñir');
-      }
-    });
-
-    testWidgets('alrededor del reactor el contenido se corta y baja de opacidad (sin oscurecer ni desenfocar); el centro queda libre', (tester) async {
-      await openInHost(tester);
-      await swirl(tester, clockwise: true);
+      // solo se ve el fondo: el contenido se quita (sigue vivo) y nada se oscurece
+      expect(find.byKey(const Key('home-grid')), findsNothing);
+      expect(find.byKey(const Key('home-grid'), skipOffstage: false), findsOneWidget);
       expect(find.byType(BackdropFilter), findsNothing);
-      final cut = find.byKey(const Key('radial-cut'));
-      final path = tester.widget<ClipPath>(cut).clipper!.getClip(const Size(400, 850));
-      expect(path.contains(tester.getCenter(find.byKey(const Key('radial-label')))), isFalse);
-      expect(path.contains(const Offset(10, 10)), isTrue);
-      expect(tester.widget<Opacity>(find.descendant(of: cut, matching: find.byType(Opacity)).first).opacity, lessThan(1));
+      expect(find.byKey(const Key('app-sphere')), findsNothing);
     });
 
-    testWidgets('tocar una función va a su sección; la acción hace lo suyo', (tester) async {
+    testWidgets('el anillo no tiene fin: arrastrándolo se recorren las funciones una y otra vez', (tester) async {
       await openInHost(tester);
-      await swirl(tester, clockwise: true);
-      await tester.tapAt(tester.getCenter(find.byKey(const Key('radial-music'))));
+      await pinchOpen(tester);
+      final seen = <String>{front(tester)};
+      for (var i = 0; i < 12; i++) {
+        await tester.dragFrom(const Offset(200, 600), const Offset(-100, 0));
+        await tester.pumpAndSettle();
+        seen.add(front(tester));
+      }
+      expect(seen, containsAll(['INICIO', 'CHAT', 'MÚSICA', 'CONFIGURACIÓN']));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('tocar una función va a su sección y el contenido vuelve; la acción hace lo suyo', (tester) async {
+      await openInHost(tester);
+      await pinchOpen(tester);
+      await tester.tapAt(tester.getCenter(find.byKey(const Key('ring-music'))));
       await tester.pumpAndSettle();
       expect(find.text('Pantalla música'), findsOneWidget);
-      expect(find.byKey(const Key('radial-menu')), findsNothing);
-      await swirl(tester, clockwise: true);
-      await tester.tapAt(tester.getCenter(find.byKey(const Key('radial-settings'))));
+      expect(find.byKey(const Key('function-ring')), findsNothing);
+      await pinchOpen(tester);
+      await tester.tapAt(tester.getCenter(find.byKey(const Key('ring-settings'))));
       await tester.pumpAndSettle();
       expect(went, ['settings']);
     });
 
-    testWidgets('el giro funciona en cualquier sección, no solo en Inicio', (tester) async {
+    testWidgets('tocar el centro abre la función del frente', (tester) async {
       await openInHost(tester);
-      await swirl(tester, clockwise: true);
-      await tester.tapAt(tester.getCenter(find.byKey(const Key('radial-chat'))));
+      await pinchOpen(tester);
+      await tester.dragFrom(const Offset(200, 600), const Offset(-100, 0)); // otra al frente
       await tester.pumpAndSettle();
-      await swirl(tester, clockwise: false);
-      expect(label(tester), 'APPS');
+      expect(front(tester), 'CONFIGURACIÓN'); // la de antes de Inicio (la lista da la vuelta)
+      await tester.tapAt(tester.getCenter(find.byKey(const Key('ring-front'))));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('function-ring')), findsNothing);
+      expect(went, ['settings']);
     });
 
-    testWidgets('tocar fuera del aro lo cierra sin hacer nada; «atrás» también', (tester) async {
+    testWidgets('tocar fuera del anillo lo cierra sin hacer nada; «atrás» también; y el contenido vuelve', (tester) async {
       await openInHost(tester);
-      await swirl(tester, clockwise: true);
+      await pinchOpen(tester);
       await tester.tapAt(const Offset(20, 120));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('radial-menu')), findsNothing);
-      expect(find.byType(HomePage), findsOneWidget);
-      await swirl(tester, clockwise: true);
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('radial-menu')), findsNothing);
-      expect(find.byType(HomePage), findsOneWidget);
-    });
-
-    testWidgets('girar el aro abierto: a la izquierda enseña las aplicaciones; a la derecha, otra vez las funciones', (tester) async {
-      await openInHost(tester);
-      await swirl(tester, clockwise: true);
-      await turn(tester, clockwise: false);
-      expect(label(tester), 'APPS');
-      expect(find.byKey(const Key('radial-app-com.app1')), findsOneWidget);
-      expect(find.byKey(const Key('radial-chat')), findsNothing);
-      await turn(tester, clockwise: true);
-      expect(find.byKey(const Key('radial-chat')), findsOneWidget);
-      expect(find.byKey(const Key('radial-app-com.app1')), findsNothing);
-    });
-
-    testWidgets('tocar una app del aro la abre', (tester) async {
-      await openInHost(tester);
-      await swirl(tester, clockwise: false);
-      await tester.tapAt(tester.getCenter(find.byKey(const Key('radial-app-com.app2'))));
-      await tester.pumpAndSettle();
-      expect(apps.launched, ['com.app2']);
-      expect(find.byKey(const Key('radial-menu')), findsNothing);
-    });
-
-    testWidgets('al abrir una app sale antes un efecto de holograma con su icono y su nombre, y la app se lanza al terminar de aparecer', (tester) async {
-      await openInHost(tester);
-      await swirl(tester, clockwise: false);
-      await tester.tapAt(tester.getCenter(find.byKey(const Key('radial-app-com.app2'))));
-      await tester.pump(); // el primer cuadro arranca la animación
-      await tester.pump(const Duration(milliseconds: 100));
-      expect(find.byKey(const Key('launch-effect')), findsOneWidget);
-      expect(find.byKey(const Key('launch-icon')), findsOneWidget);
-      expect(find.byKey(const Key('launch-label')), findsOneWidget);
-      expect(find.byKey(const Key('launch-bar')), findsOneWidget);
-      expect(apps.launched, isEmpty); // todavía no: primero el efecto
-      await tester.pump(const Duration(milliseconds: 650)); // ya terminó de aparecer
-      expect(apps.launched, ['com.app2']);
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('launch-effect')), findsNothing); // y se desvanece
-      expect(apps.launched, ['com.app2']); // una sola vez
-    });
-
-    testWidgets('mientras se abre una app no se abre otra, «atrás» no hace nada y no sale el menú', (tester) async {
-      apps.apps = [app('com.alfa', 'Alfa'), app('com.beta', 'Beta')];
-      await openInHost(tester);
-      await swirl(tester, clockwise: false);
-      await tester.tapAt(tester.getCenter(find.byKey(const Key('radial-app-com.alfa'))));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 150));
-      await tester.binding.handlePopRoute(); // «atrás» durante el efecto
-      await tester.pump(const Duration(milliseconds: 50));
-      expect(find.byKey(const Key('launch-effect')), findsOneWidget);
-      await tester.tapAt(const Offset(200, 400)); // un toque encima: lo absorbe el efecto
-      await tester.pumpAndSettle();
-      expect(apps.launched, ['com.alfa']);
-    });
-
-    testWidgets('al volver a Kyra desde la app el efecto ya no está', (tester) async {
-      await openInHost(tester);
-      await swirl(tester, clockwise: false);
-      await tester.tapAt(tester.getCenter(find.byKey(const Key('radial-app-com.app1'))));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 700)); // la app ya se lanzó y el efecto se está yendo
-      expect(apps.launched, ['com.app1']);
-      expect(find.byKey(const Key('launch-effect')), findsOneWidget);
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-      await tester.pump();
-      expect(find.byKey(const Key('launch-effect')), findsNothing);
-    });
-
-    testWidgets('con las animaciones del sistema quitadas la app se abre directa, sin efecto', (tester) async {
-      tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
-      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
-      await openInHost(tester);
-      await swirl(tester, clockwise: false);
-      await tester.tapAt(tester.getCenter(find.byKey(const Key('radial-app-com.app3'))));
-      await tester.pump();
-      expect(apps.launched, ['com.app3']);
-      expect(find.byKey(const Key('launch-effect')), findsNothing);
-    });
-
-    testWidgets('tocar el centro del aro de apps (o deslizar hacia arriba desde él) abre todas a pantalla completa, quitando el contenido', (tester) async {
-      await openInHost(tester);
+      expect(find.byKey(const Key('function-ring')), findsNothing);
       expect(find.byKey(const Key('home-grid')), findsOneWidget);
-      await swirl(tester, clockwise: false);
-      await tester.tapAt(free);
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('all-apps')), findsOneWidget);
-      expect(find.byKey(const Key('radial-menu')), findsNothing);
-      expect(find.byKey(const Key('home-grid')), findsNothing); // el contenido se quita (queda vivo, pero no se ve)
-      expect(find.byKey(const Key('home-grid'), skipOffstage: false), findsOneWidget);
-      expect(find.byType(BackdropFilter), findsNothing); // y nada se oscurece
+      await pinchOpen(tester);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('all-apps')), findsNothing);
-      expect(find.byKey(const Key('home-grid')), findsOneWidget); // el contenido vuelve
-      await swirl(tester, clockwise: false);
-      await tester.dragFrom(free, const Offset(0, -120));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('all-apps')), findsOneWidget);
+      expect(find.byKey(const Key('function-ring')), findsNothing);
+      expect(find.byType(HomePage), findsOneWidget);
     });
 
-    testWidgets('en todas las apps tocar una letra lleva su primera app a la cima, tocar una app la abre y la cruz cierra', (tester) async {
+    testWidgets('un zoom con dos dedos abre la esfera de apps empezando por ★ (las elegidas); el contenido se oculta', (tester) async {
+      await openInHost(tester);
+      await swirl(tester, clockwise: false);
+      expect(find.byKey(const Key('app-sphere')), findsOneWidget);
+      expect(letter(tester), '★');
+      for (var i = 1; i <= 8; i++) {
+        expect(find.byKey(Key('sphere-app-com.app$i')), findsOneWidget, reason: 'app $i');
+      }
+      expect(find.byKey(const Key('sphere-app-com.app9')), findsNothing);
+      expect(find.byKey(const Key('home-grid')), findsNothing);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('app-sphere')), findsNothing);
+      await swirl(tester, clockwise: true);
+      expect(find.byKey(const Key('app-sphere')), findsOneWidget);
+    });
+
+    testWidgets('mantener el centro y deslizar hacia arriba pasa a la letra siguiente (y sus apps); hacia abajo, a la anterior', (tester) async {
       apps.apps = [app('com.alfa', 'Alfa'), app('com.beta', 'Beta'), app('com.banco', 'Banco'), app('com.zeta', 'Zeta')];
       await openInHost(tester);
-      await swirl(tester, clockwise: false);
-      await tester.tapAt(free);
-      await tester.pumpAndSettle();
-      for (final p in ['alfa', 'beta', 'banco', 'zeta']) {
-        expect(find.byKey(Key('arch-app-com.$p')), findsOneWidget, reason: p);
+      await swirl(tester);
+      expect(letter(tester), '★');
+      final g = await tester.startGesture(free);
+      await tester.pump(const Duration(milliseconds: 300)); // mantenido
+      for (var i = 1; i <= 8; i++) {
+        await g.moveTo(free - Offset(0, 10.0 * i)); // 80 px hacia arriba: dos letras
+        await tester.pump(const Duration(milliseconds: 16));
       }
-      await tester.tap(find.byKey(const Key('letter-Z')));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(letter(tester), 'B');
+      expect(find.byKey(const Key('sphere-app-com.beta')), findsOneWidget);
+      expect(find.byKey(const Key('sphere-app-com.banco')), findsOneWidget);
+      expect(find.byKey(const Key('sphere-app-com.alfa')), findsNothing);
+      for (var i = 1; i <= 3; i++) {
+        await g.moveTo(free - Offset(0, 80 - 10.0 * i)); // baja 30 px: queda 50 px por encima de donde empezó, una letra
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await g.up();
       await tester.pumpAndSettle();
-      expect(tester.getCenter(find.byKey(const Key('arch-app-com.zeta'))).dx, closeTo(200, 6)); // en la cima
-      await tester.tap(find.byKey(const Key('arch-app-com.zeta')));
-      await tester.pumpAndSettle();
-      expect(apps.launched, ['com.zeta']);
-      expect(find.byKey(const Key('all-apps')), findsNothing);
-      await swirl(tester, clockwise: false);
-      await tester.tapAt(free);
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('arch-close')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('all-apps')), findsNothing);
+      expect(letter(tester), 'A');
+      expect(find.byKey(const Key('sphere-app-com.alfa')), findsOneWidget);
     });
 
-    testWidgets('al pasar de funciones a apps girando, el hueco y el reactor no se mueven ni se reabren, y el giro se asienta solo al soltar', (tester) async {
+    testWidgets('tocar una app de la esfera la abre al instante (sin efecto de por medio) y la esfera se cierra', (tester) async {
       await openInHost(tester);
-      await swirl(tester, clockwise: true);
-      final cut = find.byKey(const Key('radial-cut'));
-      final before = tester.widget<ClipPath>(cut).clipper!.getClip(const Size(400, 850)).getBounds();
-      final reactorBefore = tester.getCenter(find.byKey(const Key('radial-reactor')));
-      // gira con el dedo hasta pasar a apps, sin soltar
-      final gesture = await tester.startGesture(free + const Offset(100, 0));
-      for (var i = 1; i <= 12; i++) {
-        await gesture.moveTo(free + Offset.fromDirection(-i * 0.12, 100));
-        await tester.pump(const Duration(milliseconds: 8));
-      }
-      expect(label(tester), 'APPS');
-      // el hueco sigue igual (no se reinicia la apertura) y el centro del reactor no salta
-      expect(tester.widget<ClipPath>(cut).clipper!.getClip(const Size(400, 850)).getBounds(), before);
-      expect((tester.getCenter(find.byKey(const Key('radial-reactor'))) - reactorBefore).distance, lessThan(2));
-      // las opciones nuevas se materializan en su sitio (parpadeando), no aparecen de golpe
-      final app = find.byKey(const Key('radial-app-com.app1'));
-      expect(app, findsOneWidget);
-      await gesture.up();
+      await swirl(tester);
+      final package = frontApp(tester).substring('sphere-app-'.length);
+      await tapFrontApp(tester);
       await tester.pump();
-      // el giro vuelve a 0 con suavidad: a mitad de camino las opciones aún están desplazadas
-      final spot = tester.getCenter(app);
-      await tester.pump(const Duration(milliseconds: 60));
-      expect((tester.getCenter(app) - spot).distance, greaterThan(0.5));
+      expect(apps.launched, [package]);
       await tester.pumpAndSettle();
-      expect(tester.getCenter(find.byKey(const Key('radial-app-com.app1'))).dy, lessThan(free.dy)); // la primera arriba, como siempre
+      expect(find.byKey(const Key('app-sphere')), findsNothing);
+      expect(apps.launched, [package]); // una sola vez
     });
 
-    testWidgets('todas las apps se cierran con animación: se van por donde entraron y después vuelve el contenido', (tester) async {
+    testWidgets('los gestos funcionan en cualquier sección, no solo en Inicio', (tester) async {
       await openInHost(tester);
-      await swirl(tester, clockwise: false);
-      await tester.tapAt(free);
+      await pinchOpen(tester);
+      await tester.tapAt(tester.getCenter(find.byKey(const Key('ring-chat'))));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('home-grid')), findsNothing);
-      await tester.tap(find.byKey(const Key('arch-close')));
+      expect(find.text('Pantalla chat'), findsOneWidget);
+      await swirl(tester);
+      expect(find.byKey(const Key('app-sphere')), findsOneWidget);
+      expect(find.text('Pantalla chat'), findsNothing); // oculto
+    });
+  });
+
+  group('tocar dos veces el fondo de Inicio apaga la pantalla', () {
+    Future<void> doubleTap(WidgetTester tester, Offset at) async {
+      await tester.tapAt(at);
+      await tester.pump(const Duration(milliseconds: 80));
+      await tester.tapAt(at);
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 150));
-      expect(find.byKey(const Key('all-apps')), findsOneWidget); // se están yendo
-      expect(find.byKey(const Key('home-grid')), findsNothing); // el contenido aún no vuelve
+    }
+
+    /// Un sitio sin nada debajo del tablero.
+    const empty = Offset(200, 700);
+
+    testWidgets('con el ajuste puesto y el permiso dado, dos toques sobre el fondo la apagan; sobre un panel, no', (tester) async {
+      info.canLock = true;
+      await open(tester, gestures: GestureSettings.memory(doubleTapOff: true));
+      await doubleTap(tester, empty);
+      await tester.runAsync(pumpEventQueue);
+      expect(info.locks, 1);
       await tester.pump(const Duration(milliseconds: 600));
-      expect(find.byKey(const Key('all-apps')), findsNothing);
+      await doubleTap(tester, tester.getCenter(find.byKey(const Key('home-system'))));
+      await tester.runAsync(pumpEventQueue);
+      expect(info.locks, 1); // sobre un panel no cuenta
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('home-grid')), findsOneWidget); // y vuelve materializándose
     });
 
-    test('el giro del dedo alrededor del centro: positivo a la derecha, negativo a la izquierda, sin saltar al cruzar el lado izquierdo', () {
-      final g = RadialGeometry(count: 4, bounds: const Rect.fromLTWH(0, 0, 400, 850), touch: const Offset(200, 425));
-      expect(g.turnBetween(const Offset(300, 425), const Offset(200, 525)), greaterThan(0)); // de las 3 a las 6: a la derecha
-      expect(g.turnBetween(const Offset(200, 525), const Offset(300, 425)), lessThan(0));
-      expect(g.turnBetween(const Offset(100, 430), const Offset(100, 420)).abs(), lessThan(0.2)); // cruzando el lado izquierdo
+    testWidgets('con el ajuste quitado los dos toques no hacen nada', (tester) async {
+      info.canLock = true;
+      await open(tester, gestures: GestureSettings.memory());
+      await doubleTap(tester, empty);
+      await tester.runAsync(pumpEventQueue);
+      await tester.pumpAndSettle();
+      expect(info.locks, 0);
+      expect(find.byKey(const Key('lock-permission-needed')), findsNothing);
+    });
+
+    testWidgets('sin el permiso sale un aviso que lleva a los ajustes de accesibilidad', (tester) async {
+      await open(tester, gestures: GestureSettings.memory(doubleTapOff: true));
+      await doubleTap(tester, empty);
+      await tester.runAsync(pumpEventQueue);
+      await tester.pumpAndSettle();
+      expect(info.locks, 0);
+      expect(find.byKey(const Key('lock-permission-needed')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('lock-permission-open')));
+      await tester.runAsync(pumpEventQueue);
+      await tester.pumpAndSettle();
+      expect(info.opened, contains('lock-settings'));
+      expect(find.byKey(const Key('lock-permission-needed')), findsNothing);
+    });
+
+    testWidgets('en Configuración: el interruptor guarda el ajuste y, sin permiso, la fila lleva a darlo', (tester) async {
+      final settings = GestureSettings.memory();
+      await tester.pumpWidget(MaterialApp(theme: buildTheme(), home: Scaffold(body: GestureRows(settings: settings, system: system))));
+      await tester.runAsync(pumpEventQueue);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('settings-double-tap-off')));
+      await tester.pumpAndSettle();
+      expect(settings.doubleTapOff, isTrue);
+      expect(find.textContaining('Falta'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('settings-lock-permission')));
+      await tester.runAsync(pumpEventQueue);
+      expect(info.opened, ['lock-settings']);
+      // al volver con el permiso dado, lo dice
+      info.canLock = true;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.runAsync(pumpEventQueue);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Activo'), findsOneWidget);
     });
   });
 

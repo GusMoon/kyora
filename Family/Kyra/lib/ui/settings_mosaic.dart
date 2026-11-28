@@ -96,14 +96,12 @@ Map<String, Rect> mosaicRects(Size area, List<MosaicTile> tiles, String? expande
 
 /// Una ficha de Configuración: su sitio en el mosaico, cómo se ve cerrada (resumen) y qué hay dentro cuando se expande (detalle).
 class MosaicEntry {
-  const MosaicEntry({required this.id, required this.title, required this.code, required this.icon, required this.colSpan, required this.rowSpan, required this.summary, this.detail, this.onOpen})
+  const MosaicEntry({required this.id, required this.title, required this.icon, required this.colSpan, required this.rowSpan, required this.summary, this.detail, this.onOpen})
       : assert(detail != null || onOpen != null);
 
   final String id;
   final String title;
 
-  /// La etiqueta técnica de la esquina, tipo «CFG·01».
-  final String code;
   final IconData icon;
   final int colSpan;
   final int rowSpan;
@@ -319,9 +317,6 @@ class _Summary extends StatelessWidget {
               Row(
                 children: [
                   Icon(entry.icon, size: 20, color: c.accent),
-                  const Spacer(),
-                  // en una ficha estrecha (una columna) no cabe la etiqueta técnica
-                  if (box.maxWidth >= 110) Text(entry.code, style: TextStyle(fontFamily: monoFont, fontSize: 15, letterSpacing: 0.5, color: c.dim)),
                 ],
               ),
               const SizedBox(height: 6),
@@ -357,7 +352,6 @@ class _Detail extends StatelessWidget {
               Icon(entry.icon, size: 22, color: c.accent),
               const SizedBox(width: 10),
               Expanded(child: HackText(entry.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: display(size: 20, color: c.ink))),
-              Text(entry.code, style: TextStyle(fontFamily: monoFont, fontSize: 15, letterSpacing: 0.5, color: c.dim)),
               IconButton(
                 key: const Key('mosaic-close'),
                 tooltip: 'Volver',

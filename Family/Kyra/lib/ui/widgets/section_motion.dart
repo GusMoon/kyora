@@ -3,17 +3,29 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import '../../theme.dart' show cyberStyle;
 
 /// Por qué borde de la pantalla sale y entra un bloque.
 enum MotionEdge { top, bottom, left, right }
 
-/// El cambio de sección que está en marcha, para los bloques (`FlyIn`) de una sección. Es un efecto de **glitch / holograma**: los bloques de
-/// la sección que se va se rompen y desaparecen muy rápido, todos a la vez, y los de la que llega se materializan uno tras otro (escalonados),
-/// con saltos, parpadeo y franjas de interferencia hasta quedar nítidos en su sitio.
+/// El cambio de sección que está en marcha, para los bloques (`FlyIn`) de una sección. Es un efecto de **cristal inteligente + holograma**
+/// (la ventana de Tony Stark en *Iron Man*, ronda 19) con **dispersión** (ronda 20): primero los bloques de la sección que se va se apagan y se
+/// alejan, todos a la vez, cada uno en una dirección distinta; después los de la que llega vienen desde otras direcciones y se proyectan uno
+/// tras otro (escalonados): una línea fina del acento baja revelándolos y un destello de espejo los cruza una vez. **Nunca chocan**: todos se
+/// mueven con la misma homotecia respecto a un punto al azar (ver [scatterOf]), que solo aumenta la distancia entre dos bloques.
+/// Sin saltos, parpadeo ni franjas.
 class SectionMotion extends InheritedWidget {
-  const SectionMotion({super.key, required this.animation, required this.leaving, required this.moving, required super.child});
+  const SectionMotion({super.key, required this.animation, required this.leaving, required this.moving, this.direct = false, this.seed = 0, required super.child});
+
+  /// El número de este cambio: de él salen el punto y la escala de la dispersión, así cada cambio se ve distinto (y los dos lados de uno, igual).
+  final int seed;
+
+  /// Lo que se ve es directamente el valor de [animation] (0 oculto → 1 entero), sin las esperas ni el escalonado de un cambio de sección. Lo
+  /// usan los paneles que se abren encima (el mosaico de funciones, la lista de apps): así sus cuadros del fondo se encienden y se apagan
+  /// con el panel, no de golpe.
+  final bool direct;
 
   /// El avance del cambio, de 0 a 1 y sin curva: cada bloque le aplica su propio tiempo. Lo dura `total`.
   final Animation<double> animation;
@@ -26,22 +38,20 @@ class SectionMotion extends InheritedWidget {
 
   /// Lo que tarda un bloque en irse y en aparecer, la espera entre que empieza la salida y empieza la entrada, y la separación entre un
   /// bloque y el siguiente de la misma sección.
-  static const exitTime = Duration(milliseconds: 210);
-  static const enterTime = Duration(milliseconds: 240);
-  static const enterDelay = Duration(milliseconds: 120);
-  static const step = Duration(milliseconds: 45);
+  static const exitTime = Duration(milliseconds: 130);
+  static const enterTime = Duration(milliseconds: 200);
+  static const enterDelay = Duration(milliseconds: 130);
+  static const step = Duration(milliseconds: 15);
 
   /// El `order` más alto que se tiene en cuenta.
   static const maxOrder = 5;
 
   /// Lo que dura el cambio entero.
-  static const total = Duration(milliseconds: 585);
+  static const total = Duration(milliseconds: 405);
 
-  /// Cuánto salta como mucho un bloque (px) mientras se materializa o se rompe, y lo que se desplaza desde su borde.
-  static const jitter = 14.0;
-  static const drift = 10.0;
-
-  /// Cuántos saltos da el glitch a lo largo de una aparición.
+  /// Lo que se desplaza un bloque (px) desde su borde en las pantallas empujadas y los paneles (no en los bloques de una sección, que se
+  /// dispersan), y los pasos del temblor leve de lo que se apaga.
+  static const drift = 6.0;
   static const ticks = 9;
 
   static double _phase(double t, Duration start, Duration length) =>
@@ -63,15 +73,8 @@ class SectionMotion extends InheritedWidget {
     return (x & 0xffff) / 0xffff;
   }
 
-  /// Lo visible que está un bloque con el avance `shown` (0 oculto → 1 entero): sube con el avance pero **parpadea** (en algunos saltos casi se
-  /// apaga).
-  static double glitchOpacity(double shown, int seed) {
-    if (shown <= 0) return 0;
-    if (shown >= 1) return 1;
-    if (cyberStyle) return shown; // KyraAdmin: sube continuo, sin parpadeo
-    final tick = (shown * ticks).floor();
-    return noise(seed, tick) < 0.3 ? shown * 0.3 : shown;
-  }
+  /// Lo visible que está un bloque con el avance `shown` (0 oculto → 1 entero): sube de forma continua, sin parpadeo.
+  static double glitchOpacity(double shown, int seed) => Curves.easeOut.transform(shown.clamp(0.0, 1.0));
 
   /// Lo visible que está algo que **se apaga** (un panel que se cierra) con el avance `shown` (1 entero → 0 ido): baja de forma continua, sin
   /// parpadeo. Es la versión sutil del glitch para las salidas: rápida y limpia.
@@ -84,32 +87,51 @@ class SectionMotion extends InheritedWidget {
     return Offset((noise(seed, (shown * 6).floor()) - 0.5) * 6 * g, 0);
   }
 
-  /// Dónde está un bloque con el avance `shown`: salta de lado a saltos (más cuanto menos se ve) y viene un poco desde su borde.
+  /// Dónde está un bloque con el avance `shown`: viene un poco desde su borde (sin saltos de lado).
   static Offset glitchShift(double shown, int seed, MotionEdge edge) {
     if (shown >= 1) return Offset.zero;
-    final g = 1 - shown;
-    if (cyberStyle) return FlyIn.driftFor(edge) * g; // KyraAdmin: solo llega desde su borde, sin saltos
-    final tick = (shown * ticks).floor();
-    final jump = (noise(seed + 11, tick) - 0.5) * 2 * jitter * g;
-    return Offset(jump, 0) + FlyIn.driftFor(edge) * g;
+    return FlyIn.driftFor(edge) * (1 - shown.clamp(0.0, 1.0));
   }
 
-  /// **Estilo Cyber** (KyraAdmin): al salir los bloques también van **uno por uno** (como en KyraFamily), cada uno empezando [cyberExitStep]
-  /// después del anterior y todos dentro de [exitTime].
-  static const cyberExitStep = Duration(milliseconds: 20);
+  /// El crecer/encoger de la ficha de una sección (el *View Transition* de Merida): lo que dura y su curva `cubic-bezier(0.2, 0.8, 0.2, 1)`.
+  static const morph = Duration(milliseconds: 260);
+  static const morphCurve = Cubic(0.2, 0.8, 0.2, 1);
 
-  /// Cuánto ha salido un bloque con el estilo Cyber (0 en su sitio → 1 ido), según su turno.
-  static double cyberExitProgress(double t, int order) {
-    final start = cyberExitStep * order.clamp(0, maxOrder);
-    return Curves.easeIn.transform(_phase(t, start, exitTime - cyberExitStep * maxOrder));
+  /// Lo que dura una pantalla empujada al abrirse (la espera y la aparición) y al cerrarse (la salida).
+  static const routeIn = Duration(milliseconds: 220);
+  static const routeOut = exitTime;
+
+  /// La **dispersión** de los bloques de una sección en el cambio [motion], para una pantalla de [screen]: el punto P (en coordenadas de
+  /// pantalla) y cuánto se alejan de él en cada eje (`amount`: cada bloque se desplaza `(centro − P) · amount`). Es una homotecia común a todos
+  /// los bloques con escala `≥ 1`, así que **la distancia entre dos bloques solo crece y nunca se solapan**, vayan adonde vayan. Al irse la
+  /// escala sube de 1 a `kx`/`ky` (1,5 a 2,4); al llegar, con otro punto, baja de ahí a 1. Sin cambio, en un panel (`direct`) o con la
+  /// sección quieta, no hay dispersión (`null`).
+  static ({Offset point, Offset amount})? scatterOf(SectionMotion? motion, Size screen) {
+    if (motion == null || motion.direct || screen.isEmpty) return null;
+    final t = motion.animation.value;
+    final double a;
+    if (motion.leaving) {
+      a = Curves.easeIn.transform(exitProgress(t));
+    } else {
+      final span = (total - enterDelay).inMilliseconds;
+      a = 1 - Curves.easeOut.transform(((t * total.inMilliseconds - enterDelay.inMilliseconds) / span).clamp(0.0, 1.0));
+    }
+    if (a <= 0) return null;
+    final salt = motion.leaving ? 1 : 2;
+    final seed = motion.seed;
+    final point = Offset((0.2 + 0.6 * noise(seed * 7 + salt, 1)) * screen.width, (0.2 + 0.6 * noise(seed * 7 + salt, 2)) * screen.height);
+    final kx = 1.5 + 0.9 * noise(seed * 7 + salt, 3);
+    final ky = 1.5 + 0.9 * noise(seed * 7 + salt, 4);
+    return (point: point, amount: Offset((kx - 1) * a, (ky - 1) * a));
   }
 
-  /// Lo que corre un bloque con el estilo Cyber al entrar o salir: una parte del ancho de la pantalla (de lado) o unos px (de arriba/abajo).
-  static const cyberRun = 0.32;
-  static const cyberRise = 28.0;
-
-  /// El desenfoque más fuerte (px) mientras un bloque corre.
-  static const cyberBlur = 12.0;
+  /// Lo visible que está un bloque de turno [order] (0 oculto → 1 en su sitio) en el cambio [motion]; sin cambio, 1.
+  static double shownOf(SectionMotion? motion, int order) {
+    if (motion == null) return 1;
+    final t = motion.animation.value;
+    if (motion.direct) return t.clamp(0.0, 1.0);
+    return motion.leaving ? 1 - exitProgress(t, order) : enterProgress(t, order);
+  }
 
   static SectionMotion? maybeOf(BuildContext context) => context.dependOnInheritedWidgetOfExactType<SectionMotion>();
 
@@ -117,12 +139,13 @@ class SectionMotion extends InheritedWidget {
   static bool movingOf(BuildContext context) => maybeOf(context)?.moving ?? false;
 
   @override
-  bool updateShouldNotify(SectionMotion oldWidget) => oldWidget.animation != animation || oldWidget.leaving != leaving || oldWidget.moving != moving;
+  bool updateShouldNotify(SectionMotion oldWidget) =>
+      oldWidget.animation != animation || oldWidget.leaving != leaving || oldWidget.moving != moving || oldWidget.direct != direct || oldWidget.seed != seed;
 }
 
-/// Un bloque de una sección (un título, una tarjeta, una lista, una barra…): en la sección nueva **se materializa** en su turno (`order`) con
-/// un efecto de glitch / holograma —salta de lado, parpadea y lo cruzan franjas de interferencia del color de la app— hasta quedar nítido; al
-/// cambiar de sección se rompe igual y desaparece en un instante. Se pinta una vez en su propia capa. Fuera de una sección (pantallas
+/// Un bloque de una sección (un título, una tarjeta, una lista, una barra…): en la sección nueva **se proyecta** en su turno (`order`) como
+/// por un cristal inteligente —una línea fina del acento baja revelándolo y un destello de espejo lo cruza una vez— hasta quedar nítido; al
+/// cambiar de sección se apaga igual y desaparece en un instante. Se pinta una vez en su propia capa. Fuera de una sección (pantallas
 /// empujadas, pruebas sueltas) se queda quieto.
 class FlyIn extends StatelessWidget {
   const FlyIn({super.key, required this.edge, this.order = 0, required this.child});
@@ -145,73 +168,21 @@ class FlyIn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (cyberStyle) return _cyber(context);
     final motion = SectionMotion.maybeOf(context);
     final accent = Theme.of(context).colorScheme.primary;
-    final seed = order * 7 + edge.index * 3 + 1;
+    final screen = MediaQuery.maybeSizeOf(context) ?? Size.zero;
     // siempre la misma estructura, también sin sección alrededor: si cambiara a mitad, el bloque perdería su estado
     return AnimatedBuilder(
       animation: motion?.animation ?? kAlwaysCompleteAnimation,
-      child: RepaintBoundary(child: child),
-      builder: (context, body) {
-        var shown = 1.0; // 0 oculto, 1 en su sitio
-        if (motion != null) {
-          final t = motion.animation.value;
-          shown = motion.leaving ? 1 - SectionMotion.exitProgress(t, order) : SectionMotion.enterProgress(t, order);
-        }
-        return Opacity(
-          opacity: SectionMotion.glitchOpacity(shown, seed),
-          child: Transform.translate(
-            offset: SectionMotion.glitchShift(shown, seed, edge),
-            child: CustomPaint(
-              foregroundPainter: _GlitchPainter(amount: shown >= 1 ? 0 : 1 - shown, seed: seed, tick: (shown * SectionMotion.ticks).floor(), color: accent),
-              child: body,
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  /// El estilo Cyber (KyraAdmin), como el cambio de pantalla de KyraFamily: el bloque **corre** desde su borde (o hacia él al irse) en su
-  /// turno, **borroso** mientras se mueve y nítido al llegar, con un **holograma sutil** encima (un velo del acento con líneas finas y una
-  /// línea de luz que lo recorre) que se apaga **de forma continua**: nada parpadea ni salta. Quieto, sin filtros.
-  Widget _cyber(BuildContext context) {
-    final motion = SectionMotion.maybeOf(context);
-    final route = RouteCover.maybeOf(context);
-    final accent = Theme.of(context).colorScheme.primary;
-    final width = MediaQuery.sizeOf(context).width;
-    // siempre la misma estructura (si cambiara a mitad, el bloque perdería su estado)
-    return AnimatedBuilder(
-      animation: Listenable.merge([motion?.animation ?? kAlwaysCompleteAnimation, ?route?.animation, ?route?.secondary]),
       child: RepaintBoundary(child: _InsideFlyIn(child: child)),
       builder: (context, body) {
-        var shown = 1.0; // 0 fuera, 1 en su sitio
-        if (motion != null) {
-          final t = motion.animation.value;
-          shown = motion.leaving ? 1 - SectionMotion.cyberExitProgress(t, order) : Curves.easeOutCubic.transform(SectionMotion.enterProgress(t, order));
-        }
-        // y además lo de su pantalla empujada (o la de encima que la tapa): entra al abrirse, se va al cerrarse o al taparla
-        if (route != null) shown *= route.shown(order);
-        final away = 1 - shown;
-        final horizontal = edge == MotionEdge.left || edge == MotionEdge.right;
-        final offset = switch (edge) {
-          MotionEdge.left => Offset(-width * SectionMotion.cyberRun * away, 0),
-          MotionEdge.right => Offset(width * SectionMotion.cyberRun * away, 0),
-          MotionEdge.top => Offset(0, -SectionMotion.cyberRise * away),
-          MotionEdge.bottom => Offset(0, SectionMotion.cyberRise * away),
-        };
-        final blur = SectionMotion.cyberBlur * math.sin(math.pi / 2 * math.min(away * 1.4, 1));
-        return Opacity(
-          opacity: shown.clamp(0.0, 1.0),
-          child: Transform.translate(
-            offset: offset,
-            child: ImageFiltered(
-              enabled: blur > 0.05,
-              imageFilter: ui.ImageFilter.blur(sigmaX: horizontal ? blur : blur * 0.25, sigmaY: horizontal ? blur * 0.15 : blur),
-              child: CustomPaint(foregroundPainter: SoftHologramPainter(amount: away, color: accent), child: body),
-            ),
-          ),
+        final shown = SectionMotion.shownOf(motion, order); // 0 oculto, 1 en su sitio
+        // en un panel (`direct`) no hay dispersión: solo el empujoncito de siempre
+        final scatter = SectionMotion.scatterOf(motion, screen);
+        final panel = motion != null && motion.direct;
+        return Transform.translate(
+          offset: panel ? SectionMotion.glitchShift(shown, 0, edge) : Offset.zero,
+          child: GlassReveal(shown: shown, accent: accent, scatterPoint: scatter?.point, scatterAmount: scatter?.amount ?? Offset.zero, child: body),
         );
       },
     );
@@ -242,78 +213,7 @@ class AutoFlyIn extends StatelessWidget {
   }
 }
 
-/// El cambio de una **pantalla empujada** (una subsección: Configuración, un chat, una carpeta, un visor…) con el estilo CyberKyora, para sus
-/// bloques (`FlyIn`): la pantalla que se abre los trae uno por uno; al cerrarla se van uno por uno; y la de **debajo** hace lo mismo al
-/// quedar tapada (se van) y al volver a verse (llegan). Usa la misma línea de tiempo que el cambio de sección (`SectionMotion.total`).
-class RouteCover extends InheritedWidget {
-  const RouteCover({super.key, required this.animation, required this.secondary, required super.child});
-
-  /// La de la propia pantalla (0 → 1 al abrirse; 1 → 0 al cerrarse) y la de la que se pone encima (0 → 1 al taparla; 1 → 0 al volver).
-  final Animation<double> animation;
-  final Animation<double> secondary;
-
-  static RouteCover? maybeOf(BuildContext context) => context.dependOnInheritedWidgetOfExactType<RouteCover>();
-
-  /// Lo que se ve de un bloque de turno [order] (0 fuera → 1 en su sitio).
-  double shown(int order) => RouteCover.shownFor(animation, secondary, order);
-
-  /// Lo que se ve de un bloque de turno [order] con estas dos animaciones. Siempre en un solo sentido mientras dura cada cambio.
-  static double shownFor(Animation<double> animation, Animation<double> secondary, int order) {
-    final sec = secondary.value;
-    if (sec > 0 || secondary.status == AnimationStatus.forward) {
-      // tapada por otra: al taparse se va; al destaparse vuelve
-      return secondary.status == AnimationStatus.reverse
-          ? Curves.easeOutCubic.transform(SectionMotion.enterProgress(1 - sec, order))
-          : 1 - SectionMotion.cyberExitProgress(sec, order);
-    }
-    final v = animation.value;
-    return animation.status == AnimationStatus.reverse
-        ? 1 - SectionMotion.cyberExitProgress(1 - v, order)
-        : Curves.easeOutCubic.transform(SectionMotion.enterProgress(v, order));
-  }
-
-  @override
-  bool updateShouldNotify(RouteCover old) => old.animation != animation || old.secondary != secondary;
-}
-
-/// El cambio de una pantalla empujada con el estilo CyberKyora (lo pone `LayerPageTransitions`): da a sus bloques el `RouteCover` y,
-/// además, la pantalla entera aparece y se va **de forma continua** con el holograma sutil encima (así también las pantallas sin bloques
-/// tienen su efecto). Sin fondo propio: detrás está el de la app, y mientras dura el cambio se ven las dos pantallas (una se va, otra llega).
-class RouteMotion extends StatelessWidget {
-  const RouteMotion({super.key, required this.animation, required this.secondary, required this.child});
-
-  final Animation<double> animation;
-  final Animation<double> secondary;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final accent = Theme.of(context).colorScheme.primary;
-    return RouteCover(
-      animation: animation,
-      secondary: secondary,
-      child: AnimatedBuilder(
-        animation: Listenable.merge([animation, secondary]),
-        child: child,
-        builder: (context, body) {
-          // la pantalla entera: llega con el primer bloque y se va con el último (así el escalonado de los bloques se ve)
-          final covering = secondary.value > 0 || secondary.status == AnimationStatus.forward;
-          final leaving = covering ? secondary.status != AnimationStatus.reverse : animation.status == AnimationStatus.reverse;
-          final shown = RouteCover.shownFor(animation, secondary, leaving ? SectionMotion.maxOrder : 0).clamp(0.0, 1.0);
-          return IgnorePointer(
-            ignoring: shown < 1 && leaving,
-            child: Opacity(
-              opacity: shown,
-              child: CustomPaint(foregroundPainter: SoftHologramPainter(amount: 1 - shown, color: accent), child: body),
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-/// Cambia entre las **pestañas** de una pantalla (Nube, Reloj…) con el efecto CyberKyora: los bloques de la que se ve se van uno por uno y
+/// Cambia entre las **pestañas** de una pantalla (Nube…) con el efecto de Merida: los bloques de la que se ve se van uno por uno y
 /// después llegan los de la nueva, igual que al cambiar de sección. [builder] recibe la pestaña que hay que **enseñar** (la nueva solo cuando la
 /// anterior ya se fue), y puede usar un `IndexedStack` para conservar el estado. En reposo deja pasar el cambio de sección de alrededor.
 class CyberSwitch extends StatefulWidget {
@@ -339,10 +239,6 @@ class _CyberSwitchState extends State<CyberSwitch> with TickerProviderStateMixin
   void didUpdateWidget(CyberSwitch old) {
     super.didUpdateWidget(old);
     if (widget.index == old.index) return;
-    if (!cyberStyle) {
-      _shown = widget.index; // sin el estilo CyberKyora, al instante (como siempre)
-      return;
-    }
     // (ya se va a construir: no hace falta `setState`)
     _leaving = true;
     _motion = _outTime;
@@ -383,39 +279,10 @@ class _CyberSwitchState extends State<CyberSwitch> with TickerProviderStateMixin
   }
 }
 
-/// El **holograma sutil** del estilo Cyber: un velo del acento con líneas finas de barrido y una línea de luz que baja por el bloque mientras
-/// se materializa. Todo depende solo de [amount] (1 recién empezando → 0 nítido) y baja de forma continua: no parpadea. Con 0 no pinta nada.
-class SoftHologramPainter extends CustomPainter {
-  const SoftHologramPainter({required this.amount, required this.color});
-
-  final double amount;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (amount <= 0.001 || size.isEmpty) return;
-    final a = amount.clamp(0.0, 1.0);
-    canvas.save();
-    canvas.clipRect(Offset.zero & size);
-    canvas.drawRect(Offset.zero & size, Paint()..color = color.withValues(alpha: 0.10 * a));
-    final scan = Paint()..strokeWidth = 1..color = color.withValues(alpha: 0.16 * a);
-    for (var y = 0.5; y < size.height; y += 3) {
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), scan);
-    }
-    // la línea de luz: baja de arriba abajo a medida que el bloque se materializa
-    final y = size.height * (1 - a);
-    canvas.drawRect(Rect.fromLTWH(0, y - 1, size.width, 2), Paint()..color = color.withValues(alpha: 0.55 * a));
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant SoftHologramPainter old) => old.amount != amount || old.color != color;
-}
-
-/// El efecto de holograma de un cambio **dentro de una pantalla** (de una vista a otra, o al abrir una pantalla empujada): lo de dentro se
-/// materializa con saltos, parpadeo y franjas de interferencia del color de la app según el avance de [animation] (0 oculto → 1 nítido), y al
-/// revés al irse. Es el mismo glitch que el de los bloques de una sección (`FlyIn`), pero movido por la animación que se le da. Se pinta una vez
-/// en su propia capa; con la animación completa no hace nada.
+/// El efecto de cristal + holograma de un cambio **dentro de una pantalla** (de una vista a otra, o al abrir una pantalla empujada): lo de
+/// dentro se proyecta bajo una línea del acento con un destello de espejo según el avance de [animation] (0 oculto → 1 nítido), y al revés al
+/// irse. Es el mismo efecto que el de los bloques de una sección (`FlyIn`), pero movido por la animación que se le da. Se pinta una vez en su
+/// propia capa; con la animación completa no hace nada.
 class HologramReveal extends StatelessWidget {
   const HologramReveal({super.key, required this.animation, this.edge = MotionEdge.bottom, this.seed = 3, required this.child});
 
@@ -424,71 +291,246 @@ class HologramReveal extends StatelessWidget {
   final int seed;
   final Widget child;
 
+  /// [body] con el efecto que le toca a `shown` (0 oculto → 1 nítido): se proyecta bajo una línea y lo cruza un destello.
+  static Widget glass({required double shown, required MotionEdge edge, required Color accent, required Widget body}) {
+    final s = shown.clamp(0.0, 1.0);
+    return Transform.translate(offset: SectionMotion.glitchShift(s, 0, edge), child: GlassReveal(shown: s, accent: accent, child: body));
+  }
+
   @override
   Widget build(BuildContext context) {
     final accent = Theme.of(context).colorScheme.primary;
     return AnimatedBuilder(
       animation: animation,
       child: RepaintBoundary(child: child),
-      builder: (context, body) {
-        final shown = Curves.easeOut.transform(animation.value.clamp(0.0, 1.0));
-        if (cyberStyle) {
-          // KyraAdmin: sin parpadeo ni saltos; llega desde su borde con el holograma sutil
-          return Opacity(
-            opacity: shown,
-            child: Transform.translate(
-              offset: FlyIn.driftFor(edge) * (1 - shown),
-              child: CustomPaint(foregroundPainter: SoftHologramPainter(amount: 1 - shown, color: accent), child: body),
-            ),
-          );
-        }
-        return Opacity(
-          opacity: SectionMotion.glitchOpacity(shown, seed),
-          child: Transform.translate(
-            offset: SectionMotion.glitchShift(shown, seed, edge),
-            child: CustomPaint(
-              foregroundPainter: _GlitchPainter(amount: shown >= 1 ? 0 : 1 - shown, seed: seed, tick: (shown * SectionMotion.ticks).floor(), color: accent),
-              child: body,
-            ),
-          ),
-        );
-      },
+      builder: (context, body) => glass(shown: Curves.easeOut.transform(animation.value.clamp(0.0, 1.0)), edge: edge, accent: accent, body: body!),
     );
   }
 }
 
-/// Las franjas de interferencia del holograma: unas cuantas bandas horizontales del color de la app y otras oscuras, de alto y sitio al azar
-/// (cambian a saltos), y líneas de barrido. Sin glitch (`amount` 0) no pinta nada.
-class _GlitchPainter extends CustomPainter {
-  const _GlitchPainter({required this.amount, required this.seed, required this.tick, required this.color});
+/// Lo mismo que [HologramReveal] pero **solo al aparecer**: lo que se monta por primera vez (un panel que se abre dentro de una pantalla) se
+/// materializa una vez en [duration] y se queda nítido.
+class HologramIn extends StatelessWidget {
+  const HologramIn({super.key, this.duration = SectionMotion.enterTime, this.edge = MotionEdge.top, this.seed = 17, required this.child});
 
-  final double amount;
+  final Duration duration;
+  final MotionEdge edge;
   final int seed;
-  final int tick;
-  final Color color;
+  final Widget child;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    if (amount <= 0 || size.isEmpty) return;
-    canvas.save();
-    canvas.clipRect(Offset.zero & size);
-    final band = Paint()..color = color.withValues(alpha: 0.35 * amount);
-    final cut = Paint()..color = Colors.black.withValues(alpha: 0.55 * amount);
-    for (var i = 0; i < 4; i++) {
-      final y = SectionMotion.noise(seed + i * 5, tick) * size.height;
-      final h = 2 + SectionMotion.noise(seed + i * 9, tick) * size.height * 0.08;
-      final x = (SectionMotion.noise(seed + i * 13, tick) - 0.5) * size.width * 0.3 * amount;
-      canvas.drawRect(Rect.fromLTWH(x, y, size.width, h), i.isEven ? band : cut);
-    }
-    final scan = Paint()..strokeWidth = 1..color = color.withValues(alpha: 0.18 * amount);
-    for (var y = 0.0; y < size.height; y += 3) {
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), scan);
-    }
-    canvas.restore();
+  Widget build(BuildContext context) {
+    final accent = Theme.of(context).colorScheme.primary;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: duration,
+      curve: Curves.easeOut,
+      child: RepaintBoundary(child: child),
+      builder: (context, shown, body) => HologramReveal.glass(shown: shown, edge: edge, accent: accent, body: body!),
+    );
+  }
+}
+
+/// Una pantalla empujada (Configuración, un álbum, una carpeta…) con **la** transición de la app, la de Merida: la que estaba se rompe y se
+/// va en un instante ([SectionMotion.routeOut]) y la nueva se materializa con el glitch de holograma tras una espera breve; al cerrarla, igual
+/// a la inversa.
+Route<T> kyraRoute<T>(WidgetBuilder builder, {RouteSettings? settings}) => PageRouteBuilder<T>(
+  settings: settings,
+  transitionDuration: SectionMotion.routeIn,
+  reverseTransitionDuration: SectionMotion.routeOut,
+  pageBuilder: (context, _, _) => builder(context),
+  transitionsBuilder: (context, animation, secondary, child) => kyraTransition(animation, secondary, child),
+);
+
+/// El cuerpo de [kyraRoute]: el holograma movido por la animación de la ruta ([animation]: al abrirse, con la espera de
+/// [SectionMotion.enterDelay]) y, si otra pantalla se pone encima o se quita ([secondary]), el mismo glitch al irse y al volver.
+Widget kyraTransition(Animation<double> animation, Animation<double> secondary, Widget child) {
+  final wait = SectionMotion.enterDelay.inMilliseconds / SectionMotion.routeIn.inMilliseconds;
+  // lo que tarda en irse (al taparla), en la línea de tiempo de la que se pone encima
+  final span = SectionMotion.routeOut.inMilliseconds / SectionMotion.routeIn.inMilliseconds;
+  return AnimatedBuilder(
+    animation: Listenable.merge([animation, secondary]),
+    child: RepaintBoundary(child: child),
+    builder: (context, body) {
+      final accent = Theme.of(context).colorScheme.primary;
+      final covered = secondary.value > 0 || secondary.status == AnimationStatus.forward;
+      final double shown;
+      if (covered) {
+        final sec = secondary.value;
+        shown = secondary.status == AnimationStatus.reverse ? 1 - sec : 1 - (sec / span).clamp(0.0, 1.0);
+      } else {
+        final raw = animation.status == AnimationStatus.reverse ? animation.value : ((animation.value - wait) / (1 - wait)).clamp(0.0, 1.0);
+        shown = Curves.easeOut.transform(raw);
+      }
+      return IgnorePointer(
+        ignoring: covered && shown < 1,
+        child: HologramReveal.glass(shown: shown, edge: MotionEdge.bottom, accent: accent, body: body!),
+      );
+    },
+  );
+}
+
+/// El efecto de **cristal inteligente + holograma** sobre [child] según [shown] (0 oculto → 1 nítido): lo de dentro se **proyecta de arriba
+/// abajo** bajo una línea fina del [accent] (nítido por encima, con un fundido suave por debajo y cada vez más opaco) y un **destello
+/// diagonal de espejo** lo cruza una vez. Sin saltos, parpadeo ni franjas. Con `shown` ≥ 1 no hace nada (ni capa propia).
+///
+/// Con [scatterPoint] y [scatterAmount] (la dispersión de `SectionMotion.scatterOf`) el bloque se pinta **desplazado**
+/// `(centro en reposo − scatterPoint) · scatterAmount`; los toques y las medidas lo siguen.
+class GlassReveal extends SingleChildRenderObjectWidget {
+  const GlassReveal({super.key, required this.shown, required this.accent, this.scatterPoint, this.scatterAmount = Offset.zero, super.child});
+
+  final double shown;
+  final Color accent;
+  final Offset? scatterPoint;
+  final Offset scatterAmount;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderGlass(shown, accent, scatterPoint, scatterAmount);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) {
+    (renderObject as _RenderGlass)
+      ..shown = shown
+      ..accent = accent
+      ..scatterPoint = scatterPoint
+      ..scatterAmount = scatterAmount;
+  }
+}
+
+class _RenderGlass extends RenderProxyBox {
+  _RenderGlass(this._shown, this._accent, this._scatterPoint, this._scatterAmount);
+
+  /// Lo que se desplazó en el último pintado (los toques y las medidas lo siguen).
+  Offset _shift = Offset.zero;
+
+  Offset? _scatterPoint;
+  set scatterPoint(Offset? value) {
+    if (value == _scatterPoint) return;
+    _scatterPoint = value;
+    markNeedsPaint();
+  }
+
+  Offset _scatterAmount;
+  set scatterAmount(Offset value) {
+    if (value == _scatterAmount) return;
+    _scatterAmount = value;
+    markNeedsPaint();
+  }
+
+  double _shown;
+  set shown(double value) {
+    if (value == _shown) return;
+    _shown = value;
+    markNeedsPaint();
+  }
+
+  Color _accent;
+  set accent(Color value) {
+    if (value == _accent) return;
+    _accent = value;
+    markNeedsPaint();
   }
 
   @override
-  bool shouldRepaint(covariant _GlitchPainter old) => old.amount != amount || old.tick != tick || old.color != color || old.seed != seed;
+  bool get alwaysNeedsCompositing => child != null;
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      result.addWithPaintOffset(offset: _shift, position: position, hitTest: (result, transformed) => child?.hitTest(result, position: transformed) ?? false);
+
+  @override
+  void applyPaintTransform(RenderObject child, Matrix4 transform) {
+    transform.multiply(Matrix4.translationValues(_shift.dx, _shift.dy, 0));
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final child = this.child;
+    if (child == null) return;
+    final point = _scatterPoint;
+    if (point != null && (_scatterAmount.dx != 0 || _scatterAmount.dy != 0)) {
+      // el centro en reposo (esta caja no cuenta su propio desplazamiento al medirlo)
+      final c = localToGlobal(size.center(Offset.zero));
+      _shift = Offset((c.dx - point.dx) * _scatterAmount.dx, (c.dy - point.dy) * _scatterAmount.dy);
+    } else {
+      _shift = Offset.zero;
+    }
+    if (_shown >= 1) {
+      layer = null;
+      context.paintChild(child, offset + _shift);
+      return;
+    }
+    if (_shown <= 0) {
+      layer = null;
+      return;
+    }
+    offset += _shift;
+    final rect = offset & size;
+    final mask = GlassPainter.mask(_shown);
+    final shaderLayer = (layer is ShaderMaskLayer ? layer! as ShaderMaskLayer : ShaderMaskLayer())
+      ..shader = ui.Gradient.linear(rect.topCenter, rect.bottomCenter, mask.colors, mask.stops)
+      ..maskRect = rect
+      ..blendMode = BlendMode.dstIn;
+    layer = shaderLayer;
+    context.pushLayer(shaderLayer, super.paint, offset);
+    GlassPainter.paintOver(context.canvas, rect, _shown, _accent);
+  }
+}
+
+/// El dibujo del [GlassReveal]: la máscara que proyecta lo de dentro y, encima, la línea del acento y el destello de espejo.
+abstract final class GlassPainter {
+  /// Lo difuso que es el fundido bajo la línea (la fracción del alto).
+  static const soft = 0.22;
+
+  /// Los colores y paradas de la máscara de `shown`: opaco (según lo avanzado) por encima de la línea y transparente por debajo.
+  static ({List<Color> colors, List<double> stops}) mask(double shown) {
+    final s = shown.clamp(0.0, 1.0);
+    final alpha = Curves.easeOut.transform(math.min(1.0, s * 1.5));
+    final end = (s * (1 + soft)).clamp(0.0, 1.0);
+    final start = (s * (1 + soft) - soft).clamp(0.0, 1.0);
+    return (
+      colors: [Colors.white.withValues(alpha: alpha), Colors.white.withValues(alpha: alpha), Colors.white.withValues(alpha: 0)],
+      stops: [0.0, start, end <= start ? math.min(1.0, start + 0.001) : end],
+    );
+  }
+
+  /// Pinta sobre [r] la línea del acento (en el borde de lo proyectado) y el destello de espejo, para el avance [shown].
+  static void paintOver(Canvas canvas, Rect r, double shown, Color accent) {
+    final s = shown.clamp(0.0, 1.0);
+    if (s <= 0 || s >= 1 || r.isEmpty) return;
+    canvas.save();
+    canvas.clipRect(r);
+    // el destello: una franja diagonal clara que cruza de izquierda a derecha una sola vez (se enciende y se apaga con el avance)
+    final glint = math.sin(math.pi * s);
+    final w = r.width * 0.34;
+    final cx = r.left + (s * 1.5 - 0.25) * r.width;
+    final skew = math.min(r.height * 0.25, 40.0);
+    final band = Path()
+      ..moveTo(cx - w / 2 + skew, r.top)
+      ..lineTo(cx + w / 2 + skew, r.top)
+      ..lineTo(cx + w / 2 - skew, r.bottom)
+      ..lineTo(cx - w / 2 - skew, r.bottom)
+      ..close();
+    canvas.drawPath(
+      band,
+      Paint()
+        ..shader = ui.Gradient.linear(
+          Offset(cx - w / 2, 0),
+          Offset(cx + w / 2, 0),
+          [Colors.white.withValues(alpha: 0), Colors.white.withValues(alpha: 0.16 * glint), Colors.white.withValues(alpha: 0)],
+          const [0, 0.5, 1],
+        ),
+    );
+    // la línea de proyección: un hilo del acento con un leve resplandor por encima
+    final y = r.top + r.height * (s * (1 + soft) - soft * 0.5).clamp(0.0, 1.0);
+    final fade = 1 - s;
+    canvas.drawRect(
+      Rect.fromLTRB(r.left, y - 6, r.right, y),
+      Paint()..shader = ui.Gradient.linear(Offset(0, y - 6), Offset(0, y), [accent.withValues(alpha: 0), accent.withValues(alpha: 0.18 * fade)]),
+    );
+    canvas.drawRect(Rect.fromLTRB(r.left, y - 0.5, r.right, y + 0.5), Paint()..color = accent.withValues(alpha: 0.85 * fade));
+    canvas.restore();
+  }
 }
 
 /// Un `FlyIn` para la barra de arriba de un `Scaffold`: aparece y se va por el borde de arriba.

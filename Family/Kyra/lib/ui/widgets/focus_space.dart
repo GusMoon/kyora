@@ -143,6 +143,26 @@ class _FocusPanelState<T> extends State<_FocusPanel<T>> {
         // al abrirse se materializa con el glitch; al cerrarse, un apagado rápido y sutil (sin parpadeo)
         final leaving = route.animation!.status == AnimationStatus.reverse;
         final raw = route.animation!.value;
+        if (cyberStyle) {
+          // CyberKyora: **solo el panel**, sin oscurecer lo de detrás (tocar fuera lo sigue cerrando); aparece y se va de forma continua
+          // con el mismo glitch de holograma de Merida al abrirse y un apagado rápido al irse
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              GestureDetector(key: const Key('focus-outside'), behavior: HitTestBehavior.opaque, onTap: () => Navigator.of(context).maybePop()),
+              CustomSingleChildLayout(
+                delegate: _PanelLayout(insets: insets, maxWidth: route.maxWidth, report: _rect),
+                child: Opacity(
+                  opacity: leaving ? SectionMotion.quietOpacity(raw) : 1,
+                  child: Transform.translate(
+                    offset: leaving ? SectionMotion.quietShift(raw, 5) : SectionMotion.glitchShift(t, 5, MotionEdge.bottom),
+                    child: GlassReveal(shown: leaving ? 1 : t, accent: c.accent, child: child),
+                  ),
+                ),
+              ),
+            ],
+          );
+        }
         return Stack(
           fit: StackFit.expand,
           children: [
@@ -175,6 +195,7 @@ class _FocusPanelState<T> extends State<_FocusPanel<T>> {
           type: MaterialType.transparency,
           child: CyberPanel(
           active: 1,
+          solid: true,
           child: MediaQuery.removeViewInsets(
             context: context,
             removeBottom: true,

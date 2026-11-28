@@ -1,0 +1,792 @@
+Sergio dice:
+Te dejé la comida en el refri.
+Son las cinco y media de la tarde.
+Elena te escribió.
+Mensaje de Slack. Mauricio dice: sale, gracias.
+Mensaje de BBVA. Paola dice: se me hizo tarde, perdón.
+Te noto ocupado hoy. Yo me encargo de tus avisos.
+Perdón, me quedé dormido.
+Mensaje de BBVA. Daniela dice: ya está lista la tarea.
+Es un número desconocido. Ten cuidado con los enlaces.
+Mensaje de BBVA. Rodrigo dice: ¿me ayudas con algo rápido?
+Mensaje de Facebook. Miguel dice: tu repartidor está cerca.
+Raúl dice:
+Paola dice:
+¡no puede ser!
+Mensaje de BBVA. Beatriz dice: ¿puedes recoger a los niños?
+Mensaje de Gmail. Paola dice: jajaja, qué buena.
+Mensaje de YouTube. Carlos dice: pásame la dirección.
+Camila dice:
+Mensaje de Messenger. Elena dice: ¿ya viste lo que pasó?
+Esta es mi voz. Espero que te guste.
+Es hora de sacar a pasear al perro.
+Mensaje de Calendario. José dice: te envió un video.
+Mensaje de Rappi. Arturo dice: tu estado de cuenta ya está disponible.
+Mensaje de Gmail. Diego dice: buenos días, ¿cómo amaneciste?
+Bajé el volumen.
+Mensaje de Telegram. Héctor dice: ¿dónde estás?
+Mensaje de Calendario. Mamá dice: tu estado de cuenta ya está disponible.
+Mensaje de Facebook. Javier dice: buenos días, ¿cómo amaneciste?
+Mensaje de Messenger. Patricia dice: tu estado de cuenta ya está disponible.
+Llamada perdida de Mamá.
+Daniela te escribió.
+Hasta luego.
+Ahí va.
+Que tengas un excelente día.
+Se borró el mensaje.
+Eduardo te escribió.
+Tu código de verificación llegó por mensaje.
+Mensaje de Discord. Carlos dice: ¿te parece si lo vemos el lunes?
+No hay mensajes nuevos.
+Mensaje de BBVA. Mauricio dice: ¿te parece si lo vemos el lunes?
+Mensaje de Uber. Raúl dice: ¿puedes recoger a los niños?
+Mensaje de Mensajes. El grupo de la familia dice: ¿puedes recoger a los niños?
+Tu repartidor está cerca.
+Mensaje de Didi. Fernando dice: te dejé la comida en el refri.
+Mensaje de TikTok. Miguel dice: no me contestas.
+La reunión es en la oficina del tercer piso.
+Mensaje de Uber. Rodrigo dice: ya pagué la luz.
+Aviso importante del banco: confirma si reconoces este cargo.
+Tu conductor llegó.
+Mensaje de YouTube. Carlos dice: tu pedido llegará hoy entre las dos y las seis de la tarde.
+Mensaje de Discord. La abuela dice: te envió una imagen.
+Ya se depositó la quincena.
+Mensaje de Slack. Fernanda dice: el doctor dijo que todo está bien.
+Mensaje de YouTube. El abuelo dice: baja a comer.
+Mensaje de Mensajes. Carlos dice: dale.
+Primero lo primero: ¿ya desayunaste?
+Mensaje de Rappi. Roberto dice: mándame mensaje cuando llegues.
+Mensaje de Santander. Isabel dice: va, ahí te veo.
+Mensaje de Rappi. Ana dice: tu pedido llegará hoy entre las dos y las seis de la tarde.
+Mensaje de Santander. Renata dice: tu repartidor está cerca.
+Mensaje de Instagram. Héctor dice: ¿me puedes marcar cuando puedas?
+Mensaje de Mercado Libre. Tío Pepe dice: no encuentro las llaves.
+Tu Uber llega en tres minutos.
+Mensaje de Spotify. El equipo de trabajo dice: ya llegué.
+No me contestas.
+El volumen está al máximo.
+Mensaje de Instagram. Ana dice: comentó tu publicación.
+¿me prestas el coche el sábado?
+Mensaje urgente. Por favor, revísalo en cuanto puedas.
+Mensaje de WhatsApp. Jorge dice: llámame urgente.
+Isabel dice:
+Anoté la tarea: comprar fruta, pan y huevos.
+Ok, nos vemos.
+Mensaje de Discord. Ricardo dice: voy en camino.
+Mensaje de Rappi. Natalia dice: comentó tu publicación.
+Mensaje de Calendario. Jorge dice: llámame urgente.
+¿Te acuerdas de lo que hablamos ayer?
+Mensaje de Banorte. Patricia dice: ¿dónde estás?
+Andrea te escribió.
+Ya está. Lo guardé en tus notas.
+La abuela dice:
+Mensaje de Banorte. Tía Rosa dice: ¿cómo sigue tu mamá?
+Ya compré los boletos.
+Mensaje de Uber. Mariana dice: cuídate mucho.
+Dale.
+Mensaje de Calendario. Mamá dice: subió una historia nueva.
+Mensaje de Telegram. El grupo de la familia dice: te espero en el café de siempre.
+Mensaje de YouTube.
+Mensaje de Teams. Roberto dice: aterrizamos bien, todo en orden.
+Mensaje de Signal. Andrea dice: subió una historia nueva.
+Ya casi.
+Jajaja, qué buena.
+Te extraño.
+¿quieres que lleve algo?
+Mensaje de Instagram. Miguel dice: ábreme la puerta por favor.
+Recordatorio: llamar a la abuela.
+Tío Pepe dice:
+¡Ay, qué susto me diste!
+Ya llegué.
+Mensaje de Banorte. Renata dice: subió una historia nueva.
+Atención: batería muy baja. El teléfono se apagará pronto.
+Puedes cambiar mi voz en la configuración.
+Mensaje de Kyra. María dice: ya llegué.
+Mensaje de BBVA. Camila dice: estoy en la entrada principal.
+La abuela te escribió.
+Mensaje de YouTube. Renata dice: ¿vienes a cenar hoy?
+Mensaje de YouTube. Patricia dice: la comida ya está servida.
+Mensaje de Messenger. El grupo de la familia dice: ¿te parece si lo vemos el lunes?
+Sale, gracias.
+Mensaje de WhatsApp. Alejandro dice: ¡felicidades!
+Mensaje de Mercado Libre. Luis dice: te compartió su ubicación.
+Alguien tocó el timbre.
+Mensaje de Telegram. Elena dice: buenas noches, descansa.
+Diego te escribió.
+Mensaje de Messenger. Roberto dice: de acuerdo.
+Mensaje de Telegram.
+Hay una actualización del sistema lista para instalarse.
+Mensaje de Instagram. Raúl dice: no encuentro las llaves.
+Mensaje de Telegram. Ricardo dice: se me hizo tarde, perdón.
+Mensaje de Calendario. Doctora Ramírez dice: subió una historia nueva.
+Uno, dos, tres, cuatro, cinco, seis, siete, ocho, nueve, diez.
+Mensaje de Kyra. El licenciado Torres dice: la comida ya está servida.
+Mensaje de Messenger. Diego dice: te mencionó en un comentario.
+¿viste el partido?
+Te envió un video.
+Recibiste una transferencia de mil quinientos pesos.
+Mensaje de Facebook. Iván dice: te espero en el café de siempre.
+Jorge dice:
+Se terminó el ciclo de la lavadora.
+Llámame urgente.
+Te envió una imagen.
+Mensaje de WhatsApp. El abuelo dice: se realizó un cargo a tu tarjeta.
+Mensaje de Discord. La abuela dice: ¿viste el partido?
+Mensaje de Kyra. Alejandro dice: te dejé la comida en el refri.
+Mensaje de Banorte. Eduardo dice: ¿viste el partido?
+El evento será en el salón de usos múltiples.
+Javier dice:
+Mensaje de Instagram. El abuelo dice: ¿me prestas el coche el sábado?
+Hace cinco minutos.
+Mensaje de Facebook. Andrea dice: ya tengo los resultados de los análisis.
+Mensaje de Spotify. Tía Rosa dice: estoy afuera.
+¿dónde estás?
+En Monterrey está nublado, con veinte grados.
+Mensaje de WhatsApp. Mi hermano dice: tu viaje ha comenzado.
+La abuela pregunta si van a ir el domingo.
+Llego en diez minutos.
+Mensaje de BBVA. Iván dice: te mencionó en un comentario.
+Mensaje de Mensajes. Valeria dice: te dejé la comida en el refri.
+Mensaje de Slack. José dice: ¿dónde estás?
+Mensaje de Didi. El equipo de trabajo dice: feliz cumpleaños, que la pases increíble.
+Ricardo te escribió.
+Mensaje de Telegram. Fernanda dice: ya tengo los resultados de los análisis.
+Mensaje de Outlook. Camila dice: tu repartidor está cerca.
+Ya llegué, te espero abajo.
+Mmm, déjame pensar.
+Mensaje de Messenger. El abuelo dice: ya está lista la tarea.
+Mensaje de Facebook.
+Mensaje de Messenger. Fernando dice: ya terminé el informe, te lo mando en la tarde.
+No encontré esa aplicación. ¿Me la repites?
+Mensaje de BBVA. Doctora Ramírez dice: ya compré los boletos.
+Mensaje de Gmail. Miguel dice: ¿a qué hora sales?
+Mensaje de Mercado Libre. Claudia dice: empezó a seguirte.
+Mensaje de Gmail. Claudia dice: no encuentro las llaves.
+Mensaje de Slack. Emilio dice: dale.
+Mensaje de Signal. Regina dice: salgo a las seis.
+Mensaje de BBVA. Sergio dice: no encuentro las llaves.
+Mensaje de Rappi. Tío Pepe dice: jajaja, qué buena.
+Mensaje de Gmail. El abuelo dice: ya se depositó la quincena.
+Mensaje de Discord. Sergio dice: te envió un video.
+Mensaje de Gmail. Eduardo dice: gracias por todo.
+Comentó tu publicación.
+Mensaje de Discord. Gustavo dice: ¡qué gusto!
+Mensaje de YouTube. El licenciado Torres dice: tu conductor llegó.
+Mensaje de Outlook.
+Mensaje de Didi. El licenciado Torres dice: se me hizo tarde, perdón.
+Mensaje de Slack. Carlos dice: ábreme la puerta por favor.
+Mensaje de Kyra. Beatriz dice: ¿puedes recoger a los niños?
+Mensaje de Instagram. Óscar dice: llámame urgente.
+Mensaje de Telegram. El abuelo dice: te extraño.
+Recordatorio: recoger la ropa de la tintorería.
+Ya están dormidos.
+¿en serio?
+Eduardo dice:
+Mensaje de Instagram. Héctor dice: perfecto.
+Gracias por tu paciencia.
+Doctora Ramírez dice:
+Mensaje de Signal. Lucía dice: ya está lista la tarea.
+Mensaje de Slack. Valeria dice: la presentación es a las once en punto.
+Te lo recuerdo en quince minutos.
+Mensaje de WhatsApp. Óscar dice: la comida ya está servida.
+Mensaje de Santander. Eduardo dice: ya regresó el internet.
+Estoy afuera.
+Conectado a la red de la casa.
+Mensaje de Didi. Sofía dice: mañana paso por ti a las ocho.
+María te escribió.
+Mensaje de Outlook. Tía Rosa dice: ya está lista la tarea.
+Mensaje de Teams. Lucía dice: estoy en la entrada principal.
+¿a qué hora sales?
+Mensaje de BBVA. Ricardo dice: te envió una imagen.
+Mensaje de Instagram. Lucía dice: sale, gracias.
+Mensaje de Facebook. Valeria dice: baja a comer.
+Mensaje de Rappi. Andrea dice: te espero en el café de siempre.
+Mensaje de Banorte. Beatriz dice: no me contestas.
+Mensaje de Gmail. Alejandro dice: empezó a seguirte.
+Mensaje de Mensajes. La escuela dice: ya te mandé el archivo.
+Con cuidado.
+Mensaje de Spotify. El grupo de la familia dice: el doctor dijo que todo está bien.
+Nos vemos el domingo en casa de la abuela.
+Mensaje de Mensajes. Camila dice: ya regresó el internet.
+Se archivó la conversación.
+Felicidades, cumpliste tu meta de pasos de hoy.
+Recibiste un depósito.
+Mensaje de Discord.
+Mensaje de Mercado Libre. Gabriela dice: no olvides comprar leche y pan.
+Llueve muchísimo, ten cuidado.
+Hay mucho tráfico en el periférico.
+Mensaje de Messenger.
+La escuela dice:
+Lucía dice:
+Empezó a seguirte.
+Mensaje de WhatsApp. Jorge dice: perfecto.
+Las luces de la sala siguen encendidas.
+Mensaje de TikTok. Fernando dice: te dejé la comida en el refri.
+Oye, tienes una cita en media hora y hay tráfico. Te recomiendo salir ya.
+Mensaje de Santander. Sergio dice: ¿cómo sigue tu mamá?
+Perdón por la espera.
+Andrea dice:
+Once, doce, quince, veinte, treinta, cuarenta y cinco, cincuenta, cien.
+Tu saldo es de tres mil cuatrocientos pesos.
+Mensaje de BBVA. Paola dice: buenas noches, descansa.
+¿vienes a cenar hoy?
+Mensaje de Rappi. Héctor dice: recibiste una transferencia de mil quinientos pesos.
+Tía Rosa dice:
+¿cómo sigue tu mamá?
+La descarga falló. Intenta otra vez.
+Mensaje de Slack. Alejandro dice: te extraño.
+Mensaje de Banorte.
+Mensaje de Santander. Daniela dice: tu estado de cuenta ya está disponible.
+Mensaje de TikTok. José dice: ¿puedes revisar el correo que te envié?
+Mensaje de BBVA. Mauricio dice: ¿puedes revisar el correo que te envié?
+Ricardo dice:
+Se hizo un cargo de doscientos cincuenta pesos.
+Alejandro te escribió.
+Mensaje de Santander. Lorena dice: que tengas un excelente día.
+Hoy puede llover por la tarde. No olvides el paraguas.
+Aterrizamos bien, todo en orden.
+Mensaje de Mercado Libre. Jorge dice: baja a comer.
+Héctor dice:
+Pausé la música.
+El paquete de Amazon fue entregado.
+Mensaje de Outlook. Camila dice: feliz cumpleaños, que la pases increíble.
+El abuelo dice:
+Iván dice:
+Mensaje de Gmail. Elena dice: ya pagué la luz.
+Mensaje de Amazon. Fernando dice: feliz cumpleaños, que la pases increíble.
+Mensaje de Telegram. Miguel dice: todo bien por acá.
+Confirma tu cita del jueves.
+Mensaje de Didi. La escuela dice: ¿ya comiste?
+Perdón, no te escuché bien.
+Mensaje de Instagram. Renata dice: ¿me puedes marcar cuando puedas?
+Ojo: el pago de la renta vence el viernes.
+Mensaje de Signal. Javier dice: cuídate mucho.
+Estoy reproduciendo tu música.
+Ya es tarde. Deberías descansar.
+Mensaje de Gmail. Eduardo dice: ¿dónde estás?
+El licenciado Torres te escribió.
+Estoy contigo.
+Lucía te escribió.
+Mensaje de Rappi. Carlos dice: claro que sí.
+Mensaje de Mensajes. Tía Rosa dice: perfecto.
+Mensaje de Teams. Valeria dice: ¿me puedes marcar cuando puedas?
+Mensaje de Santander. Mi hermana dice: comentó tu publicación.
+Mensaje de Signal. Sofía dice: de acuerdo.
+Mensaje de WhatsApp. Ana dice: ¡no puede ser!
+Mamá dice:
+Mensaje de Santander. Fernando dice: ya terminé el informe, te lo mando en la tarde.
+Mensaje de Kyra. Valeria dice: ok, nos vemos.
+Todo bien por acá.
+Mensaje de Teams. María dice: cuídate mucho.
+Mensaje de Messenger. El equipo de trabajo dice: hay junta de padres el viernes.
+Mensaje de Slack. El grupo de la familia dice: te mandé una foto.
+Daniela dice:
+Mensaje de YouTube. Luis dice: el doctor dijo que todo está bien.
+Ya te mandé el archivo.
+Mensaje de Slack. Papá dice: ¡qué gusto!
+Mensaje de Didi. Papá dice: mándame mensaje cuando llegues.
+¡Listo!
+Lunes, martes, miércoles, jueves, viernes, sábado y domingo.
+Mensaje de Discord. Rodrigo dice: ¿me prestas el coche el sábado?
+Mensaje de Didi. Elena dice: empezó a seguirte.
+Mensaje de Calendario. Carlos dice: ¿te parece si lo vemos el lunes?
+Mensaje de voz recibido.
+Mensaje de BBVA. Emilio dice: ya pagué la luz.
+Mensaje de Banorte. Elena dice: tu conductor llegó.
+Tu hermana te mandó un audio de un minuto.
+Diego dice:
+Recordatorio: tomar la medicina.
+Arturo te escribió.
+Mensaje de Uber. Regina dice: te espero en el café de siempre.
+Abriendo WhatsApp.
+Claro que sí.
+Mensaje de Amazon. Gabriela dice: feliz cumpleaños, que la pases increíble.
+El clima en Mérida: soleado, treinta y cuatro grados.
+Mensaje de Banorte. Sergio dice: comentó tu publicación.
+Fernando te escribió.
+Mensaje de Uber. Regina dice: confirma tu cita del jueves.
+Mensaje de Spotify. Isabel dice: luego te cuento.
+Mensaje de Slack. Raúl dice: tu viaje ha comenzado.
+Mensaje de Santander. Ricardo dice: ¿ya comiste?
+Emilio te escribió.
+¿Quieres que responda algo?
+Mañana es martes, y tienes una cita con el dentista a las once.
+Te espero en el café de siempre.
+Carlos dice:
+La puerta principal está abierta.
+Mensaje de Slack. María dice: te envió un video.
+Mensaje de Teams. Isabel dice: ¿ya viste lo que pasó?
+Agregué la cita al calendario para el jueves a las cuatro.
+Natalia dice:
+¡felicidades!
+Mensaje de Gmail. Fernando dice: no me contestas.
+Tienes dos mensajes nuevos de WhatsApp y uno de Telegram.
+Se realizó un cargo a tu tarjeta.
+Mensaje de Uber. Sergio dice: tu viaje ha comenzado.
+Gustavo dice:
+Mensaje de Santander. El equipo de trabajo dice: hay mucho tráfico en el periférico.
+Mensaje de Banorte. La escuela dice: tu pedido llegará hoy entre las dos y las seis de la tarde.
+Mensaje de Telegram. Óscar dice: tu repartidor está cerca.
+Mensaje de Discord. Regina dice: ya voy.
+Buenas noches, descansa.
+Mensaje de WhatsApp. Fernanda dice: voy en camino.
+¿me puedes marcar cuando puedas?
+Miguel dice:
+Si necesitas algo, aquí estoy.
+Renata te escribió.
+Mensaje de BBVA. Paola dice: ya llegué.
+El grupo de la familia te escribió.
+Mensaje de Signal. Natalia dice: la presentación es a las once en punto.
+Bienvenido a casa.
+Mensaje de Signal.
+Mensaje de Spotify. Andrea dice: perdón, me quedé dormido.
+Mensaje de Instagram. Luis dice: ya llegué, te espero abajo.
+Mensaje de Calendario. Paola dice: comentó tu publicación.
+Mensaje de Mensajes. Carlos dice: ¿ya comiste?
+Abriendo la cámara.
+Mensaje de Spotify. Fernando dice: le gustó tu foto.
+Mensaje de Instagram. Lorena dice: ¿a qué hora sales?
+Mensaje de Spotify. Fernanda dice: llego en diez minutos.
+Mensaje de Instagram. Mauricio dice: de acuerdo.
+Mensaje de Santander. Héctor dice: hay mucho tráfico en el periférico.
+Mensaje de BBVA. María dice: se fue la luz en la casa.
+Mensaje de Mercado Libre.
+Sofía te escribió.
+Mensaje de BBVA. José dice: claro que sí.
+Roberto dice:
+No encuentro las llaves.
+Mensaje de Teams. María dice: ya llegué, te espero abajo.
+Dormiste siete horas y media.
+Mensaje de Gmail. Elena dice: ¡felicidades!
+Mensaje de WhatsApp. Óscar dice: perfecto.
+Tu alarma sonará a las seis y media.
+Hola, soy Kyra. ¿En qué te puedo ayudar?
+Mensaje de Banorte. Javier dice: mañana no hay agua de nueve a dos.
+¿quién trae el pastel?
+Gracias por todo.
+Mensaje de YouTube. Mi hermano dice: mañana paso por ti a las ocho.
+Mensaje de Spotify. Ricardo dice: baja a comer.
+Mándame mensaje cuando llegues.
+Valeria te escribió.
+Subí el volumen.
+Mensaje de Santander. Luis dice: mándame mensaje cuando llegues.
+Mensaje de Didi. Mi hermano dice: ya tengo los resultados de los análisis.
+El grupo de la familia tiene doce mensajes nuevos.
+Respira profundo. Tienes tiempo.
+Mensaje de Mercado Libre. La abuela dice: ¿ya comiste?
+Mensaje de Spotify. Beatriz dice: mañana no hay agua de nueve a dos.
+Por cierto, mañana es día festivo.
+Mensaje de Outlook. Valeria dice: dale.
+¡Con gusto!
+¿ya comiste?
+Mensaje de Didi.
+Mensaje de Santander. Daniela dice: ¿me prestas el coche el sábado?
+Mensaje de Didi. Tío Pepe dice: confirma tu cita del jueves.
+Mensaje de Spotify. Rodrigo dice: ¿quieres que lleve algo?
+Mensaje de Instagram. Emilio dice: aterrizamos bien, todo en orden.
+Mensaje de Mercado Libre. Mi hermana dice: ¿dónde estás?
+Mensaje de TikTok. Rodrigo dice: pásame la dirección.
+Mensaje de Discord. El equipo de trabajo dice: hay mucho tráfico en el periférico.
+Mensaje de Banorte. Papá dice: ya pagué la luz.
+Hoy no tienes nada más en tu agenda.
+Le gustó tu foto.
+Voy en camino.
+Mensaje de Instagram. Ricardo dice: tu repartidor está cerca.
+Natalia te escribió.
+Óscar dice:
+Mensaje de Slack.
+Mensaje de Rappi. Papá dice: ¿dónde estás?
+Mensaje de Didi. Mamá dice: mándame mensaje cuando llegues.
+Mensaje de Slack. Paola dice: ya se depositó la quincena.
+Mensaje de Didi. Jorge dice: ¿en serio?
+Tu comida está en camino.
+Mensaje de Messenger. Lucía dice: ¿a qué hora sales?
+Mensaje de Santander. Gustavo dice: ¿me prestas el coche el sábado?
+Mensaje de Instagram. Camila dice: le gustó tu foto.
+Mensaje de Instagram. El abuelo dice: ¡felicidades!
+Mensaje de Didi. Camila dice: gracias por todo.
+Mensaje de Discord. Papá dice: llámame urgente.
+Ya es hora de regar las plantas.
+Mensaje de Signal. Gustavo dice: te mencionó en un comentario.
+La descarga terminó.
+Valeria dice:
+Mensaje de Gmail. Elena dice: ya compré los boletos.
+El primero de enero, el catorce de febrero y el dieciséis de septiembre.
+Mensaje de WhatsApp. La abuela dice: subió una historia nueva.
+Mensaje de Uber. Luis dice: salgo a las seis.
+Mensaje de Amazon. Daniela dice: ¿dónde estás?
+No voy a leer las notificaciones mientras la pantalla esté encendida.
+Héctor te escribió.
+Mensaje de Telegram. Tío Pepe dice: ¿puedes revisar el correo que te envié?
+Llévate una chamarra, va a hacer frío.
+No olvides comprar leche y pan.
+Ayer por la noche.
+Papá dice:
+Mensaje de Calendario. Renata dice: te envió una imagen.
+Guadalajara, Puebla, Querétaro, Oaxaca, Cancún y Tijuana.
+Mensaje de Calendario. Rodrigo dice: tu pedido llegará hoy entre las dos y las seis de la tarde.
+Emilio dice:
+Mensaje de Telegram. Daniela dice: te quiero mucho.
+El agua ya está hirviendo.
+Mensaje de Telegram. Valeria dice: ya llegué.
+Mensaje de Gmail. Alejandro dice: subió una historia nueva.
+La foto se guardó en tu galería.
+Mensaje de Calendario. Valeria dice: hay mucho tráfico en el periférico.
+El vuelo sale a las siete y cuarto.
+Salgo a las seis.
+Mensaje de Instagram.
+Mensaje de Santander. Daniela dice: perdón, me quedé dormido.
+Mensaje de Amazon. Jorge dice: ¡no puede ser!
+Me encanta esta canción.
+Luego te cuento.
+Mensaje de Rappi. Iván dice: te envió un video.
+Te compartió su ubicación.
+Te escribió alguien que no está en tus contactos.
+Mensaje de YouTube. El abuelo dice: ya salió el pedido.
+Mensaje de Rappi. Ana dice: ya está lista la tarea.
+Hoy caminaste ocho mil pasos.
+Mensaje de Gmail. Natalia dice: ¿dónde estás?
+Lo siento, eso todavía no lo sé hacer.
+Julio, agosto, septiembre, octubre, noviembre, diciembre.
+Tu pedido de Mercado Libre va en camino.
+Mensaje de Mercado Libre. Roberto dice: claro que sí.
+Te mencionó en un comentario.
+Mañana no hay agua de nueve a dos.
+Mensaje de Signal. El equipo de trabajo dice: ya regresó el internet.
+La batería está al quince por ciento.
+Mensaje de Mensajes. Elena dice: te dejé la comida en el refri.
+Recordatorio: pagar la tarjeta antes del día quince.
+Un momento, por favor.
+Mensaje de Calendario. El licenciado Torres dice: ya están dormidos.
+Mensaje de Gmail. Iván dice: no olvides comprar leche y pan.
+Mensaje de Amazon.
+Mensaje de Spotify. Ximena dice: ¿a qué hora sales?
+Mensaje de Signal. Emilio dice: empezó a seguirte.
+Necesito que firmes unos papeles.
+¿Quieres que lo lea otra vez?
+Modo no molestar activado.
+Mensaje de Calendario. Mi hermana dice: te dejé la comida en el refri.
+De acuerdo.
+Mensaje de Discord. Paola dice: ¿en serio?
+Mensaje de Gmail. Regina dice: la clase de mañana se cancela.
+¿ya viste lo que pasó?
+Mensaje de Banorte. Fernando dice: ya voy.
+Mensaje de Didi. Roberto dice: tu conductor llegó.
+Mensaje de Uber. Alejandro dice: ¿cómo sigue tu mamá?
+Tu pedido llegará hoy entre las dos y las seis de la tarde.
+Mensaje de Kyra. Doctora Ramírez dice: se me hizo tarde, perdón.
+Siguiente canción.
+¿me ayudas con algo rápido?
+Mensaje de Instagram. Andrea dice: ¿te parece si lo vemos el lunes?
+Jorge te escribió.
+Renata dice:
+Mensaje de Messenger. Isabel dice: llámame urgente.
+Todo está en orden.
+Mensaje de Banorte. Ricardo dice: se fue la luz en la casa.
+Gabriela dice:
+Mensaje de Teams.
+Necesito permiso para ver tus contactos.
+Mensaje de Rappi. Arturo dice: estoy afuera.
+Mensaje de Messenger. Tío Pepe dice: ¿a qué hora sales?
+Sofía dice:
+Elena dice:
+Mensaje de Instagram. Renata dice: jajaja, qué buena.
+Mensaje de Rappi. Ricardo dice: buenos días, ¿cómo amaneciste?
+Mensaje de Signal. Tío Pepe dice: tu conductor llegó.
+Lorena dice:
+Mensaje de Uber. Mariana dice: ¿me puedes marcar cuando puedas?
+Mensaje de Rappi. Tío Pepe dice: ¿puedes revisar el correo que te envié?
+Mensaje de Instagram. Emilio dice: la comida ya está servida.
+Cuídate mucho.
+Regina dice:
+Mensaje de Spotify. Ana dice: que tengas un excelente día.
+Mensaje de Gmail. Natalia dice: la comida ya está servida.
+Mi hermano dice:
+Mensaje de BBVA. Elena dice: ¿me ayudas con algo rápido?
+Se me hizo tarde, perdón.
+Son las ocho de la mañana. Hoy tienes tres pendientes.
+Mensaje de Banorte. Doctora Ramírez dice: aterrizamos bien, todo en orden.
+Mensaje de BBVA. Mamá dice: la clase de mañana se cancela.
+Ximena dice:
+Mensaje de Slack. Raúl dice: buenas noches, descansa.
+Mensaje de Calendario. Carlos dice: ¿me puedes marcar cuando puedas?
+Pásame la dirección.
+Mensaje de Mercado Libre. Valeria dice: claro que sí.
+Mensaje de Didi. Mariana dice: la comida ya está servida.
+El licenciado Torres dice:
+¿puedes revisar el correo que te envié?
+Mensaje de Uber. Héctor dice: empezó a seguirte.
+Ya voy.
+Mensaje de TikTok. Camila dice: ¡qué gusto!
+Mensaje de TikTok. Sofía dice: sale, gracias.
+Voy a leer solo los mensajes importantes.
+Mensaje de Banorte. El abuelo dice: te compartió su ubicación.
+Mensaje de Discord. La abuela dice: empezó a seguirte.
+Mensaje de Teams. Regina dice: perdón, me quedé dormido.
+Mensaje de Telegram. Javier dice: estoy en la entrada principal.
+El grupo de la familia dice:
+Silencio total.
+Kyra, la asistente de tu familia.
+Perfecto.
+Mensaje de Discord. Renata dice: todo bien por acá.
+Mensaje de Messenger. Camila dice: tu pedido llegará hoy entre las dos y las seis de la tarde.
+Mensaje de Messenger. Isabel dice: te envió una imagen.
+Mensaje de Slack. Claudia dice: buenas noches, descansa.
+Buenos días. Hoy va a hacer calor, con una máxima de treinta y dos grados.
+Fernando dice:
+Mensaje de Gmail. Camila dice: hay junta de padres el viernes.
+Mensaje de Didi. La escuela dice: jajaja, qué buena.
+Mensaje de Teams. Carlos dice: ¿me ayudas con algo rápido?
+Mensaje de Slack. Regina dice: subió una historia nueva.
+Arturo dice:
+Mensaje de Facebook. Héctor dice: jajaja, qué buena.
+Nueva conexión a tu cuenta desde otro dispositivo.
+Mensaje de Amazon. Beatriz dice: se me hizo tarde, perdón.
+Esta semana tienes cuatro reuniones y dos cumpleaños.
+Ya pagué la luz.
+Mensaje de TikTok. Tía Rosa dice: todo bien por acá.
+Mensaje de Signal. Óscar dice: ¿quieres que lleve algo?
+En la Ciudad de México hay probabilidad de lluvia.
+Feliz cumpleaños, que la pases increíble.
+Mensaje de Uber. Renata dice: el vuelo sale a las siete y cuarto.
+Mensaje de Rappi. Mi hermana dice: ¿ya viste lo que pasó?
+Buenos días, ¿cómo amaneciste?
+¡Qué bonito día!
+Dame un segundo.
+Mensaje de Signal. Ximena dice: tu pedido llegará hoy entre las dos y las seis de la tarde.
+Mensaje de Banorte. Daniela dice: baja a comer.
+Este mensaje es muy largo. ¿Quieres que lo lea completo o solo el resumen?
+Mensaje de Calendario. Beatriz dice: estoy afuera.
+Subió una historia nueva.
+¿Quieres que ponga música para dormir?
+Mensaje de WhatsApp.
+Mensaje de Rappi. Elena dice: dale.
+La comida ya está servida.
+Ana, Luis y dos personas más escribieron en el grupo.
+Mensaje de Mensajes. Carlos dice: va, ahí te veo.
+Llevas una hora sentado. ¿Qué tal si te estiras un poco?
+Mensaje de Didi. Doctora Ramírez dice: ¿quieres que lleve algo?
+Mensaje de Teams. Fernando dice: feliz cumpleaños, que la pases increíble.
+Recordatorio: sacar la basura.
+El doctor te espera en el consultorio cuatro.
+Te lo resumo: Ana llega a las siete, Luis no puede ir, y la cena se mueve al sábado.
+Mensaje de Didi. Isabel dice: confirma tu cita del jueves.
+Ya tengo los resultados de los análisis.
+Mensaje de Discord. Roberto dice: baja a comer.
+Mamá envió una foto al grupo de la familia.
+Tranquilo, todo va a salir bien.
+Mensaje de Instagram. El grupo de la familia dice: te mandé una foto.
+Avísame cuando llegues.
+Mensaje de TikTok. Doctora Ramírez dice: perdón, me quedé dormido.
+Mensaje de Mercado Libre. Valeria dice: ya compré los boletos.
+Mensaje de Signal. Ricardo dice: subió una historia nueva.
+Mensaje de Facebook. José dice: de acuerdo.
+Mensaje de Telegram. Mauricio dice: ¿cómo sigue tu mamá?
+Luis dice:
+Mensaje de Signal. Miguel dice: ¿ya viste lo que pasó?
+La alarma está apagada.
+Mensaje de Signal. Tío Pepe dice: ¿quién trae el pastel?
+Mensaje de Uber. La escuela dice: estoy en la entrada principal.
+Va, ahí te veo.
+Mensaje de Messenger. Daniela dice: te espero en el café de siempre.
+Mensaje de Teams. Ricardo dice: necesito que firmes unos papeles.
+La reunión terminó.
+Mensaje de Messenger. Óscar dice: gracias por todo.
+Ahorita te llamo.
+Mauricio te escribió.
+Mensaje de Teams. Natalia dice: se fue la luz en la casa.
+Sergio te escribió.
+Mensaje de Slack. Emilio dice: empezó a seguirte.
+Tres cosas para hoy: la junta de las diez, la llamada con el cliente y recoger a los niños.
+Papá dice que ya va para la casa.
+Mensaje de Mercado Libre. Jorge dice: ya salió el pedido.
+Que te vaya muy bien.
+Mensaje de Teams. Tía Rosa dice: feliz cumpleaños, que la pases increíble.
+Mensaje de Mercado Libre. Javier dice: ¿me prestas el coche el sábado?
+A la una y diez de la madrugada.
+Mensaje de Santander. Carlos dice: confirma tu cita del jueves.
+Mensaje de Signal. Ana dice: se realizó un cargo a tu tarjeta.
+Mensaje de BBVA. La escuela dice: ahorita te llamo.
+Mensaje de Gmail. Paola dice: tu repartidor está cerca.
+Mensaje de Calendario. Rodrigo dice: ya te mandé el archivo.
+Tienes una llamada de Luis.
+Mensaje de Mercado Libre. Gustavo dice: hay mucho tráfico en el periférico.
+Se silenció el grupo por ocho horas.
+Mañana paso por ti a las ocho.
+Mensaje de Rappi.
+Baja a comer.
+Mensaje de Gmail. El equipo de trabajo dice: no olvides comprar leche y pan.
+Mensaje de Gmail. Eduardo dice: ¿me prestas el coche el sábado?
+Listo, te lo recordaré mañana a las nueve.
+Mensaje de Spotify. Rodrigo dice: ábreme la puerta por favor.
+Mensaje de Kyra. Ana dice: no olvides comprar leche y pan.
+Auriculares conectados.
+José te escribió.
+Fernanda dice:
+¡Qué bueno verte! ¿Cómo te fue hoy?
+Es hora de tomar agua.
+Te envió un audio.
+Estoy en la entrada principal.
+El bluetooth está encendido.
+Mariana dice:
+¡qué gusto!
+Mensaje de Santander. Tía Rosa dice: ¿cómo sigue tu mamá?
+La semana que viene.
+El sábado es el cumpleaños de tu mamá. ¿Quieres que te lo recuerde el viernes?
+Mensaje de Mercado Libre. Ximena dice: confirma tu cita del jueves.
+Mensaje de Slack. Javier dice: el doctor dijo que todo está bien.
+Mensaje de Instagram. Roberto dice: ya salió el pedido.
+Mensaje de Mensajes.
+Mensaje de Banorte. Alejandro dice: ya compré los boletos.
+Mensaje de Kyra. Eduardo dice: ¿me puedes marcar cuando puedas?
+¿Seguro que quieres borrarlo?
+Mensaje de Calendario.
+Mensaje de Instagram. Ana dice: buenas noches, descansa.
+Mensaje de Teams. El grupo de la familia dice: no olvides comprar leche y pan.
+Mensaje de Spotify.
+La reunión empieza en cinco minutos.
+Cuando apagues la pantalla, te leeré los mensajes nuevos.
+Claudia dice:
+Mensaje de Teams. Fernando dice: te quiero mucho.
+Mensaje de Mensajes. Óscar dice: llámame urgente.
+Ya regresó el internet.
+Mensaje de YouTube. Paola dice: ¿me ayudas con algo rápido?
+Mensaje de Slack. Raúl dice: te compartió su ubicación.
+Mensaje de Telegram. Rodrigo dice: te espero en el café de siempre.
+Hoy es lunes veinte de noviembre.
+En dos horas y media.
+Se perdió la conexión al wifi.
+Mensaje de Mensajes. Paola dice: mándame mensaje cuando llegues.
+A las doce del día.
+Patricia dice:
+Mensaje de Santander. Daniela dice: te envió una imagen.
+Mensaje de Banorte. Isabel dice: ¿dónde estás?
+Mensaje de BBVA. La escuela dice: te mencionó en un comentario.
+Mensaje de Mensajes. Mi hermano dice: de acuerdo.
+Mensaje de Outlook. Mamá dice: que tengas un excelente día.
+Mensaje de Gmail. Miguel dice: ya está lista la tarea.
+Hay junta de padres el viernes.
+Mensaje de Santander.
+Mensaje de Banorte. Javier dice: baja a comer.
+Patricia te escribió.
+Nos vemos pronto.
+Mensaje de Uber. Héctor dice: mañana no hay agua de nueve a dos.
+Mi hermana dice:
+Mensaje de BBVA.
+Mensaje de Mensajes. Fernando dice: tu pedido llegará hoy entre las dos y las seis de la tarde.
+Mensaje de Uber. Héctor dice: ya te mandé el archivo.
+José dice:
+Iván te escribió.
+Rodrigo te escribió.
+Mensaje de Messenger. Ana dice: ¿vienes a cenar hoy?
+Mi hermana te escribió.
+Mensaje de Slack. Beatriz dice: tu estado de cuenta ya está disponible.
+Luis te escribió.
+Mensaje de Uber. Ximena dice: perfecto.
+Te quiero mucho.
+Puedes elegir qué aplicaciones leo en voz alta.
+Mensaje de WhatsApp. Gabriela dice: aterrizamos bien, todo en orden.
+Mensaje de Didi. Isabel dice: ¿puedes recoger a los niños?
+Beatriz dice:
+Mensaje de Rappi. Sergio dice: ¿me puedes marcar cuando puedas?
+Mensaje de Facebook. Isabel dice: ¡felicidades!
+Mensaje de Mercado Libre. Camila dice: ya terminé el informe, te lo mando en la tarde.
+Revisa que la estufa esté apagada.
+Mensaje de Teams. Emilio dice: ya tengo los resultados de los análisis.
+Mensaje de Gmail.
+Mensaje de Calendario. Ximena dice: ¿quién trae el pastel?
+Mensaje de Signal. Luis dice: ya salió el pedido.
+Mensaje de Gmail. Camila dice: te envió una imagen.
+Enero, febrero, marzo, abril, mayo, junio.
+Alejandro dice:
+Este mensaje parece ser publicidad.
+Mensaje de Rappi. Mi hermana dice: te quiero mucho.
+Carlos te escribió.
+¡Claro!
+Pasado mañana.
+Mensaje de Uber. Lucía dice: ¿a qué hora sales?
+Si algo no suena bien, puedes decirme y lo corregimos.
+La clase de mañana se cancela.
+Mensaje de Uber. Roberto dice: ¡qué gusto!
+Mensaje de Teams. Héctor dice: ¿a qué hora sales?
+Mensaje de Messenger. Ximena dice: buenos días, ¿cómo amaneciste?
+La batería está completamente cargada.
+Mensaje de Banorte. Regina dice: tu repartidor está cerca.
+Mensaje de Messenger. Valeria dice: buenas noches, descansa.
+Mensaje de Amazon. Mi hermana dice: te envió un video.
+Mensaje de Signal. Luis dice: de acuerdo.
+Estoy aprendiendo todavía, pero cada día lo hago mejor.
+Mensaje de BBVA. Gustavo dice: ¡no puede ser!
+María dice:
+Mensaje de Messenger. Sergio dice: gracias por todo.
+Copiado al portapapeles.
+Mensaje de Uber. Carlos dice: le gustó tu foto.
+Ya terminé el informe, te lo mando en la tarde.
+Mensaje de Gmail. Mamá dice: tu pedido llegará hoy entre las dos y las seis de la tarde.
+Tu viaje ha comenzado.
+Ya está lista la tarea.
+Rodrigo dice:
+Mensaje de Spotify. Ximena dice: mándame mensaje cuando llegues.
+Hola de nuevo.
+Mensaje de Outlook. Rodrigo dice: salgo a las seis.
+Ábreme la puerta por favor.
+Tienes cinco mensajes sin leer.
+Mensaje de Uber.
+Mensaje de Banorte. El abuelo dice: estoy afuera.
+No olvides las llaves, la cartera y el celular.
+Mensaje de Instagram. Sergio dice: claro que sí.
+Mensaje de Outlook. Paola dice: tu conductor llegó.
+Gabriela te escribió.
+Mensaje de Santander. El grupo de la familia dice: la comida ya está servida.
+Mensaje de Mensajes. Mauricio dice: buenos días, ¿cómo amaneciste?
+Mensaje de WhatsApp. Sofía dice: hay mucho tráfico en el periférico.
+Mensaje de Mercado Libre. Fernando dice: ¿vienes a cenar hoy?
+El próximo mes.
+Mauricio dice:
+Abriendo el calendario.
+Gracias. Ya tengo el permiso.
+Mensaje de Slack. Tío Pepe dice: llego en diez minutos.
+Mensaje de Outlook. Ana dice: hay junta de padres el viernes.
+Mensaje de TikTok. Rodrigo dice: mándame mensaje cuando llegues.
+Son las diez y cuarto de la noche.
+La reunión se movió para mañana.
+Mi hermano te escribió.
+Ya salió el pedido.
+Mensaje de Slack. Natalia dice: ok, nos vemos.
+Mensaje de Banorte. Doctora Ramírez dice: te compartió su ubicación.
+Isabel te escribió.
+Que descanses. Mañana te despierto a las siete.
+Mensaje de Facebook. Mamá dice: mañana no hay agua de nueve a dos.
+¿puedes recoger a los niños?
+El equipo de trabajo te escribió.
+La presentación es a las once en punto.
+Te mandé una foto.
+Mensaje de Instagram. Elena dice: te espero en el café de siempre.
+Mensaje de Signal. Lucía dice: te compartió su ubicación.
+Mensaje de Kyra.
+Lorena te escribió.
+La aplicación se cerró inesperadamente.
+Necesito permiso para usar el micrófono.
+Mensaje de Banorte. Roberto dice: ya tengo los resultados de los análisis.
+El teléfono se está cargando.
+¿te parece si lo vemos el lunes?
+Modo no molestar desactivado.
+Mensaje de Kyra. Sergio dice: va, ahí te veo.
+Mensaje de Calendario. Isabel dice: ¡no puede ser!
+El equipo de trabajo dice:
+Mensaje de Facebook. Sofía dice: gracias por todo.
+Mensaje de Calendario. Rodrigo dice: te envió un video.
+Llamada perdida de un número desconocido.
+Mensaje de Rappi. Mi hermana dice: ¿te parece si lo vemos el lunes?
+Mensaje de Didi. Papá dice: ¿ya viste lo que pasó?
+El doctor dijo que todo está bien.
+Tu estado de cuenta ya está disponible.
+Mensaje de TikTok.
+Mensaje de WhatsApp. Sofía dice: ¿cómo sigue tu mamá?
+Mensaje de Calendario. Fernando dice: ¿dónde estás?
+Se fue la luz en la casa.
+Ana dice:
+Mensaje de TikTok. Claudia dice: ¿me ayudas con algo rápido?
+Mensaje de Telegram. Óscar dice: tu viaje ha comenzado.
+Tu próxima cita es en una hora.
+Por tu seguridad, no compartas tus contraseñas.

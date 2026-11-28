@@ -63,6 +63,15 @@ abstract class SystemInfo {
 
   /// Abre los ajustes del Bluetooth. `false` si no se pudo.
   Future<bool> openBluetooth();
+
+  /// Apaga (bloquea) la pantalla. Hace falta el servicio de accesibilidad de Kyra activado ([canLockScreen]); `false` si no se pudo.
+  Future<bool> lockScreen();
+
+  /// ¿Está activado el permiso para apagar la pantalla (el servicio de accesibilidad de Kyra)?
+  Future<bool> canLockScreen();
+
+  /// Abre los ajustes de accesibilidad del teléfono, para activar el permiso de apagar la pantalla.
+  Future<bool> openLockSettings();
 }
 
 /// El real: la parte de Android está en `MainActivity.kt` (canal `kyora/system`).
@@ -105,6 +114,15 @@ class AndroidSystemInfo implements SystemInfo {
 
   @override
   Future<bool> openBluetooth() => _open('openBluetooth');
+
+  @override
+  Future<bool> lockScreen() => _open('lockScreen');
+
+  @override
+  Future<bool> canLockScreen() => _open('canLockScreen');
+
+  @override
+  Future<bool> openLockSettings() => _open('openLockSettings');
 }
 
 /// Un teléfono de mentira, para las pruebas.
@@ -148,6 +166,26 @@ class FakeSystemInfo implements SystemInfo {
   @override
   Future<bool> openBluetooth() async {
     opened.add('bluetooth');
+    return true;
+  }
+
+  /// Si el permiso de apagar la pantalla está activado, y cuántas veces se apagó.
+  bool canLock = false;
+  int locks = 0;
+
+  @override
+  Future<bool> lockScreen() async {
+    if (!canLock) return false;
+    locks++;
+    return true;
+  }
+
+  @override
+  Future<bool> canLockScreen() async => canLock;
+
+  @override
+  Future<bool> openLockSettings() async {
+    opened.add('lock-settings');
     return true;
   }
 }

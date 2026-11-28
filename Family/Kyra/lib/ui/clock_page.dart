@@ -13,7 +13,7 @@ import '../util/format.dart' show weekdayLetters;
 import 'widgets/cut_border.dart';
 import 'widgets/cyber_panel.dart';
 import 'widgets/dot_matrix.dart';
-import 'widgets/focus_space.dart';
+import 'widgets/form_page.dart';
 import 'widgets/section_motion.dart';
 
 /// El reloj: **Alarmas** y **Cronómetro**. Todo vive solo en el teléfono.
@@ -75,7 +75,7 @@ class _ClockPageState extends State<ClockPage> with SingleTickerProviderStateMix
   }
 
   Future<void> _edit([ClockAlarm? alarm]) async {
-    await showFocusPanel<void>(context, title: alarm == null ? 'Nueva alarma' : 'Editar alarma', builder: (_) => _AlarmEditor(controller: widget.alarms, alarm: alarm, now: _now));
+    await showFormPage<void>(context, title: alarm == null ? 'Nueva alarma' : 'Editar alarma', builder: (_) => _AlarmEditor(controller: widget.alarms, alarm: alarm, now: _now));
   }
 
   @override

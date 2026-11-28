@@ -91,7 +91,6 @@ void main() {
     await tester.runAsync(() async {
       await tasks.start();
       await reminders.start();
-      await weather.setCity('Lima');
     });
     final habits = HabitController(MemoryHabitStore(), FakeHabitBackend(), now: () => DateTime(2026, 11, 3, 9).toUtc(), newId: () => 'h1', retry: const Duration(hours: 1));
     addTearDown(habits.dispose);
@@ -100,6 +99,7 @@ void main() {
       await habits.add('Leer', remindAt: 9 * 60);
     });
     final now = DateTime(2026, 11, 3, 9, 30);
+    await tester.runAsync(() => weather.setCity('Lima'));
     await show(tester, HomePage(onOpenSettings: () {}, weather: weather, now: () => now));
     expectStyle(tester, reason: 'en Inicio');
   });

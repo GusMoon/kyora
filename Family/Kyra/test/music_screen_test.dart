@@ -29,6 +29,7 @@ import 'package:kyora_chat/ui/widgets/sound_circle.dart';
 
 import 'fake_engine.dart';
 import 'music_test.dart' show FakeMusicBackend, FakeSaver, MemoryMusicStore;
+import 'glass.dart';
 import 'music_ui.dart';
 import 'sections.dart';
 
@@ -173,7 +174,7 @@ void main() {
       await tester.pump();
       final deck = find.byKey(const Key('album-deck'));
       // la sección que se va se funde del todo: no queda ninguna portada a la vista
-      final opacity = tester.widget<Opacity>(find.ancestor(of: deck, matching: find.byType(Opacity)).first).opacity;
+      final opacity = glassShown(tester, deck);
       expect(opacity, 0);
     });
 
@@ -381,10 +382,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 40));
       expect(find.byKey(const Key('album-opening')), findsNothing); // ya no hay disco ni tarjeta que viajen
       expect(find.byKey(const Key('album-opening-disc')), findsNothing);
-      expect(find.byType(HologramReveal), findsWidgets);
-      // al empezar casi no se ve (con parpadeo), y al terminar está entero y nítido
-      final reveal = find.ancestor(of: find.byType(AlbumView), matching: find.byType(HologramReveal)).first;
-      double opacity() => tester.widget<Opacity>(find.descendant(of: reveal, matching: find.byType(Opacity)).first).opacity;
+      // al empezar casi no se ve (con parpadeo), y al terminar está entero y nítido (la transición única de la app: `kyraTransition`)
+      double opacity() => glassShown(tester, find.byType(AlbumView));
       expect(opacity(), lessThan(1));
       await tester.pumpAndSettle();
       expect(opacity(), 1);
@@ -401,8 +400,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pump(); // un cuadro más para que cierre
       expect(find.byType(AlbumView), findsOneWidget);
-      final reveal = find.ancestor(of: find.byType(AlbumView), matching: find.byType(HologramReveal)).first;
-      expect(tester.widget<HologramReveal>(reveal).animation.value, 1);
+      expect(glassShown(tester, find.byType(AlbumView)), 1);
     });
 
     testWidgets('al volver se deshace con el mismo holograma y, al terminar, la cuadrícula sigue donde estaba', (tester) async {

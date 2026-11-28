@@ -29,8 +29,7 @@ class TerminalWindow extends StatelessWidget {
     final c = context.colors;
     return CustomPaint(
       // CyberKyora: el contenedor nuevo
-      painter: cyberStyle ? CyberCellPainter(accent: c.accent, active: 0) : _WindowPainter(accent: c.accent),
-      foregroundPainter: cyberStyle ? CyberCornersPainter(accent: c.accent, active: 0) : null,
+      painter: cyberStyle ? CyberCellPainter(accent: c.accent) : _WindowPainter(accent: c.accent),
       child: ClipPath(
         clipper: const ShapeBorderClipper(shape: CutBorder(cut: cut)),
         child: Column(

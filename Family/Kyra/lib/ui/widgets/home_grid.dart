@@ -4,13 +4,15 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../hud/hud_meters.dart';
 import '../../data/system_info.dart';
 import '../../state/system_controller.dart';
 import '../../state/weather_controller.dart';
 import '../../theme.dart';
 import '../../util/format.dart';
 import '../cyber/cyber_cell.dart';
-import '../cyber/cyber_grid.dart';
+import '../cyber/cyber_flow.dart';
+import '../cyber/cyber_gauge.dart';
 import 'cyber_panel.dart';
 import 'cut_border.dart';
 import 'hack_text.dart';
@@ -18,11 +20,11 @@ import 'pixel_glyph.dart';
 import 'section_motion.dart';
 import 'weather_detail.dart';
 
-/// El tablero de Inicio: una **cuadrícula de 2 × 2** paneles ciberpunk — la hora, el clima, el estado del sistema (batería, memoria y
-/// almacenamiento) y los accesos rápidos (Wi-Fi y Bluetooth). Cada panel aparece en su turno.
+/// El tablero de Inicio: la hora, el clima, el estado del sistema (batería, memoria y almacenamiento) y los accesos rápidos (Wi-Fi, datos y Bluetooth).
+/// Cada panel aparece en su turno.
 ///
-/// **Tocar la hora** ([onOpenTime]) o **el clima** ([onOpenWeather]) no agranda la tesela: la pantalla de Inicio (`HomePage`) disuelve el
-/// tablero y enseña esa información a pantalla completa, sin marco, directamente sobre el fondo.
+/// **Tocar la hora** ([onOpenTime]) o **el clima** ([onOpenWeather]) no agranda la tesela: la pantalla de Inicio (`HomePage`) abre esa
+/// información a pantalla completa, sin marco, directamente sobre el fondo.
 class HomeGrid extends StatelessWidget {
   const HomeGrid({super.key, required this.now, this.weather, this.system, this.onNeedCity, this.onOpenTime, this.onHoldTime, this.onOpenWeather});
 
@@ -61,7 +63,8 @@ class HomeGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (cyberStyle) return _cyber();
+    // con el estilo Cyber, el tablero son bloques de un `GridFlow` (los arma `HomePage` con `blocks()`, junto al reloj y al reproductor)
+    if (cyberStyle) return GridFlow(key: const Key('home-grid'), children: blocks());
     return LayoutBuilder(
       builder: (context, box) {
         final cw = (box.maxWidth - gap) / 2; // ancho de una celda de la cuadrícula
@@ -87,48 +90,46 @@ class HomeGrid extends StatelessWidget {
     );
   }
 
-  /// El estilo Cyber: cada panel ocupa **2 × 2 cuadros** de la retícula del fondo (`CyberGrid`), sin hueco entre ellos, así el tablero es
-  /// parte del fondo. El tablero va con el margen de la retícula, de modo que su ancho son justo sus columnas.
-  Widget _cyber() {
-    return LayoutBuilder(
-      builder: (context, box) {
-        final side = box.maxWidth / CyberGrid.defaultColumns * 2; // un panel: dos cuadros de lado
-        Widget panel(Rect rect, int order, MotionEdge edge, Widget child) => Positioned.fromRect(
-          rect: rect,
-          child: FlyIn(edge: edge, order: order, child: CyberCell(child: child)),
-        );
-
-        return SizedBox(
-          key: const Key('home-grid'),
-          height: side * 2,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              panel(Rect.fromLTWH(0, 0, side, side), 0, MotionEdge.left, _TimeTile(now: now, onTap: onOpenTime, onHold: onHoldTime)),
-              panel(Rect.fromLTWH(side, 0, side, side), 1, MotionEdge.right, _WeatherTile(controller: weather, onNeedCity: onNeedCity, onOpen: onOpenWeather)),
-              panel(Rect.fromLTWH(0, side, side, side), 2, MotionEdge.left, _SystemTile(controller: system)),
-              panel(Rect.fromLTWH(side, side, side, side), 3, MotionEdge.right, _QuickTile(controller: system)),
-            ],
-          ),
-        );
-      },
-    );
+  /// El estilo Cyber: los paneles como **bloques sobre los cuadros del fondo** (`GridFlow`), sin caja ni velo propios —los cuadros del fondo
+  /// que ocupan son su contenedor—. La hora y el clima, de 2 × 2 cuadros; la batería, la memoria y el almacenamiento (un medidor circular) y
+  /// el Wi-Fi, los datos y el Bluetooth (el cuadro entero es el botón), **cada uno en su cuadrito**, en dos columnas junto a la hora:
+  ///
+  /// ```
+  /// [ HORA  ][BAT][WIFI]
+  /// [ HORA  ][RAM][DAT ]
+  /// [ CLIMA ][ALM]
+  /// [ CLIMA ][ BT ]
+  /// ```
+  ///
+  /// (`GridFlow` los coloca así solo, por el orden de la lista: cada uno en el primer hueco libre.)
+  List<GridBlock> blocks() {
+    GridBlock big(int order, MotionEdge edge, Widget child) =>
+        GridBlock(minCols: 2, maxCols: 2, minRows: 2, order: order, child: FlyIn(edge: edge, order: order, child: child));
+    GridBlock small(int order, Widget child) => GridBlock(minCols: 1, maxCols: 1, order: order, child: FlyIn(edge: MotionEdge.right, order: order, child: child));
+    final system = this.system;
+    return [
+      big(0, MotionEdge.left, _TimeTile(now: now, onTap: onOpenTime, onHold: onHoldTime)),
+      small(1, _GaugeTile(kind: _Gauge.battery, controller: system)),
+      small(1, _QuickCell(kind: _Quick.wifi, controller: system)),
+      small(2, _GaugeTile(kind: _Gauge.ram, controller: system)),
+      small(2, _QuickCell(kind: _Quick.data, controller: system)),
+      big(1, MotionEdge.left, _WeatherTile(controller: weather, onNeedCity: onNeedCity, onOpen: onOpenWeather)),
+      small(3, _GaugeTile(kind: _Gauge.storage, controller: system)),
+      small(3, _QuickCell(kind: _Quick.bluetooth, controller: system)),
+    ];
   }
 }
 
 /// La cabecera técnica de un panel: un código corto en mono y el icono.
 class _TileHeader extends StatelessWidget {
-  const _TileHeader(this.code, {required this.index, this.glyph});
+  const _TileHeader(this.code, {this.glyph});
 
   final String code;
-
-  /// Su número en el tablero (`01`), para el estilo Cyber.
-  final String index;
   final PixelGlyph? glyph;
 
   @override
   Widget build(BuildContext context) {
-    if (cyberStyle) return CyberHeader(index: index, code: code.replaceAll('::', '.'), glyph: glyph);
+    if (cyberStyle) return CyberHeader(code: code.replaceAll('::', '.'), glyph: glyph);
     final c = context.colors;
     return Row(
       children: [
@@ -154,11 +155,9 @@ class _TimeTile extends StatelessWidget {
     final c = context.colors;
     final body = Padding(
       padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: GridTileBody(
+        header: _TileHeader('SYS::TIME', glyph: onTap == null ? null : PixelGlyphs.calendar),
         children: [
-          _TileHeader('SYS::TIME', index: '01', glyph: onTap == null ? null : PixelGlyphs.calendar),
-          const Spacer(),
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
@@ -166,6 +165,9 @@ class _TimeTile extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           HackText(longDate(now), textKey: const Key('home-date'), order: 1, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: monoFont, fontSize: 15, color: c.dim)),
+          // ronda 18 (HUD): lo que va del día, en 24 segmentos (uno por hora) con su regla
+          const SizedBox(height: 8),
+          HudBar(key: const Key('home-day-bar'), value: (now.hour * 60 + now.minute) / 1440, segments: 24, height: 6),
         ],
       ),
     );
@@ -209,7 +211,11 @@ class _WeatherTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final controller = this.controller;
-    if (controller == null) return const Padding(padding: EdgeInsets.all(14), child: _TileHeader('ENV::WEATHER', index: '02'));
+    if (controller == null) {
+      // CyberKyora: sin cabecera, solo el contenido
+      if (cyberStyle) return Padding(padding: const EdgeInsets.all(14), child: Text('SIN CLIMA', style: TextStyle(fontFamily: monoFont, fontSize: 15, color: c.dim)));
+      return const Padding(padding: EdgeInsets.all(14), child: _TileHeader('ENV::WEATHER'));
+    }
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
@@ -232,11 +238,9 @@ class _WeatherTile extends StatelessWidget {
           onTap: needsCity ? onNeedCity : (weather == null ? null : (onOpen ?? () => unawaited(showWeatherDetail(context, controller)))),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: GridTileBody(
+              header: _TileHeader('ENV::WEATHER', glyph: weather == null ? PixelGlyphs.cloud : pixelWeatherGlyph(weather.code)),
               children: [
-                _TileHeader('ENV::WEATHER', index: '02', glyph: weather == null ? PixelGlyphs.cloud : pixelWeatherGlyph(weather.code)),
-                const Spacer(),
                 if (weather != null)
                   FittedBox(
                     fit: BoxFit.scaleDown,
@@ -294,11 +298,10 @@ class _SystemTile extends StatelessWidget {
     final controller = this.controller;
     Widget body(SystemStats? s) => Padding(
       padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: GridTileBody(
+        header: const _TileHeader('SYS::STATUS'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const _TileHeader('SYS::STATUS', index: '03'),
-          const Spacer(),
           _Meter(key: const Key('home-battery'), label: 'BAT', value: s?.battery == null ? null : s!.battery! / 100, text: s?.battery == null ? '--' : '${s!.battery}%${s.charging ? '+' : ''}'),
           const SizedBox(height: 5),
           _Meter(key: const Key('home-ram'), label: 'RAM', value: s?.ramUsed, text: s?.ramUsed == null ? '--' : '${(s!.ramUsed! * 100).round()}%'),
@@ -360,11 +363,10 @@ class _QuickTile extends StatelessWidget {
     final controller = this.controller;
     Widget body(SystemStats? s) => Padding(
       padding: cyberStyle ? const EdgeInsets.fromLTRB(12, 10, 12, 10) : const EdgeInsets.fromLTRB(12, 12, 12, 12),
-      child: Column(
+      child: GridTileBody(
+        header: const _TileHeader('NET::LINK'),
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const _TileHeader('NET::LINK', index: '04'),
-          const Spacer(),
           _QuickButton(
             key: const Key('quick-wifi'),
             icon: Icons.wifi_rounded,
@@ -396,6 +398,88 @@ class _QuickTile extends StatelessWidget {
     );
     if (controller == null) return KeyedSubtree(key: const Key('home-quick'), child: body(null));
     return KeyedSubtree(key: const Key('home-quick'), child: _Watching(controller: controller, builder: (context, s) => body(s)));
+  }
+}
+
+enum _Gauge { battery, ram, storage }
+
+/// CyberKyora: un medidor de Inicio (batería, memoria o almacenamiento) en su propio cuadrito: un círculo con el valor (`CyberGauge`).
+class _GaugeTile extends StatelessWidget {
+  const _GaugeTile({required this.kind, required this.controller});
+
+  final _Gauge kind;
+  final SystemController? controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = this.controller;
+    Widget body(SystemStats? s) {
+      final (key, label, value, text, unit) = switch (kind) {
+        _Gauge.battery => (
+          const Key('home-battery'),
+          'BAT',
+          s?.battery == null ? null : s!.battery! / 100,
+          s?.battery == null ? '--' : '${s!.battery}${s.charging ? '+' : ''}',
+          '%',
+        ),
+        _Gauge.ram => (const Key('home-ram'), 'RAM', s?.ramUsed, s?.ramUsed == null ? '--' : '${(s!.ramUsed! * 100).round()}', '%'),
+        _Gauge.storage => (
+          const Key('home-storage'),
+          'ALM',
+          s?.storageUsed,
+          s?.storageFree == null ? '--' : (s!.storageFree! / (1024 * 1024 * 1024)).round().toString(),
+          'GB',
+        ),
+      };
+      return KeyedSubtree(key: key, child: Center(child: CyberGauge(value: value, text: text, unit: unit, label: label, textKey: Key('$label-value'))));
+    }
+
+    if (controller == null) return body(null);
+    return _Watching(controller: controller, builder: (context, s) => body(s));
+  }
+}
+
+enum _Quick { wifi, data, bluetooth }
+
+/// CyberKyora: un acceso rápido de Inicio (Wi-Fi, datos o Bluetooth) en su propio cuadrito: **el cuadro entero es el botón** (sin caja
+/// dentro), con el icono, el nombre y si está encendido; encendido, en el acento (sin franjas ni barras).
+class _QuickCell extends StatelessWidget {
+  const _QuickCell({required this.kind, required this.controller});
+
+  final _Quick kind;
+  final SystemController? controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = this.controller;
+    Widget body(SystemStats? s) => switch (kind) {
+      _Quick.wifi => _QuickButton(
+        key: const Key('quick-wifi'),
+        icon: Icons.wifi_rounded,
+        label: 'WI-FI',
+        on: s?.wifi,
+        onTap: controller == null ? null : () => unawaited(controller.openWifi()),
+        onLongPress: controller == null ? null : () => unawaited(controller.openNetworkSettings()),
+      ),
+      _Quick.data => _QuickButton(
+        key: const Key('quick-data'),
+        icon: Icons.signal_cellular_alt_rounded,
+        label: 'DATOS',
+        on: s?.mobileData,
+        inUse: true,
+        onTap: controller == null ? null : () => unawaited(controller.openInternetPanel()),
+        onLongPress: controller == null ? null : () => unawaited(controller.openMobileData()),
+      ),
+      _Quick.bluetooth => _QuickButton(
+        key: const Key('quick-bluetooth'),
+        icon: Icons.bluetooth_rounded,
+        label: 'BT',
+        on: s?.bluetooth,
+        onTap: controller == null ? null : () => unawaited(controller.openBluetooth()),
+      ),
+    };
+    if (controller == null) return body(null);
+    return _Watching(controller: controller, builder: (context, s) => body(s));
   }
 }
 
@@ -440,22 +524,22 @@ class _QuickButton extends StatelessWidget {
     );
   }
 
-  /// El estilo Cyber: una barra de filo fino; encendida, llena del acento con el texto encima (como «ALL SYSTEMS OPERATIONAL»).
+  /// El estilo Cyber: **el cuadrito entero es el botón** (sin caja dentro): el icono, el nombre y si está encendido, centrados; encendido, en
+  /// el acento. Sin franja de color abajo.
   Widget _cyber(KyoraColors c, bool lit) {
-    final ink = lit ? c.onAccent : c.ink;
-    return Container(
-      height: 32,
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      decoration: BoxDecoration(
-        color: lit ? c.accent : Colors.black.withValues(alpha: 0.25),
-        border: Border.all(color: lit ? c.accent : Colors.white.withValues(alpha: 0.18)),
-      ),
-      child: Row(
+    final tone = lit ? c.accent : c.dim;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          LcdIcon(icon, size: 18, color: lit ? c.onAccent : c.dim),
-          const SizedBox(width: 8),
-          Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.clip, style: TextStyle(fontFamily: monoFont, fontSize: 15, letterSpacing: 1, color: ink))),
-          Text(on == null ? '--' : (lit ? 'ON' : 'OFF'), key: Key('$label-state'), style: TextStyle(fontFamily: monoFont, fontSize: 15, fontWeight: FontWeight.w700, color: lit ? c.onAccent : c.dim)),
+          LcdIcon(icon, size: 24, color: lit ? c.accent : c.ink),
+          const SizedBox(height: 4),
+          FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: TextStyle(fontFamily: monoFont, fontSize: 13, letterSpacing: 1, color: c.ink))),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(on == null ? '--' : (lit ? 'ON' : 'OFF'), key: Key('$label-state'), style: TextStyle(fontFamily: monoFont, fontSize: 13, fontWeight: FontWeight.w700, color: tone)),
+          ),
         ],
       ),
     );

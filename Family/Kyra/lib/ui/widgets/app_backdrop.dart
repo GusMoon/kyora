@@ -7,6 +7,7 @@ import '../../state/wallpaper_controller.dart';
 
 import '../../theme.dart';
 import '../cyber/cyber_backdrop.dart';
+import '../cyber/cyber_occupancy.dart';
 import 'cover_backdrop.dart';
 import 'device_shell.dart';
 import 'section_motion.dart';
@@ -76,7 +77,7 @@ class ScanLinesPainter extends CustomPainter {
 
 /// Toda la app dentro del aparato: el bisel, la pantalla LCD y lo de dentro (el acceso, las secciones y lo que se abra encima). Con el fondo
 /// de pantalla, que lo ven todas las secciones.
-class AppBackdrop extends StatelessWidget {
+class AppBackdrop extends StatefulWidget {
   const AppBackdrop({super.key, required this.child, this.wallpaper, this.nowPlaying});
 
   final Widget child;
@@ -88,8 +89,24 @@ class AppBackdrop extends StatelessWidget {
   final NowPlayingBackdrop? nowPlaying;
 
   @override
-  Widget build(BuildContext context) =>
-      NowPlayingScope(notifier: nowPlaying, child: WallpaperScope(notifier: wallpaper, child: DeviceShell(key: const Key('app-backdrop'), screen: child)));
+  State<AppBackdrop> createState() => _AppBackdropState();
+}
+
+class _AppBackdropState extends State<AppBackdrop> {
+  /// Lo que las pantallas ocupan de la retícula del fondo (con el estilo Cyber, los cuadros ocupados se calman).
+  final _occupancy = CellOccupancy();
+
+  @override
+  void dispose() {
+    _occupancy.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => CellOccupancyScope(
+    occupancy: _occupancy,
+    child: NowPlayingScope(notifier: widget.nowPlaying, child: WallpaperScope(notifier: widget.wallpaper, child: DeviceShell(key: const Key('app-backdrop'), screen: widget.child))),
+  );
 }
 
 /// El fondo de una pantalla: el gris oscuro de siempre o, si hay un fondo de pantalla, esa imagen a pantalla completa; mientras suena una
@@ -171,40 +188,32 @@ class BackdropLayers extends StatelessWidget {
   }
 }
 
-/// Una pantalla que aparece casi al instante: para abrir carpetas, donde la animación solo hace esperar.
+/// Una pantalla empujada (una carpeta, un visor, un detalle) con la transición de la app (`kyraTransition`).
 class QuickPageRoute<T> extends MaterialPageRoute<T> {
   QuickPageRoute({required super.builder});
 
-  // CyberKyora: también las carpetas cambian con el efecto de bloques (con su línea de tiempo)
   @override
-  Duration get transitionDuration => cyberStyle ? SectionMotion.total : const Duration(milliseconds: 90);
+  Duration get transitionDuration => SectionMotion.routeIn;
 
   @override
-  Duration get reverseTransitionDuration => cyberStyle ? SectionMotion.total : const Duration(milliseconds: 90);
+  Duration get reverseTransitionDuration => SectionMotion.routeOut;
 }
 
-/// Cómo llegan las pantallas empujadas (detalle de tarea, álbum, registro…): suben desde el borde de abajo, con suavidad, tapando la
-/// anterior con su propio fondo detrás.
+/// Cómo llegan las pantallas empujadas (detalle de tarea, álbum, registro…): con la transición de Merida (`kyraTransition`), la misma que el
+/// cambio de sección. Sin el estilo Cyber llevan además su propio fondo detrás.
 class LayerPageTransitions extends PageTransitionsBuilder {
   const LayerPageTransitions();
 
-  // CyberKyora: el cambio dura lo que el de sección (una pantalla se va, la otra llega)
   @override
-  Duration get transitionDuration => cyberStyle ? SectionMotion.total : super.transitionDuration;
+  Duration get transitionDuration => SectionMotion.routeIn;
 
   @override
-  Duration get reverseTransitionDuration => cyberStyle ? SectionMotion.total : super.reverseTransitionDuration;
+  Duration get reverseTransitionDuration => SectionMotion.routeOut;
 
   @override
   Widget buildTransitions<T>(PageRoute<T> route, BuildContext? context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) {
-    // CyberKyora: los bloques de la que llega entran uno por uno y los de la de debajo se van (también la primera, al taparla); sin fondo
-    // propio, detrás está el de la app
-    if (cyberStyle) return RouteMotion(animation: animation, secondary: secondaryAnimation, child: child);
-    if (route.isFirst) return child;
-    final entering = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
-    return SlideTransition(
-      position: Tween(begin: const Offset(0, 1), end: Offset.zero).animate(entering),
-      child: Stack(fit: StackFit.expand, children: [const BackdropLayers(), child]),
-    );
+    final body = kyraTransition(animation, secondaryAnimation, child);
+    if (cyberStyle || route.isFirst) return body;
+    return Stack(fit: StackFit.expand, children: [const BackdropLayers(), body]);
   }
 }

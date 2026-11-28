@@ -1,18 +1,19 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
-import '../data/calendar_view_store.dart';
-import '../util/agenda.dart' show CalendarMode;
 import '../data/background_playback.dart';
+import '../data/gesture_settings.dart';
 import '../data/server_stats.dart';
 import '../state/dock_controller.dart';
 import '../state/music_controller.dart';
 import '../state/server_controller.dart';
+import '../state/system_controller.dart';
 import '../state/wallpaper_controller.dart';
 import '../state/weather_controller.dart';
 import '../theme.dart';
 import '../util/picker.dart';
 import '../data/music_store.dart';
-import 'apps_picker.dart';
 import 'widgets/pixel_glyph.dart';
 
 // Las filas de Configuración: lo que hay dentro de cada ficha del mosaico cuando se expande.
@@ -58,67 +59,6 @@ class WallpaperRow extends StatelessWidget {
           ],
         ],
       ),
-    );
-  }
-}
-
-/// Las 8 ranuras del disco: cada una dice qué app tiene y abre la lista para cambiarla; abajo, volver a rellenarlas solas.
-class DockRows extends StatefulWidget {
-  const DockRows({super.key, required this.dock});
-
-  final DockController dock;
-
-  @override
-  State<DockRows> createState() => _DockRowsState();
-}
-
-class _DockRowsState extends State<DockRows> {
-  @override
-  void initState() {
-    super.initState();
-    if (!widget.dock.loaded) widget.dock.refresh();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return ListenableBuilder(
-      listenable: widget.dock,
-      builder: (context, _) {
-        final slots = widget.dock.slots;
-        return Column(
-          children: [
-            for (var i = 0; i < slots.length; i++) ...[
-              if (i > 0) Divider(height: 1, thickness: 1, color: c.edge),
-              SettingsRow(
-                key: Key('settings-dock-$i'),
-                leading: slots[i] == null
-                    ? Container(
-                        width: 32,
-                        height: 32,
-                        decoration: BoxDecoration(border: Border.all(color: c.edge)),
-                        child: Icon(Icons.add_rounded, size: 18, color: c.dim),
-                      )
-                    : ClipOval(child: Image.memory(slots[i]!.icon, width: 32, height: 32, gaplessPlayback: true)),
-                title: 'App ${i + 1}',
-                subtitle: slots[i]?.label ?? 'Vacía',
-                trailing: LcdIcon(Icons.chevron_right, color: c.dim),
-                onTap: () => showAppsPicker(context, widget.dock, i),
-              ),
-            ],
-            if (!widget.dock.automatic) ...[
-              Divider(height: 1, thickness: 1, color: c.edge),
-              SettingsRow(
-                key: const Key('settings-dock-reset'),
-                icon: Icons.auto_fix_high_outlined,
-                title: 'Rellenar solo',
-                subtitle: 'Vuelve a poner las apps más comunes.',
-                onTap: widget.dock.reset,
-              ),
-            ],
-          ],
-        );
-      },
     );
   }
 }
@@ -178,37 +118,6 @@ class AutoShuffleRow extends StatelessWidget {
   }
 }
 
-/// La vista con la que se abre el calendario: una fila por vista (Semana o Mes), con una marca en la elegida.
-class CalendarViewRow extends StatelessWidget {
-  const CalendarViewRow({super.key, required this.store});
-
-  final CalendarViewStore store;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return ListenableBuilder(
-      listenable: store,
-      builder: (context, _) => Column(
-        children: [
-          for (final (mode, title, subtitle, icon) in [
-            (CalendarMode.week, 'Semana', 'Los siete días apilados; el de hoy, abierto.', Icons.view_agenda_outlined),
-            (CalendarMode.month, 'Mes', 'El mes en cuadros, con el día elegido debajo.', Icons.grid_view_rounded),
-          ])
-            SettingsRow(
-              key: Key('settings-calendar-view-${mode.name}'),
-              icon: icon,
-              title: title,
-              subtitle: subtitle,
-              subtitleColor: store.mode == mode ? c.accent : null,
-              trailing: store.mode == mode ? LcdIcon(Icons.check_rounded, color: c.accent) : null,
-              onTap: () => store.setMode(mode),
-            ),
-        ],
-      ),
-    );
-  }
-}
 
 /// Lo sensible que es la ruleta de discos (y el abanico de favoritas) al dedo.
 class DeckSpeedRow extends StatefulWidget {
@@ -521,6 +430,91 @@ class _BackgroundRowState extends State<BackgroundRow> with WidgetsBindingObserv
           : 'Android puede detener la música al salir de la app. Toca para quitar la restricción.',
       trailing: free == true ? null : LcdIcon(Icons.chevron_right, color: c.dim),
       onTap: free == true ? null : () async => widget.background.requestBatteryExemption(),
+    );
+  }
+}
+
+/// Los gestos: el interruptor de **tocar dos veces el fondo de Inicio para apagar la pantalla** y, debajo, el permiso que hace falta (el
+/// servicio de accesibilidad de Kyra): si falta, tocarlo abre los ajustes de accesibilidad del teléfono. Al volver se comprueba otra vez.
+class GestureRows extends StatefulWidget {
+  const GestureRows({super.key, required this.settings, this.system});
+
+  final GestureSettings settings;
+
+  /// El teléfono (para mirar y pedir el permiso). Sin esto no sale la fila del permiso.
+  final SystemController? system;
+
+  @override
+  State<GestureRows> createState() => _GestureRowsState();
+}
+
+class _GestureRowsState extends State<GestureRows> with WidgetsBindingObserver {
+  bool? _allowed;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    unawaited(_check());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(_check()); // al volver de los ajustes de accesibilidad
+  }
+
+  Future<void> _check() async {
+    final allowed = await widget.system?.canLockScreen();
+    if (mounted) setState(() => _allowed = allowed);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final system = widget.system;
+    final allowed = _allowed;
+    return ListenableBuilder(
+      listenable: widget.settings,
+      builder: (context, _) {
+        final on = widget.settings.doubleTapOff;
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SettingsRow(
+              icon: Icons.touch_app_outlined,
+              title: 'Tocar dos veces para apagar',
+              subtitle: on ? 'Dos toques sobre el fondo de Inicio apagan la pantalla.' : 'Apagado: los dos toques en Inicio no hacen nada.',
+              trailing: Switch(
+                key: const Key('settings-double-tap-off'),
+                value: on,
+                activeThumbColor: c.onAccent,
+                activeTrackColor: c.accent,
+                onChanged: (value) => unawaited(widget.settings.setDoubleTapOff(value)),
+              ),
+            ),
+            if (system != null)
+              SettingsRow(
+                key: const Key('settings-lock-permission'),
+                leading: LcdIcon(allowed == true ? Icons.verified_user_outlined : Icons.lock_open_rounded, color: allowed == true ? c.accent : c.warn, size: 24),
+                title: 'Permiso para apagar la pantalla',
+                subtitle: allowed == null
+                    ? 'Comprobando…'
+                    : allowed
+                    ? 'Activo: el servicio de accesibilidad de Kyra puede apagar la pantalla.'
+                    : 'Falta: toca para activar «Kyra: apagar la pantalla» en Accesibilidad.',
+                trailing: allowed == true ? null : LcdIcon(Icons.chevron_right, color: c.dim),
+                onTap: allowed == true ? null : () => unawaited(system.openLockSettings()),
+              ),
+          ],
+        );
+      },
     );
   }
 }

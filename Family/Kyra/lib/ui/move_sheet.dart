@@ -8,6 +8,7 @@ import '../state/local_music_controller.dart';
 import '../theme.dart';
 import 'widgets/pixel_glyph.dart';
 import 'widgets/focus_space.dart';
+import 'widgets/form_page.dart';
 
 /// Adónde se van a mover las canciones: una carpeta (`uri` `null` = la raíz elegida) y su nombre, para avisar.
 class MoveTarget {
@@ -22,7 +23,7 @@ Future<String?> askFolderName(BuildContext context) => askName(context, title: '
 
 /// Pregunta un nombre (con `initial` ya escrito, para cambiarlo). `null` si se cancela.
 Future<String?> askName(BuildContext context, {required String title, required String hint, required String confirm, String initial = ''}) =>
-    showFocusPanel<String>(context, title: title, builder: (context) => _NameDialog(hint: hint, confirm: confirm, initial: initial));
+    showFormPage<String>(context, title: title, builder: (context) => _NameDialog(hint: hint, confirm: confirm, initial: initial));
 
 class _NameDialog extends StatefulWidget {
   const _NameDialog({required this.hint, required this.confirm, required this.initial});

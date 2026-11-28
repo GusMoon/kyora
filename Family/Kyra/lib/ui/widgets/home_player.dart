@@ -9,8 +9,6 @@ import '../../data/audio_engine.dart';
 import '../../theme.dart';
 import '../../util/format.dart';
 import 'cover.dart';
-import '../cyber/cyber_cell.dart';
-import '../cyber/cyber_grid.dart';
 import 'cyber_panel.dart';
 import 'hack_text.dart';
 import 'section_motion.dart';
@@ -43,8 +41,8 @@ class HomePlayer extends StatelessWidget {
         final status = player.error ?? (player.loading ? 'cargando…' : null);
         final favorite = favorites?.isFavorite(track.durationKey) ?? false;
         Widget panel(Widget child) => cyberStyle
-            // el estilo Cyber: un cuadro más del fondo, de alto redondeado a cuadros enteros (acaba en una línea de la retícula)
-            ? LayoutBuilder(builder: (context, box) => GridSnap(cell: box.maxWidth / CyberGrid.defaultColumns, child: CyberCell(key: const Key('home-player'), child: child)))
+            // el estilo Cyber: sin caja propia; los cuadros del fondo que ocupa (`GridFlow` le da cuadros enteros) son su contenedor
+            ? KeyedSubtree(key: const Key('home-player'), child: child)
             : CyberPanel(key: const Key('home-player'), child: child);
         return FlyIn(
           edge: MotionEdge.bottom,
@@ -53,8 +51,9 @@ class HomePlayer extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
               child: Column(
-                mainAxisSize: MainAxisSize.min,
-                // con el estilo Cyber el panel puede quedar más alto que su contenido: el sobrante se reparte
+                // con el estilo Cyber el bloque puede quedar más alto que su contenido (cuadros enteros): llena el alto y reparte el sobrante
+                mainAxisSize: cyberStyle ? MainAxisSize.max : MainAxisSize.min,
+                // y reparte el sobrante
                 mainAxisAlignment: cyberStyle ? MainAxisAlignment.spaceBetween : MainAxisAlignment.start,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -244,7 +243,11 @@ class _Square extends StatelessWidget {
         child: Container(
           width: side,
           height: side,
-          decoration: BoxDecoration(color: filled ? c.accent : Colors.black.withValues(alpha: 0.35), border: Border.all(color: filled ? c.accent : c.edge, width: big ? 1.6 : 1)),
+          // ronda 19: sin relleno oscuro ni borde (se funde con el fondo) salvo el botón lleno
+          decoration: BoxDecoration(
+            color: filled ? c.accent : (cyberStyle ? null : Colors.black.withValues(alpha: 0.35)),
+            border: filled || !cyberStyle ? Border.all(color: filled ? c.accent : c.edge, width: big ? 1.6 : 1) : null,
+          ),
           child: Icon(icon, size: big ? 32 : 22, color: filled ? c.onAccent : c.ink),
         ),
       ),

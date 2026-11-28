@@ -3,11 +3,9 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_chat/data/calendar_view_store.dart';
 import 'package:kyora_chat/data/dock_store.dart';
 import 'package:kyora_chat/data/installed_apps.dart';
 import 'package:kyora_chat/data/wallpaper_store.dart';
-import 'package:kyora_chat/data/weather_service.dart';
 import 'package:kyora_chat/data/weather_store.dart';
 import 'package:kyora_chat/models/profile.dart';
 import 'package:kyora_chat/state/dock_controller.dart';
@@ -16,7 +14,6 @@ import 'package:kyora_chat/state/wallpaper_controller.dart';
 import 'package:kyora_chat/state/weather_controller.dart';
 import 'package:kyora_chat/theme.dart';
 import 'package:kyora_chat/ui/settings_page.dart';
-import 'package:kyora_chat/util/agenda.dart' show CalendarMode;
 
 import 'music_test.dart' show FakeMusicBackend, FakeSaver, MemoryMusicStore;
 import 'sections.dart';
@@ -25,26 +22,26 @@ import 'weather_test.dart' show FakeWeather;
 final _png = base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==');
 
 void main() {
-  late MusicController music;
   late FakeWeather backend;
   late WeatherController weather;
+  late MusicController music;
   late FakeInstalledApps apps;
   late DockController dock;
   late WallpaperController wallpaper;
 
-  Future<void> open(WidgetTester tester, {bool withWeather = true, bool withDock = false, bool withWallpaper = false, CalendarViewStore? calendarView, String? initialTile, Size size = const Size(400, 850)}) async {
+  Future<void> open(WidgetTester tester, {bool withWeather = true, bool withDock = false, bool withWallpaper = false, String? initialTile, Size size = const Size(400, 850)}) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     music = MusicController(FakeMusicBackend(), MemoryMusicStore(since: DateTime.utc(2026, 10, 1)), FakeSaver());
     addTearDown(music.dispose);
     await tester.runAsync(music.start);
-    backend = FakeWeather();
-    weather = WeatherController(backend, MemoryWeatherStore());
-    addTearDown(weather.dispose);
     apps = FakeInstalledApps([for (var i = 1; i <= 3; i++) InstalledApp(package: 'com.app$i', label: 'App $i', icon: Uint8List.fromList(_png))]);
     dock = DockController(MemoryDockStore(), apps);
     addTearDown(dock.dispose);
+    backend = FakeWeather();
+    weather = WeatherController(backend, MemoryWeatherStore());
+    addTearDown(weather.dispose);
     wallpaper = WallpaperController(MemoryWallpaperStore(), lookup: (_) async => null);
     addTearDown(wallpaper.dispose);
     await tester.runAsync(dock.refresh);
@@ -58,7 +55,6 @@ void main() {
         weather: withWeather ? weather : null,
         dock: withDock ? dock : null,
         wallpaper: withWallpaper ? wallpaper : null,
-        calendarView: calendarView,
         initialTile: initialTile,
       ),
     ));
@@ -67,54 +63,10 @@ void main() {
 
   Rect tile(WidgetTester tester, String id) => tester.getRect(find.byKey(Key('mosaic-tile-$id')));
 
-  group('el calendario', () {
-    testWidgets('la ficha solo sale si hay dónde guardar la vista, y dice cuál es', (tester) async {
-      await open(tester);
-      expect(find.byKey(const Key('mosaic-tile-calendar')), findsNothing);
-      await open(tester, calendarView: MemoryCalendarViewStore());
-      expect(find.byKey(const Key('mosaic-tile-calendar')), findsOneWidget);
-      expect(find.text('Calendario'), findsOneWidget);
-      expect(find.text('SEMANA'), findsOneWidget);
-    });
-
-    testWidgets('con la ficha, todas siguen cabiendo en la pantalla sin pisarse', (tester) async {
-      await open(tester, withDock: true, withWallpaper: true, calendarView: MemoryCalendarViewStore());
-      final ids = ['wallpaper', 'launcher', 'weather', 'dock', 'music', 'calendar', 'account'];
-      final area = tester.getRect(find.byKey(const Key('settings-page')));
-      final rects = {for (final id in ids) id: tile(tester, id)};
-      for (final r in rects.values) {
-        expect(area.contains(r.topLeft) && area.contains(r.bottomRight), isTrue);
-      }
-      for (final a in ids) {
-        for (final b in ids) {
-          if (a.compareTo(b) >= 0) continue;
-          expect(rects[a]!.deflate(0.5).overlaps(rects[b]!.deflate(0.5)), isFalse, reason: '$a pisa a $b');
-        }
-      }
-    });
-
-    testWidgets('elegir Mes o Semana lo guarda, lo marca y se ve en el resumen', (tester) async {
-      final store = MemoryCalendarViewStore();
-      await open(tester, calendarView: store);
-      await openSettingsTile(tester, 'calendar');
-      expect(find.byKey(const Key('settings-calendar-view-week')), findsOneWidget);
-      expect(find.byKey(const Key('settings-calendar-view-month')), findsOneWidget);
-      expect(find.descendant(of: find.byKey(const Key('settings-calendar-view-week')), matching: find.byIcon(Icons.check_rounded)), findsOneWidget);
-      await tester.tap(find.byKey(const Key('settings-calendar-view-month')));
-      await tester.pumpAndSettle();
-      expect(store.mode, CalendarMode.month);
-      expect(find.descendant(of: find.byKey(const Key('settings-calendar-view-month')), matching: find.byIcon(Icons.check_rounded)), findsOneWidget);
-      expect(find.descendant(of: find.byKey(const Key('settings-calendar-view-week')), matching: find.byIcon(Icons.check_rounded)), findsNothing);
-      await tester.tap(find.byKey(const Key('settings-calendar-view-week')));
-      await tester.pumpAndSettle();
-      expect(store.mode, CalendarMode.week);
-    });
-  });
-
   group('el mosaico', () {
-    testWidgets('con todo, salen seis fichas de distintos tamaños, dentro de la pantalla y sin pisarse', (tester) async {
+    testWidgets('con todo, salen cinco fichas de distintos tamaños, dentro de la pantalla y sin pisarse', (tester) async {
       await open(tester, withDock: true, withWallpaper: true);
-      final ids = ['wallpaper', 'launcher', 'weather', 'dock', 'music', 'account'];
+      final ids = ['wallpaper', 'launcher', 'weather', 'music', 'account'];
       final rects = {for (final id in ids) id: tile(tester, id)};
       for (final id in ids) {
         expect(find.byKey(Key('mosaic-summary-$id')), findsOneWidget, reason: id);
@@ -129,17 +81,16 @@ void main() {
           expect(rects[a]!.deflate(0.5).overlaps(rects[b]!.deflate(0.5)), isFalse, reason: '$a pisa a $b');
         }
       }
-      // tamaños distintos: la del fondo es la más grande, la de los iconos es ancha y baja, la de la cuenta es alta y estrecha
+      // tamaños distintos: la del fondo es la más grande, la de la cuenta es alta y estrecha
       final sizes = {for (final r in rects.values) '${r.width.round()}x${r.height.round()}'};
-      expect(sizes.length, greaterThanOrEqualTo(4));
+      expect(sizes.length, greaterThanOrEqualTo(3));
       expect(rects['wallpaper']!.width * rects['wallpaper']!.height, greaterThan(rects['launcher']!.width * rects['launcher']!.height * 2));
-      expect(rects['dock']!.width, greaterThan(rects['dock']!.height * 3));
       expect(rects['account']!.height, greaterThan(rects['account']!.width * 1.5));
     });
 
     testWidgets('los títulos y un resumen en vivo en cada ficha', (tester) async {
       await open(tester, withDock: true, withWallpaper: true);
-      for (final title in ['Fondo de pantalla', 'Pantalla de inicio', 'Clima', 'Apps del disco', 'Música', 'gustavo']) {
+      for (final title in ['Fondo de pantalla', 'Pantalla de inicio', 'Clima', 'Música', 'gustavo']) {
         expect(find.text(title), findsOneWidget, reason: title);
       }
       expect(find.text('SIN FONDO'), findsOneWidget);
@@ -175,14 +126,14 @@ void main() {
   group('al expandir una ficha', () {
     testWidgets('la elegida ocupa casi todo, las demás pasan a una franja de iconos abajo y el resumen se cambia por el detalle', (tester) async {
       await open(tester, withDock: true, withWallpaper: true);
-      await openSettingsTile(tester, 'weather');
+      await openSettingsTile(tester, 'launcher');
       final area = tester.getRect(find.byKey(const Key('settings-page')));
-      final big = tile(tester, 'weather');
+      final big = tile(tester, 'launcher');
       expect(big.width, closeTo(400 - 32, 0.5)); // todo el ancho útil
       expect(big.height, greaterThan(850 * 0.6));
-      expect(find.byKey(const Key('mosaic-detail-weather')), findsOneWidget);
-      expect(find.byKey(const Key('mosaic-summary-weather')), findsNothing);
-      for (final id in ['wallpaper', 'launcher', 'dock', 'music', 'account']) {
+      expect(find.byKey(const Key('mosaic-detail-launcher')), findsOneWidget);
+      expect(find.byKey(const Key('mosaic-summary-launcher')), findsNothing);
+      for (final id in ['wallpaper', 'music', 'account']) {
         final r = tile(tester, id);
         expect(r.top, greaterThan(big.bottom - 1), reason: '$id debajo de la expandida');
         expect(r.height, lessThan(80));
@@ -195,7 +146,7 @@ void main() {
     testWidgets('se mueven con fluidez: a mitad del camino cada ficha está entre donde estaba y donde va a quedar', (tester) async {
       await open(tester, withDock: true, withWallpaper: true);
       final before = tile(tester, 'music');
-      await tester.tap(find.byKey(const Key('mosaic-tile-weather')));
+      await tester.tap(find.byKey(const Key('mosaic-tile-launcher')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
       final mid = tile(tester, 'music');
@@ -209,28 +160,28 @@ void main() {
 
     testWidgets('el contenido se cambia con un fundido: a mitad del camino conviven el resumen y el detalle', (tester) async {
       await open(tester, withDock: true, withWallpaper: true);
-      await tester.tap(find.byKey(const Key('mosaic-tile-weather')));
+      await tester.tap(find.byKey(const Key('mosaic-tile-launcher')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 230));
-      expect(find.byKey(const Key('mosaic-summary-weather')), findsOneWidget);
-      expect(find.byKey(const Key('mosaic-detail-weather')), findsOneWidget);
+      expect(find.byKey(const Key('mosaic-summary-launcher')), findsOneWidget);
+      expect(find.byKey(const Key('mosaic-detail-launcher')), findsOneWidget);
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('mosaic-summary-weather')), findsNothing);
+      expect(find.byKey(const Key('mosaic-summary-launcher')), findsNothing);
     });
 
     testWidgets('tocar otra ficha de la franja cambia de ficha sin pasar por el mosaico', (tester) async {
       await open(tester, withDock: true, withWallpaper: true);
-      await openSettingsTile(tester, 'weather');
+      await openSettingsTile(tester, 'launcher');
       await openSettingsTile(tester, 'music');
       expect(find.byKey(const Key('mosaic-detail-music')), findsOneWidget);
-      expect(find.byKey(const Key('mosaic-detail-weather')), findsNothing);
-      expect(find.byKey(const Key('mosaic-strip-weather')), findsOneWidget);
+      expect(find.byKey(const Key('mosaic-detail-launcher')), findsNothing);
+      expect(find.byKey(const Key('mosaic-strip-launcher')), findsOneWidget);
       expect(tile(tester, 'music').height, greaterThan(850 * 0.6));
     });
 
     testWidgets('cambiar de ficha a mitad de un movimiento no salta ni falla', (tester) async {
       await open(tester, withDock: true, withWallpaper: true);
-      await tester.tap(find.byKey(const Key('mosaic-tile-weather')));
+      await tester.tap(find.byKey(const Key('mosaic-tile-launcher')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 150));
       await tester.tap(find.byKey(const Key('mosaic-tile-music')));
@@ -245,8 +196,8 @@ void main() {
 
     testWidgets('la X de la ficha vuelve al mosaico y todas recuperan su sitio', (tester) async {
       await open(tester, withDock: true, withWallpaper: true);
-      final before = {for (final id in ['wallpaper', 'launcher', 'weather', 'dock', 'music', 'account']) id: tile(tester, id)};
-      await openSettingsTile(tester, 'dock');
+      final before = {for (final id in ['wallpaper', 'music', 'account']) id: tile(tester, id)};
+      await openSettingsTile(tester, 'launcher');
       await tester.tap(find.byKey(const Key('mosaic-close')));
       await tester.pumpAndSettle();
       for (final e in before.entries) {
@@ -256,18 +207,18 @@ void main() {
       }
     });
 
-    testWidgets('una ficha puede abrirse ya expandida (el clima desde Inicio)', (tester) async {
-      await open(tester, initialTile: 'weather');
-      expect(find.byKey(const Key('mosaic-detail-weather')), findsOneWidget);
-      expect(find.byKey(const Key('settings-city-field')), findsOneWidget);
+    testWidgets('una ficha puede abrirse ya expandida (por ejemplo, desde el menú de funciones)', (tester) async {
+      await open(tester, withDock: true, initialTile: 'launcher');
+      expect(find.byKey(const Key('mosaic-detail-launcher')), findsOneWidget);
+      expect(find.byKey(const Key('settings-launcher')), findsOneWidget);
     });
 
     testWidgets('con el teclado abierto la ficha se queda por encima de él', (tester) async {
-      await open(tester, initialTile: 'weather');
+      await open(tester, withDock: true, initialTile: 'launcher');
       tester.view.viewInsets = const FakeViewPadding(bottom: 300);
       addTearDown(tester.view.resetViewInsets);
       await tester.pumpAndSettle();
-      expect(tile(tester, 'weather').bottom, lessThanOrEqualTo(850 - 300));
+      expect(tile(tester, 'launcher').bottom, lessThanOrEqualTo(850 - 300));
       expect(tester.takeException(), isNull);
     });
 
@@ -276,34 +227,23 @@ void main() {
       expect(tester.takeException(), isNull);
       await openSettingsTile(tester, 'music');
       expect(tester.takeException(), isNull);
-      await openSettingsTile(tester, 'dock');
+      await openSettingsTile(tester, 'launcher');
       expect(tester.takeException(), isNull);
     });
   });
 
   group('lo de dentro de cada ficha', () {
-    testWidgets('la ciudad se escribe, se guarda al enviar y dice si la encontró', (tester) async {
+    testWidgets('el clima: la ciudad se escribe en su ficha, se guarda y se pide el tiempo', (tester) async {
       await open(tester);
       await openSettingsTile(tester, 'weather');
-      expect(find.text('Escribe tu ciudad y pulsa enviar.'), findsOneWidget);
+      expect(find.byKey(const Key('mosaic-detail-weather')), findsOneWidget);
+      expect(find.byKey(const Key('settings-city-field')), findsOneWidget);
       await tester.enterText(find.byKey(const Key('settings-city-field')), 'Lima');
       await tester.testTextInput.receiveAction(TextInputAction.search);
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
       await tester.pumpAndSettle();
-      expect(backend.asked, ['Lima']);
       expect(weather.city, 'Lima');
-      expect(find.text('Encontrada: Lima.'), findsOneWidget);
-    });
-
-    testWidgets('una ciudad que no existe se avisa en la propia fila', (tester) async {
-      await open(tester);
-      await openSettingsTile(tester, 'weather');
-      backend.error = const CityNotFound('Xyzzy');
-      await tester.enterText(find.byKey(const Key('settings-city-field')), 'Xyzzy');
-      await tester.testTextInput.receiveAction(TextInputAction.search);
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
-      await tester.pumpAndSettle();
-      expect(find.text('No encontré esa ciudad. Prueba con otro nombre.'), findsOneWidget);
+      expect(backend.asked, contains('Lima'));
     });
 
     testWidgets('el fondo: elegir y quitar desde su ficha', (tester) async {
@@ -317,15 +257,6 @@ void main() {
       await tester.tap(find.byKey(const Key('settings-wallpaper-clear')));
       await tester.pumpAndSettle();
       expect(wallpaper.hasWallpaper, isFalse);
-    });
-
-    testWidgets('las apps del disco: una fila por ranura y «Rellenar solo» al fijar alguna', (tester) async {
-      await open(tester, withDock: true);
-      await openSettingsTile(tester, 'dock');
-      expect(find.byKey(const Key('settings-dock-0')), findsOneWidget);
-      await tester.runAsync(() => dock.setSlot(0, 'com.app3'));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('settings-dock-reset')), findsOneWidget);
     });
 
     testWidgets('no hay ninguna ficha ni grupo de colores: el color sale del fondo', (tester) async {

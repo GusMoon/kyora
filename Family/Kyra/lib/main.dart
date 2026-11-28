@@ -3,16 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'data/alarm_scheduler.dart';
 import 'data/chat_notifier.dart';
-import 'data/clock_store.dart';
 import 'app_flavor.dart';
 import 'config.dart';
 import 'data/account_backend.dart';
 import 'data/audio_levels.dart';
 import 'data/background_playback.dart';
 import 'data/chat_repository.dart';
-import 'data/calendar_view_store.dart';
 import 'data/cover_store.dart';
 import 'data/dock_store.dart';
 import 'data/duration_cache.dart';
@@ -23,6 +20,7 @@ import 'data/habit_store.dart';
 import 'data/installed_apps.dart';
 import 'data/just_audio_engine.dart';
 import 'data/music_store.dart';
+import 'data/gesture_settings.dart';
 import 'data/nav_hint_store.dart';
 import 'data/reminder_scheduler.dart';
 import 'data/reminder_store.dart';
@@ -30,25 +28,28 @@ import 'data/remembered_account.dart';
 import 'data/role_cache.dart';
 import 'data/server_stats.dart';
 import 'data/task_store.dart';
-import 'data/appearance_store.dart';
+import 'data/alarm_scheduler.dart';
+import 'data/clock_store.dart';
+import 'data/speech_input.dart';
 import 'data/voice_reader.dart';
-import 'data/wallpaper_store.dart';
 import 'data/weather_service.dart';
 import 'data/weather_store.dart';
+import 'data/appearance_store.dart';
+import 'data/wallpaper_store.dart';
 import 'state/contacts_controller.dart';
 import 'state/dock_controller.dart';
 import 'state/vault_controller.dart';
-import 'ui/widgets/kyra_keyboard.dart';
 import 'data/contacts_source.dart';
 import 'data/vault_source.dart';
 import 'state/now_playing_backdrop.dart';
 import 'state/system_controller.dart';
 import 'data/system_info.dart';
 import 'state/appearance_controller.dart';
-import 'state/voice_controller.dart';
 import 'state/wallpaper_controller.dart';
+import 'state/voice_controller.dart';
 import 'state/weather_controller.dart';
 import 'theme.dart';
+import 'voice/voice_commands.dart';
 import 'ui/auth_gate.dart';
 import 'ui/widgets/app_backdrop.dart';
 
@@ -84,7 +85,7 @@ Future<void> main() async {
   ).wait;
   final (wallpaperStore, dockStore, vaultStore, serverStore, remembered) = await (PrefsWallpaperStore.open(), PrefsDockStore.open(), PrefsVaultStore.open(), PrefsServerStore.open(), PrefsRememberedAccount.open()).wait;
   final financeSettings = await FinanceSettings.open();
-  final calendarView = await PrefsCalendarViewStore.open();
+  final gestures = await GestureSettings.open();
   final clockStore = await PrefsClockStore.open();
   final appearanceStore = await PrefsAppearanceStore.open();
   await Future.wait([audioReady, backgroundReady, supabaseReady]);
@@ -102,16 +103,18 @@ Future<void> main() async {
       covers: covers,
       weather: weather,
       navHint: navHint,
+      gestures: gestures,
       dock: DockController(dockStore, AndroidInstalledApps()),
       wallpaper: WallpaperController(wallpaperStore),
       appearance: AppearanceController(appearanceStore),
       // la voz que lee los mensajes con la pantalla apagada: solo en KyraAdmin
-      voice: AppFlavor.current == AppFlavor.admin ? VoiceController(AndroidVoiceReader()) : null,
+      voice: AppFlavor.current == AppFlavor.admin ? (VoiceController(AndroidVoiceReader(), commands: await VoiceCommands.open())..syncMaster().ignore()) : null,
+      // los comandos de voz («abre WhatsApp»; en KyraAdmin también al oír «Kyra»)
+      speech: AndroidSpeechInput(),
       contacts: ContactsController(AndroidContactsSource()),
       vault: VaultController(AndroidVaultSource(), vaultStore),
       serverStore: serverStore,
       financeSettings: financeSettings,
-      calendarView: calendarView,
       clockStore: clockStore,
       alarmScheduler: LocalAlarmScheduler(),
     ),
@@ -131,14 +134,15 @@ class KyoraChatApp extends StatefulWidget {
     this.covers,
     this.weather,
     this.navHint,
+    this.gestures,
     this.dock,
     this.wallpaper,
     this.appearance,
     this.voice,
+    this.speech,
     this.contacts,
     this.vault,
     this.financeSettings,
-    this.calendarView,
     this.clockStore,
     this.alarmScheduler,
     this.serverStore,
@@ -160,6 +164,9 @@ class KyoraChatApp extends StatefulWidget {
   /// Si ya se enseñó cómo abrir el menú circular.
   final NavHintStore? navHint;
 
+  /// Los ajustes de los gestos (tocar dos veces el fondo de Inicio para apagar la pantalla).
+  final GestureSettings? gestures;
+
   /// Las 8 apps del disco de Inicio y el fondo de pantalla.
   final DockController? dock;
   final WallpaperController? wallpaper;
@@ -170,6 +177,9 @@ class KyoraChatApp extends StatefulWidget {
   /// La voz de KyraAdmin.
   final VoiceController? voice;
 
+  /// El reconocimiento de voz de los comandos de voz.
+  final SpeechInput? speech;
+
   /// Los contactos del teléfono y el Vault (carpeta del almacenamiento).
   final ContactsController? contacts;
   final VaultController? vault;
@@ -179,9 +189,6 @@ class KyoraChatApp extends StatefulWidget {
 
   /// La moneda de las finanzas, recordada en el teléfono.
   final FinanceSettings? financeSettings;
-
-  /// La vista con la que se abre el calendario (semana o mes). Sin esto siempre abre la semana y Configuración no ofrece elegirla.
-  final CalendarViewStore? calendarView;
 
   /// Dónde guarda el reloj sus alarmas y su cronómetro (solo en el teléfono) y cómo suenan las alarmas. Sin el almacén no hay sección «Reloj».
   final ClockStore? clockStore;
@@ -198,12 +205,8 @@ class _KyoraChatAppState extends State<KyoraChatApp> {
   /// El estado del teléfono para el tablero de Inicio.
   final SystemController _system = SystemController(AndroidSystemInfo());
 
-  /// El teclado propio de Kyra: sustituye al del sistema en toda la app.
-  final KyraKeyboardController _keyboard = KyraKeyboardController();
-
   @override
   void dispose() {
-    _keyboard.dispose();
     _nowPlaying.dispose();
     _system.dispose();
     super.dispose();
@@ -232,6 +235,7 @@ class _KyoraChatAppState extends State<KyoraChatApp> {
         covers: widget.covers,
         weather: widget.weather,
         navHint: widget.navHint,
+        gestures: widget.gestures,
         dock: widget.dock,
         system: _system,
         contacts: widget.contacts,
@@ -242,6 +246,7 @@ class _KyoraChatAppState extends State<KyoraChatApp> {
         wallpaper: widget.wallpaper,
         appearance: widget.appearance,
         voice: widget.voice,
+        speech: widget.speech,
 
         nowPlaying: _nowPlaying,
         background: AndroidBackgroundPlayback(),
@@ -260,7 +265,6 @@ class _KyoraChatAppState extends State<KyoraChatApp> {
         openFinanceCategoryStore: PrefsFinanceCategoryStore.open,
         openFinanceEntryStore: PrefsFinanceEntryStore.open,
         financeSettings: widget.financeSettings,
-        calendarView: widget.calendarView,
         clockStore: widget.clockStore,
         alarmScheduler: widget.alarmScheduler,
         passwords: widget.repository.passwordBackend,
@@ -276,7 +280,7 @@ class _KyoraChatAppState extends State<KyoraChatApp> {
         themeMode: ThemeMode.dark,
         themeAnimationDuration: const Duration(milliseconds: 220),
         themeAnimationCurve: Curves.easeInOut,
-        builder: (context, child) => AppBackdrop(wallpaper: widget.wallpaper, nowPlaying: _nowPlaying, child: KyraKeyboardHost(controller: _keyboard, child: child ?? const SizedBox.shrink())),
+        builder: (context, child) => AppBackdrop(wallpaper: widget.wallpaper, nowPlaying: _nowPlaying, child: child ?? const SizedBox.shrink()),
         home: home,
       ),
     );

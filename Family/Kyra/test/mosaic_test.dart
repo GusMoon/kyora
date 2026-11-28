@@ -110,7 +110,6 @@ void main() {
         MosaicEntry(
           id: t.id,
           title: 'Ficha ${t.id}',
-          code: 'T·${t.id}',
           icon: Icons.circle_outlined,
           colSpan: t.colSpan,
           rowSpan: t.rowSpan,
@@ -147,7 +146,7 @@ void main() {
         home: Scaffold(body: MosaicView(entries: entries(), expandedId: open, onExpand: (_) {})),
       ));
       await tester.pump(const Duration(milliseconds: 150));
-      double opacityOf(String id) => tester.widget<Opacity>(find.ancestor(of: find.byKey(Key('mosaic-tile-$id')), matching: find.byType(Opacity)).last).opacity;
+      double opacityOf(String id) => tester.widget<Opacity>(find.ancestor(of: find.byKey(Key('mosaic-tile-$id')), matching: find.byType(Opacity)).first).opacity;
       expect(opacityOf('a'), greaterThan(opacityOf('f'))); // la primera ya se ve más que la última
       await tester.pumpAndSettle();
       expect(opacityOf('f'), 1);

@@ -4,11 +4,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_chat/theme.dart';
 import 'package:kyora_chat/ui/widgets/app_icon_lines.dart';
-import 'package:kyora_chat/ui/widgets/apps_arch.dart';
 
-import 'home_page_test.dart' show app;
 
 /// Un icono de 8x8 **opaco** como los de Android (con fondo): la mitad de arriba roja (el dibujo) y la de abajo azul (el fondo).
 Future<Uint8List> twoToneIcon() async {
@@ -72,18 +69,5 @@ void main() {
 
   testWidgets('el filtro de la capa no cambia ningún color', (tester) async {
     expect(ScanlineAppIcon.sameColors, const ColorFilter.mode(Color(0x00000000), BlendMode.dst));
-  });
-
-  testWidgets('las apps de la pantalla de todas las apps llevan las líneas y van sin teñir', (tester) async {
-    tester.view.physicalSize = const Size(400, 800);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(MaterialApp(theme: buildTheme(), home: Scaffold(body: AppsArch(apps: [for (var i = 0; i < 3; i++) app('com.a$i', 'App $i')], onOpen: (_) {}, onClose: () {}))));
-    await tester.pumpAndSettle();
-    for (var i = 0; i < 3; i++) {
-      expect(find.descendant(of: find.byKey(Key('arch-app-com.a$i')), matching: find.byKey(const Key('icon-lines'))), findsOneWidget, reason: 'app $i');
-      final filter = tester.widget<ColorFiltered>(find.descendant(of: find.byKey(Key('arch-app-com.a$i')), matching: find.byType(ColorFiltered))).colorFilter;
-      expect(filter, ScanlineAppIcon.sameColors, reason: 'app $i sin teñir');
-    }
   });
 }

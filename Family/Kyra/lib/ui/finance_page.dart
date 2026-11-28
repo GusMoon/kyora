@@ -9,6 +9,7 @@ import '../theme.dart';
 import '../util/finance.dart';
 import 'widgets/flat_form.dart';
 import 'widgets/focus_space.dart';
+import 'widgets/form_page.dart';
 import 'widgets/pixel_glyph.dart';
 import 'widgets/section_motion.dart';
 
@@ -264,12 +265,12 @@ class _FinancePageState extends State<FinancePage> {
     );
   }
 
-  Future<void> _openEntry({FinanceEntry? existing}) => showFocusPanel<void>(
+  Future<void> _openEntry({FinanceEntry? existing}) => showFormPage<void>(
     context,
     builder: (_) => _EntryEditor(controller: _ctrl, existing: existing, month: _month, now: _clock()),
   );
 
-  Future<void> _openCategories() => showFocusPanel<void>(
+  Future<void> _openCategories() => showFormPage<void>(
     context,
     title: 'Categorías',
     builder: (_) => _CategoriesEditor(controller: _ctrl),
@@ -616,7 +617,7 @@ class _CategoriesEditorState extends State<_CategoriesEditor> {
         return Padding(
           padding: EdgeInsets.fromLTRB(20, 0, 12, 12 + MediaQuery.viewInsetsOf(context).bottom),
           child: ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.7),
+            constraints: const BoxConstraints(),
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,

@@ -6,15 +6,15 @@ import 'package:flutter/material.dart';
 
 import '../data/account_backend.dart';
 import '../data/background_playback.dart';
-import '../data/calendar_view_store.dart';
-import '../util/agenda.dart' show calendarModeLabel;
+import '../data/gesture_settings.dart';
 import '../models/profile.dart';
-import '../state/voice_controller.dart';
 import '../state/dock_controller.dart';
 import '../data/server_stats.dart' show QuotaId, percent;
 import '../state/music_controller.dart';
 import '../state/server_controller.dart';
+import '../state/system_controller.dart';
 import '../state/users_controller.dart';
+import '../state/voice_controller.dart';
 import '../state/vault_controller.dart';
 import '../state/wallpaper_controller.dart';
 import '../state/weather_controller.dart';
@@ -23,35 +23,19 @@ import 'folder_settings.dart';
 import 'cyber/cyber_grid.dart';
 import 'cyber/cyber_settings.dart';
 import 'settings_mosaic.dart';
-import 'voice_settings.dart';
 import 'settings_rows.dart';
+import 'voice_settings.dart';
 import 'users_panel.dart';
+import 'widgets/quick_apps.dart';
 import 'widgets/pixel_glyph.dart';
 import 'widgets/cut_border.dart';
 import 'widgets/section_motion.dart';
 
-/// Abre Configuración **a pantalla completa**: aparece con un fundido y un leve crecimiento (≈300 ms) sobre el fondo de pantalla de la app. Se
-/// cierra con «atrás» (primero cierra la ficha expandida, luego la página) o con la X de arriba.
-Future<void> showSettings(BuildContext context, Widget page) {
-  return Navigator.of(context).push(
-    PageRouteBuilder<void>(
-      // CyberKyora: entra y se va con el efecto de bloques (y la sección de debajo hace lo mismo)
-      transitionDuration: cyberStyle ? SectionMotion.total : const Duration(milliseconds: 300),
-      reverseTransitionDuration: cyberStyle ? SectionMotion.total : const Duration(milliseconds: 220),
-      pageBuilder: (_, _, _) => page,
-      transitionsBuilder: (context, animation, secondary, child) {
-        if (cyberStyle) return RouteMotion(animation: animation, secondary: secondary, child: child);
-        final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
-        return FadeTransition(
-          opacity: curved,
-          child: ScaleTransition(scale: Tween<double>(begin: 0.96, end: 1).animate(curved), child: child),
-        );
-      },
-    ),
-  );
-}
+/// Abre Configuración **a pantalla completa** con la transición de siempre de la app (`kyraRoute`). Se cierra con «atrás» (primero cierra la
+/// ficha expandida, luego la página) o con la X de arriba.
+Future<void> showSettings(BuildContext context, Widget page) => Navigator.of(context).push(kyraRoute<void>((_) => page));
 
-/// Configuración de Kyra como un **mosaico** de fichas de distinto tamaño (Fondo, Pantalla de inicio, Clima, Apps del disco, Música y Cuenta).
+/// Configuración de Kyra como un **mosaico** de fichas de distinto tamaño (Fondo, Pantalla de inicio, Clima, Música y Cuenta).
 /// Cada ficha cerrada enseña un resumen en vivo; al tocarla se expande con sus ajustes y las demás se reacomodan en una franja de iconos.
 class SettingsPage extends StatefulWidget {
   const SettingsPage({
@@ -69,9 +53,10 @@ class SettingsPage extends StatefulWidget {
     this.wallpaper,
     this.server,
     this.users,
-    this.calendarView,
     this.vault,
     this.voice,
+    this.gestures,
+    this.system,
     this.initialTile,
     this.links = const [],
   });
@@ -99,7 +84,7 @@ class SettingsPage extends StatefulWidget {
   /// El clima y su ciudad. Sin esto no sale la ficha «Clima».
   final WeatherController? weather;
 
-  /// Las 8 apps del disco de Inicio. Sin esto no salen las fichas «Apps del disco» ni «Pantalla de inicio».
+  /// Las apps del teléfono. Sin esto no sale la ficha «Pantalla de inicio».
   final DockController? dock;
 
   /// El fondo de pantalla de Inicio. Sin esto no sale la ficha «Fondo».
@@ -111,16 +96,19 @@ class SettingsPage extends StatefulWidget {
   /// El panel de cuentas del administrador (quién está en línea, crear cuentas). Sin esto no sale la ficha «Usuarios».
   final UsersController? users;
 
-  /// La vista con la que se abre el calendario. Sin esto no sale la ficha «Calendario».
-  final CalendarViewStore? calendarView;
-
   /// El Vault (la carpeta de la Nube que se ve en la sección Nube → Local). Sin esto no sale la ficha «Vault».
   final VaultController? vault;
 
   /// La voz que lee los mensajes con la pantalla apagada (solo KyraAdmin). Sin esto no sale la ficha «Voz».
   final VoiceController? voice;
 
-  /// Una ficha que se abre ya expandida (por ejemplo, la del clima desde Inicio).
+  /// Los ajustes de los gestos (tocar dos veces para apagar). Sin esto no sale la ficha «Gestos».
+  final GestureSettings? gestures;
+
+  /// El teléfono (el permiso para apagar la pantalla).
+  final SystemController? system;
+
+  /// Una ficha que se abre ya expandida (por ejemplo, la del fondo desde el menú de funciones).
   final String? initialTile;
 
   /// Las fichas que son **una pantalla entera** (Nube, Contraseñas, Mejoras): tocarlas la abre encima, con su transición; «atrás» vuelve
@@ -153,13 +141,13 @@ class _SettingsPageState extends State<SettingsPage> {
     return [
       if (widget.wallpaper != null) _wallpaper(widget.wallpaper!),
       if (widget.dock != null) _launcher(widget.dock!),
+      if (widget.dock != null && cyberStyle) _quickApps(widget.dock!),
       if (widget.weather != null) _weather(widget.weather!),
-      if (widget.dock != null) _dock(widget.dock!),
       _musicEntry(music),
       if (widget.server != null) _serverEntry(widget.server!),
-      if (widget.calendarView != null) _calendar(widget.calendarView!),
       if (widget.vault != null) _vaultEntry(widget.vault!),
       if (widget.voice != null) _voiceEntry(widget.voice!),
+      if (widget.gestures != null) _gesturesEntry(widget.gestures!),
       if (widget.users != null && widget.role == Role.admin) _usersEntry(widget.users!),
       for (final link in widget.links) _linkEntry(link),
       _account(),
@@ -170,7 +158,6 @@ class _SettingsPageState extends State<SettingsPage> {
   MosaicEntry _linkEntry(SettingsLink link) => MosaicEntry(
     id: link.id,
     title: link.title,
-    code: link.code,
     icon: link.icon,
     colSpan: 1,
     rowSpan: 1,
@@ -192,7 +179,6 @@ class _SettingsPageState extends State<SettingsPage> {
   MosaicEntry _wallpaper(WallpaperController wallpaper) => MosaicEntry(
     id: 'wallpaper',
     title: 'Fondo de pantalla',
-    code: 'CFG·01',
     icon: Icons.wallpaper_outlined,
     colSpan: 2,
     rowSpan: 2,
@@ -229,7 +215,6 @@ class _SettingsPageState extends State<SettingsPage> {
   MosaicEntry _launcher(DockController dock) => MosaicEntry(
     id: 'launcher',
     title: 'Pantalla de inicio',
-    code: 'CFG·02',
     icon: Icons.home_outlined,
     colSpan: 2,
     rowSpan: 1,
@@ -243,10 +228,22 @@ class _SettingsPageState extends State<SettingsPage> {
     ]),
   );
 
+  MosaicEntry _quickApps(DockController dock) => MosaicEntry(
+    id: 'quick-apps',
+    title: 'Apps rápidas',
+    icon: Icons.apps_rounded,
+    colSpan: 2,
+    rowSpan: 1,
+    summary: (context, height) => ListenableBuilder(
+      listenable: dock,
+      builder: (context, _) => _status(context, '${dock.slots.whereType<Object>().length} DE 8', on: true),
+    ),
+    detail: (context) => _rows([QuickAppsRows(dock: dock)]),
+  );
+
   MosaicEntry _weather(WeatherController weather) => MosaicEntry(
     id: 'weather',
     title: 'Clima',
-    code: 'CFG·03',
     icon: Icons.cloud_outlined,
     colSpan: 2,
     rowSpan: 1,
@@ -263,47 +260,9 @@ class _SettingsPageState extends State<SettingsPage> {
     ]),
   );
 
-  MosaicEntry _dock(DockController dock) => MosaicEntry(
-    id: 'dock',
-    title: 'Apps del disco',
-    code: 'CFG·04',
-    icon: Icons.apps_rounded,
-    colSpan: 4,
-    rowSpan: 1,
-    summary: (context, height) => ListenableBuilder(
-      listenable: dock,
-      builder: (context, _) {
-        final slots = dock.slots;
-        return Align(
-          alignment: Alignment.centerLeft,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Row(
-              children: [
-                for (final app in slots)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: app == null
-                        ? Container(width: 24, height: 24, decoration: BoxDecoration(border: Border.all(color: Colors.white24)))
-                        : ClipOval(child: Image.memory(app.icon, width: 24, height: 24, gaplessPlayback: true)),
-                  ),
-              ],
-            ),
-          ),
-        );
-      },
-    ),
-    detail: (context) => _rows([
-      _hint(context, 'Las 8 apps de Inicio. Toca una ranura para cambiarla.'),
-      DockRows(dock: dock),
-    ]),
-  );
-
   MosaicEntry _musicEntry(MusicController music) => MosaicEntry(
     id: 'music',
     title: 'Música',
-    code: 'CFG·05',
     icon: Icons.music_note_outlined,
     colSpan: 3,
     rowSpan: 2,
@@ -339,7 +298,6 @@ class _SettingsPageState extends State<SettingsPage> {
   MosaicEntry _serverEntry(ServerController server) => MosaicEntry(
     id: 'server',
     title: 'Servidor',
-    code: 'CFG·07',
     icon: Icons.storage_outlined,
     colSpan: 4,
     rowSpan: 1,
@@ -373,7 +331,6 @@ class _SettingsPageState extends State<SettingsPage> {
   MosaicEntry _account() => MosaicEntry(
     id: 'account',
     title: widget.username ?? 'Tu cuenta',
-    code: 'CFG·06',
     icon: Icons.person_outline,
     colSpan: 1,
     rowSpan: 2,
@@ -428,7 +385,6 @@ class _SettingsPageState extends State<SettingsPage> {
   MosaicEntry _usersEntry(UsersController users) => MosaicEntry(
     id: 'users',
     title: 'Usuarios',
-    code: 'CFG·10',
     icon: Icons.groups_outlined,
     colSpan: 2,
     rowSpan: 1,
@@ -439,27 +395,9 @@ class _SettingsPageState extends State<SettingsPage> {
     detail: (context) => UsersPanel(controller: users, shrinkWrap: cyberStyle),
   );
 
-  MosaicEntry _calendar(CalendarViewStore store) => MosaicEntry(
-    id: 'calendar',
-    title: 'Calendario',
-    code: 'CFG·08',
-    icon: Icons.calendar_month_outlined,
-    colSpan: 2,
-    rowSpan: 1,
-    summary: (context, height) => ListenableBuilder(
-      listenable: store,
-      builder: (context, _) => _status(context, calendarModeLabel[store.mode]!.toUpperCase(), on: true),
-    ),
-    detail: (context) => _rows([
-      _hint(context, 'La vista con la que se abre el calendario.'),
-      CalendarViewRow(store: store),
-    ]),
-  );
-
   MosaicEntry _vaultEntry(VaultController vault) => MosaicEntry(
     id: 'vault',
     title: 'Vault',
-    code: 'CFG·09',
     icon: Icons.inventory_2_outlined,
     colSpan: 2,
     rowSpan: 1,
@@ -503,7 +441,6 @@ class _SettingsPageState extends State<SettingsPage> {
   MosaicEntry _voiceEntry(VoiceController voice) => MosaicEntry(
     id: 'voice',
     title: 'Voz',
-    code: 'CFG·VZ',
     icon: Icons.record_voice_over_outlined,
     colSpan: 2,
     rowSpan: 1,
@@ -512,8 +449,24 @@ class _SettingsPageState extends State<SettingsPage> {
       builder: (context, _) => _status(context, voice.enabled ? 'ACTIVA · ${voice.packages.length} APPS' : 'APAGADA', on: voice.enabled),
     ),
     detail: (context) => _rows([
-      _hint(context, 'Con la pantalla apagada, Kyra lee en voz alta los mensajes de las apps que elijas.'),
+      _hint(context, 'Di «Kira» y pide lo que quieras: abrir apps y páginas, buscar, crear o cambiar cosas del calendario, poner música… Kyra también lee tus avisos (pausando lo que suena) y te avisa de la batería.'),
       VoiceRows(voice: voice, dock: widget.dock),
+    ]),
+  );
+
+  MosaicEntry _gesturesEntry(GestureSettings gestures) => MosaicEntry(
+    id: 'gestures',
+    title: 'Gestos',
+    icon: Icons.touch_app_outlined,
+    colSpan: 2,
+    rowSpan: 1,
+    summary: (context, height) => ListenableBuilder(
+      listenable: gestures,
+      builder: (context, _) => _status(context, gestures.doubleTapOff ? 'DOBLE TOQUE · APAGA' : 'DOBLE TOQUE · NADA', on: gestures.doubleTapOff),
+    ),
+    detail: (context) => _rows([
+      _hint(context, 'Pellizca para ver las funciones; gira el dedo para ver las apps; toca dos veces el fondo de Inicio para apagar la pantalla.'),
+      GestureRows(settings: gestures, system: widget.system),
     ]),
   );
 
@@ -538,8 +491,8 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
-  /// CyberKyora: sin velo (el tono de Inicio), la cabecera ocupa una fila de la retícula y debajo van los cuadros de los ajustes, que se
-  /// desplazan; cada ajuste abierto mide lo que su contenido.
+  /// CyberKyora: sin velo (el tono de Inicio), la cabecera ocupa una fila de la retícula y debajo van los cuadros de los ajustes, como los de
+  /// funciones; el ajuste abierto ocupa la pantalla y mide lo que su contenido.
   Widget _cyberBody(BuildContext context, List<MosaicEntry> entries) {
     final c = context.colors;
     final grid = CyberGrid.of(context);
@@ -568,7 +521,6 @@ class _SettingsPageState extends State<SettingsPage> {
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('/CFG · ${entries.length} MÓDULOS', style: TextStyle(fontFamily: monoFont, fontSize: 15, letterSpacing: 0.6, color: c.accent)),
                             Text('CONFIGURACIÓN', key: const Key('settings-title'), maxLines: 1, softWrap: false, style: display(size: 30, color: c.ink).copyWith(height: 1)),
                           ],
                         ),
@@ -580,11 +532,11 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
             ),
           ),
+          // los ajustes: un mosaico que llena la pantalla, como el de funciones (se desplaza solo si no cabe)
           Expanded(
-            child: SingleChildScrollView(
-              key: const Key('settings-scroll'),
-              padding: EdgeInsets.fromLTRB(grid.margin, 0, grid.margin, bottom + 24),
-              child: CyberSettingsGrid(entries: entries, expandedId: _open, onExpand: _expand),
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: grid.margin),
+              child: CyberSettingsGrid(entries: entries, expandedId: _open, onExpand: _expand, bottom: bottom),
             ),
           ),
         ],
@@ -633,8 +585,7 @@ class _SettingsPageState extends State<SettingsPage> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text('CONFIGURACIÓN', key: const Key('settings-title'), style: hudLabel(size: 16, color: c.accent)),
-                            Text('SYS//CFG · ${entries.length} MÓDULOS', style: TextStyle(fontFamily: monoFont, fontSize: 15, letterSpacing: 0.5, color: c.dim)),
-                          ],
+                                                      ],
                         ),
                       ),
                       IconButton(key: const Key('settings-close'), tooltip: 'Cerrar', onPressed: () => Navigator.of(context).maybePop(), icon: Icon(Icons.close_rounded, color: c.ink)),
@@ -655,13 +606,11 @@ class _SettingsPageState extends State<SettingsPage> {
 /// Una ficha de Configuración que abre **una pantalla entera** (Nube, Contraseñas, Mejoras) en lugar de expandirse.
 @immutable
 class SettingsLink {
-  const SettingsLink({required this.id, required this.title, required this.code, required this.icon, required this.builder});
+  const SettingsLink({required this.id, required this.title, required this.icon, required this.builder});
 
   final String id;
   final String title;
 
-  /// La etiqueta técnica de la esquina, tipo «CFG·12».
-  final String code;
   final IconData icon;
 
   /// La pantalla que abre.

@@ -47,7 +47,7 @@ class CutBorder extends OutlinedBorder {
 ShapeDecoration cutDecoration({Color? color, Color? edge, double width = 1, double cut = 10, bool all = false}) =>
     ShapeDecoration(color: color, shape: CutBorder(cut: cut, all: all, side: edge == null ? BorderSide.none : BorderSide(color: edge, width: width)));
 
-/// El marco de una portada: esquinas rectas, el filo del acento y una marca en dos esquinas. Sin líneas de barrido (las pone el fondo de la
+/// El marco de una portada: esquinas rectas, el filo del acento y (fuera de CyberKyora) una marca en dos esquinas. Sin líneas de barrido (las pone el fondo de la
 /// app): la imagen se ve entera, con sus colores, sin pixelar.
 class CoverFrame extends StatelessWidget {
   const CoverFrame({super.key, required this.child, this.cut = 14, this.focused = false});
@@ -81,16 +81,8 @@ class _FramePainter extends CustomPainter {
     // el filo
     final path = CutBorder(cut: cut).getOuterPath((Offset.zero & size).deflate(0.8));
     canvas.drawPath(path, Paint()..style = PaintingStyle.stroke..strokeWidth = focused ? 1.8 : 1.2..color = accent.withValues(alpha: focused ? 0.95 : 0.55));
-    if (cyberStyle) {
-      // CyberKyora: una crucecita en cada esquina, sin marcas en «L»
-      final plus = Paint()..strokeWidth = 1..color = accent.withValues(alpha: focused ? 1 : 0.8);
-      const arm = 4.0;
-      for (final o in [const Offset(1, 1), Offset(size.width - 1, 1), Offset(1, size.height - 1), Offset(size.width - 1, size.height - 1)]) {
-        canvas.drawLine(o.translate(-arm, 0), o.translate(arm, 0), plus);
-        canvas.drawLine(o.translate(0, -arm), o.translate(0, arm), plus);
-      }
-      return;
-    }
+    // CyberKyora: solo el filo, sin marcas ni crucecitas
+    if (cyberStyle) return;
     // las marcas de las dos esquinas rectas
     final l = (size.shortestSide * 0.12).clamp(6.0, 16.0);
     final p = Paint()..style = PaintingStyle.stroke..strokeWidth = 2.2..strokeCap = StrokeCap.square..color = accent;

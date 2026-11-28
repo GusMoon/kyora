@@ -68,7 +68,7 @@ void main() {
       now: () => DateTime(2026, 11, 3, 9, 30),
     );
 
-    testWidgets('los paneles de la cuadrícula aparecen por su lado, uno tras otro: la columna izquierda por la izquierda y la derecha por la derecha', (tester) async {
+    testWidgets('los paneles de la cuadrícula aparecen por su lado, uno tras otro: la hora y el sistema por la izquierda; el clima y los accesos por la derecha', (tester) async {
       await show(tester, home());
       await tester.pump();
       expect(edgeOf(tester, find.byKey(const Key('home-time'))), MotionEdge.left);
@@ -146,14 +146,16 @@ void main() {
     expect(tester.getBottomLeft(find.byType(Composer)).dy, greaterThan(tester.getBottomLeft(find.byKey(const Key('chat-empty'))).dy));
   });
 
-  testWidgets('Calendario: el título y los botones por arriba y lo del día por abajo', (tester) async {
-    final reminders = ReminderController(MemoryReminderStore(), FakeScheduler());
+  testWidgets('Calendario: cada bloque de la lista es un bloque que llega en su turno; sin nada, el aviso por abajo', (tester) async {
+    final reminders = ReminderController(MemoryReminderStore(), FakeScheduler(), now: () => DateTime(2026, 11, 5, 9).toUtc());
     addTearDown(reminders.dispose);
     await tester.runAsync(reminders.start);
     await show(tester, AgendaView(reminders: Future.value(reminders), now: () => DateTime(2026, 11, 5, 9)));
     await tester.pump();
-    expect(edgeOf(tester, find.byKey(const Key('cal-title'))), MotionEdge.top);
-    expect(edgeOf(tester, find.byKey(const Key('cal-refresh'))), MotionEdge.top); // Actualizar y «+», en la misma fila
-    expect(edgeOf(tester, find.byKey(const Key('cal-day-empty'))), MotionEdge.bottom);
+    expect(edgeOf(tester, find.byKey(const Key('cal-empty'))), MotionEdge.bottom);
+    await tester.runAsync(() => reminders.add('Llamar', DateTime(2026, 11, 5, 15).toUtc()));
+    await tester.pump();
+    expect(find.byKey(const Key('cal-section-day-2026-11-05')), findsOneWidget);
+    expect(tester.widget<FlyIn>(find.byKey(const Key('cal-section-day-2026-11-05'))).order, 0);
   });
 }

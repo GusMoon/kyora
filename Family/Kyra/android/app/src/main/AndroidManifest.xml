@@ -5,9 +5,9 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
     <!-- Inicio: saber si hay datos móviles en uso. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30"/>
     <!-- Contactos: leer los del teléfono para llamar o abrir su chat de WhatsApp (la app lo pide al abrir la sección). -->
     <uses-permission android:name="android.permission.READ_CONTACTS"/>
-    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30"/>
     <!-- Solo Android 9 y anteriores escriben directo en Musica/Descargas; de Android 10 en adelante se usa MediaStore (sin permiso). -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/>
     <!-- El reproductor sigue sonando con la pantalla apagada y deja sus controles en la notificacion (just_audio_background). -->
@@ -27,7 +27,7 @@
     <uses-permission android:name="android.permission.VIBRATE"/>
     <application
         android:label="${appLabel}"
-        android:name="${applicationName}"
+        android:name=".KyraApp"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round">
         <activity
@@ -66,6 +66,20 @@
                 <category android:name="android.intent.category.DEFAULT"/>
             </intent-filter>
         </activity-alias>
+        <!-- Apagar la pantalla con el doble toque de Inicio (KyraLockService): un servicio de accesibilidad que no lee nada; la persona lo
+             activa en Ajustes > Accesibilidad. -->
+        <service
+            android:name=".KyraLockService"
+            android:label="@string/kyra_lock_service_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService"/>
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/kyra_lock_service"/>
+        </service>
         <!-- El servicio y el receptor de botones del reproductor (just_audio_background / audio_service). -->
         <service
             android:name="com.ryanheise.audioservice.AudioService"
@@ -106,6 +120,10 @@
 
          In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
     <queries>
+        <!-- Los comandos de voz: el reconocimiento de voz del teléfono (SpeechRecognizer). -->
+        <intent>
+            <action android:name="android.speech.RecognitionService"/>
+        </intent>
         <!-- Abrir el chat de WhatsApp de un contacto. -->
         <package android:name="com.whatsapp"/>
         <package android:name="com.whatsapp.w4b"/>

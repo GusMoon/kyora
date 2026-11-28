@@ -7,17 +7,21 @@ import '../cyber/cyber_cell.dart';
 /// barrido, que ya trae el fondo), de **esquinas rectas**, con un filo del acento y marcas en dos esquinas. Con [active] (la ficha
 /// expandida) el filo se enciende y brilla.
 class CyberPanel extends StatelessWidget {
-  const CyberPanel({super.key, required this.child, this.active = 0});
+  const CyberPanel({super.key, required this.child, this.active = 0, this.solid = false});
 
   final Widget child;
 
   /// De 0 (cerrada) a 1 (expandida).
   final double active;
 
+  /// CyberKyora: con el fondo casi opaco (los paneles flotantes, que ya no oscurecen lo de detrás).
+  final bool solid;
+
   @override
   Widget build(BuildContext context) {
-    // CyberKyora: el contenedor nuevo (velo plano, filo fino y crucecitas; sin marcas en «L» ni degradado)
-    if (cyberStyle) return CyberCell(active: active, child: child);
+    // CyberKyora: el contenedor nuevo (velo plano y filo fino; sin crucecitas, marcas en «L» ni degradado). Con un fondo de cuadros encima
+    // (`CellOccupancyScope`) y un panel que no es flotante, se funde con la retícula como el resto de bloques.
+    if (cyberStyle) return CyberCell(veil: solid ? CyberCell.solidVeil : CyberCell.defaultVeil, inGrid: !solid, child: child);
     final accent = context.colors.accent;
     return CustomPaint(
       painter: _PanelPainter(accent: accent, active: active),

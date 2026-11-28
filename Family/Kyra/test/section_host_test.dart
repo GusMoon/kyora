@@ -8,6 +8,7 @@ import 'package:kyora_chat/ui/widgets/app_section.dart';
 import 'package:kyora_chat/ui/widgets/glass_card.dart';
 import 'package:kyora_chat/ui/widgets/section_motion.dart';
 
+import 'glass.dart';
 import 'sections.dart';
 
 /// Una sección de prueba: una pantalla con su nombre, un campo de texto y un botón que enseña un aviso.
@@ -153,7 +154,7 @@ void main() {
 
     /// Lo visible que está un bloque (la opacidad de su capa).
     double shown(WidgetTester tester, String key) =>
-        tester.widget<Opacity>(find.ancestor(of: find.byKey(Key(key)), matching: find.byType(Opacity)).first).opacity;
+        glassShown(tester, find.byKey(Key(key)));
 
     testWidgets('los de la sección actual se rompen todos a la vez y desaparecen en un instante', (tester) async {
       await start(tester);
@@ -208,7 +209,7 @@ void main() {
 
     testWidgets('casi a la vez: la nueva ya empieza a materializarse antes de que la anterior termine de irse', (tester) async {
       await start(tester);
-      await tester.pump(const Duration(milliseconds: 150));
+      await tester.pump(const Duration(milliseconds: 80));
       expect(shown(tester, 'middle-home'), greaterThan(0)); // todavía se está yendo
       expect(shown(tester, 'bar-tasks'), greaterThan(0)); // y la otra ya viene
     });

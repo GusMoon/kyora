@@ -57,12 +57,10 @@ class AlbumEntry {
 /// Inicio: dos seguidos serían lentos); al volver siempre se deshace con el holograma.
 PageRoute<T> albumOpenRoute<T>({required WidgetBuilder builder, bool hologram = true}) => PageRouteBuilder<T>(
   opaque: true, // mientras dura la animación se ve la música debajo; al terminar ya no hace falta
-  // CyberKyora: el efecto de bloques de las subsecciones (en KyraFamily, el holograma de siempre)
-  transitionDuration: hologram ? (cyberStyle ? SectionMotion.total : const Duration(milliseconds: 360)) : Duration.zero,
-  reverseTransitionDuration: cyberStyle ? SectionMotion.total : const Duration(milliseconds: 280),
+  transitionDuration: hologram ? SectionMotion.routeIn : Duration.zero,
+  reverseTransitionDuration: SectionMotion.routeOut,
   pageBuilder: (context, animation, secondaryAnimation) => builder(context),
-  transitionsBuilder: (context, animation, secondaryAnimation, child) =>
-      cyberStyle ? RouteMotion(animation: animation, secondary: secondaryAnimation, child: child) : HologramReveal(animation: animation, child: child),
+  transitionsBuilder: (context, animation, secondaryAnimation, child) => kyraTransition(animation, secondaryAnimation, child),
 );
 
 /// La vista de un álbum. De fondo, **la portada** nítida, con líneas de barrido y oscurecida; en el centro, algo más arriba que el medio,

@@ -1,4 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Solo KyraAdmin: escuchar «Kyra» siempre (KyraWakeService, servicio en primer plano con el micrófono) y poder traer Kyra al frente
+         al oírla aunque esté otra app delante («mostrar sobre otras apps»). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <!-- Solo KyraAdmin: la voz que lee las notificaciones con la pantalla apagada (Configuración → Voz). La persona concede el
          «acceso a notificaciones» en los ajustes de Android; sin él, este servicio no recibe nada. -->
     <application>
@@ -11,5 +16,9 @@
                 <action android:name="android.service.notification.NotificationListenerService"/>
             </intent-filter>
         </service>
+        <service
+            android:name=".KyraWakeService"
+            android:exported="false"
+            android:foregroundServiceType="microphone"/>
     </application>
 </manifest>

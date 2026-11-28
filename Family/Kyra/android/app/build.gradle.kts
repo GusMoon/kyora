@@ -46,11 +46,18 @@ android {
         }
     }
 
+    // el modelo de la voz de Kyra (src/admin/assets/kyra_voice) se lee directo del APK
+    androidResources {
+        noCompress += "onnx"
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.
             signingConfig = signingConfigs.getByName("debug")
+            // reglas de R8 para Vosk/JNA y sherpa-onnx (cargan código nativo por nombre de clase)
+            proguardFiles("proguard-rules.pro")
         }
     }
 }
@@ -63,6 +70,11 @@ kotlin {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    // la escucha de «Kyra» (KyraAdmin): reconocimiento de voz offline, con un modelo pequeño que se descarga la primera vez
+    implementation("com.alphacephei:vosk-android:0.3.47@aar")
+    implementation("net.java.dev.jna:jna:5.13.0@aar")
+    // la voz de Kyra (KyraNeuralVoice): texto a voz offline con un modelo propio. El AAR es de github.com/k2-fsa/sherpa-onnx/releases (v1.13.8)
+    implementation(files("libs/sherpa-onnx-1.13.8.aar"))
 }
 
 flutter {

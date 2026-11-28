@@ -20,7 +20,7 @@ void main() {
       expect(c.background, const Color(0xFF08090B));
       expect(c.surface, const Color(0xFF14161A));
       expect(c.ink, const Color(0xFFF3F4F6));
-      expect(c.accent, const Color(0xFFFF5A1F)); // el naranja de siempre
+      expect(c.accent, const Color(0xFFC8F31D)); // el lima del HUD (ronda 18)
       expect(c.mine, c.ink); // mis burbujas, claras
       expect(c.onMine, c.background);
       expect(HSLColor.fromColor(c.background).lightness, lessThan(0.05)); // oscuro
@@ -172,7 +172,7 @@ void main() {
       expect(find.byKey(const Key('settings-handle')), findsNothing);
     });
 
-    testWidgets('aparece con un fundido y un leve crecimiento, no de golpe', (tester) async {
+    testWidgets('aparece con el holograma de Merida (parpadeo y fundido), no de golpe', (tester) async {
       tester.view.physicalSize = const Size(400, 850);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -187,8 +187,8 @@ void main() {
       ));
       await tester.tap(find.byKey(const Key('open')));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 120));
-      final fade = tester.widgetList<FadeTransition>(find.byType(FadeTransition)).where((f) => f.opacity.value > 0 && f.opacity.value < 1);
+      await tester.pump(const Duration(milliseconds: 250));
+      final fade = tester.widgetList<Opacity>(find.byType(Opacity)).where((o) => o.opacity > 0 && o.opacity < 1);
       expect(fade, isNotEmpty);
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('settings-page')), findsOneWidget);

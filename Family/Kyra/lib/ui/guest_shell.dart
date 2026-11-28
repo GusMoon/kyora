@@ -19,7 +19,6 @@ import 'neo/neo_pager.dart';
 import 'neo/neo_settings_page.dart';
 import 'neo/neo_theme.dart';
 import 'neo/neo_widgets.dart';
-import 'widgets/kyra_keyboard.dart';
 
 /// Las pestañas del modo visitante.
 enum GuestTab { music, chat, settings }
@@ -104,8 +103,6 @@ class _GuestShellState extends State<GuestShell> {
   @override
   void initState() {
     super.initState();
-    // el teclado del sistema (el de Kyra es del estilo sci-fi); después de pintar, para no avisar a nadie en pleno build
-    WidgetsBinding.instance.addPostFrameCallback((_) => KyraKeyboardHost.useSystem.value = true);
     _syncChat();
     widget.notice?.addListener(_onNotice);
     if (widget.notice?.value != null) _tab = GuestTab.settings;
@@ -145,7 +142,6 @@ class _GuestShellState extends State<GuestShell> {
   @override
   void dispose() {
     widget.notice?.removeListener(_onNotice);
-    KyraKeyboardHost.useSystem.value = false;
     _chat?.dispose();
     super.dispose();
   }

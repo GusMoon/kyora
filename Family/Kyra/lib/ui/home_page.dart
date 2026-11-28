@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../data/calendar_view_store.dart';
+import '../data/gesture_settings.dart';
 import '../state/clock_controller.dart';
 import 'widgets/home_clock_panel.dart';
 import '../data/favorites_store.dart';
@@ -16,19 +16,22 @@ import '../state/system_controller.dart';
 import '../state/task_controller.dart';
 import '../state/weather_controller.dart';
 import '../theme.dart';
-import '../util/agenda.dart' show CalendarMode;
-import '../util/format.dart';
 import 'agenda_view.dart';
 import 'section_host.dart';
 import 'cyber/cyber_cell.dart';
+import 'cyber/cyber_flow.dart';
+import 'cyber/cyber_grid.dart';
+import 'cyber/cyber_occupancy.dart';
+import 'widgets/double_tap_listener.dart';
+import 'widgets/focus_space.dart';
 import 'widgets/home_grid.dart';
 import 'widgets/home_player.dart';
 import 'widgets/section_motion.dart';
 import 'widgets/weather_detail.dart';
 
-/// La pantalla de inicio de Kyra: sobre el **fondo de pantalla** (lo pinta `AppBackdrop` para toda la app), un **tablero de 2 × 2**: la hora,
-/// el clima, el estado del sistema (batería, memoria, almacenamiento) y los accesos rápidos (Wi-Fi y Bluetooth). El menú circular se abre con
-/// un giro del dedo, como en cualquier sección (`SectionHost`).
+/// La pantalla de inicio de Kyra: sobre el **fondo de pantalla** (lo pinta `AppBackdrop` para toda la app), un tablero con la hora, el clima,
+/// el estado del sistema (batería, memoria, almacenamiento) y los accesos rápidos (Wi-Fi y datos). El menú circular se abre con un zoom de dos
+/// dedos, como en cualquier sección (`SectionHost`).
 ///
 /// **Tocar la hora o el clima** disuelve el tablero (y el reproductor) con el efecto de holograma de las secciones y enseña esa información
 /// **a pantalla completa, sin marco**, directamente sobre el fondo: la agenda (tareas, hábitos, recordatorios y el calendario del mes) o el
@@ -36,7 +39,7 @@ import 'widgets/weather_detail.dart';
 class HomePage extends StatefulWidget {
   const HomePage({
     super.key,
-    required this.onOpenSettings,
+    this.onOpenSettings,
     this.weather,
     this.dock,
     this.system,
@@ -49,13 +52,13 @@ class HomePage extends StatefulWidget {
     this.reminders,
     this.habits,
     this.events,
-    this.calendarView,
     this.alarms,
     this.stopwatch,
+    this.gestures,
   });
 
-  /// Abre la configuración (para elegir la ciudad del clima).
-  final VoidCallback onOpenSettings;
+  /// Abre la configuración (para elegir la ciudad del clima). Sin esto, tocar el clima sin ciudad no hace nada.
+  final VoidCallback? onOpenSettings;
 
   /// El clima. Sin esto el panel del clima dice que no hay.
   final WeatherController? weather;
@@ -86,12 +89,13 @@ class HomePage extends StatefulWidget {
   final Future<HabitController>? habits;
   final Future<EventController>? events;
 
-  /// La vista con la que se abre el calendario (la elegida en Configuración). Sin esto, la semana.
-  final CalendarViewStore? calendarView;
-
   /// El reloj: si hay un cronómetro en marcha o una alarma próxima, sale un panel debajo del tablero (`HomeClockPanel`). Sin esto no sale.
   final AlarmController? alarms;
   final StopwatchController? stopwatch;
+
+  /// Los ajustes de los gestos: con «tocar dos veces para apagar», **dos toques sobre el fondo** del tablero (no sobre un bloque) apagan la
+  /// pantalla (`system.lockScreen`). Sin esto, o sin [system], los dos toques no hacen nada.
+  final GestureSettings? gestures;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -188,7 +192,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver, Ticker
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // al volver a la app pudo cambiar la hora, el clima, las apps instaladas o el Wi-Fi y el Bluetooth
+    // al volver a la app pudo cambiar la hora, el clima, las apps instaladas o el Wi-Fi
     if (state == AppLifecycleState.resumed) {
       setState(() => _today = _clock());
       _scheduleTick();
@@ -203,76 +207,130 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver, Ticker
     }
   }
 
-  /// El tablero: la cuadrícula de 2 × 2 y, debajo, el reproductor.
-  Widget _board() {
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-        // en una pantalla baja, con el reproductor puesto, todo se puede desplazar
-        child: SingleChildScrollView(
-          child: Column(
-            children: [
-              HomeGrid(
-                now: _today,
-                weather: widget.weather,
-                system: widget.system,
-                onNeedCity: widget.onOpenSettings,
-                onOpenTime: _hasAgenda ? () => unawaited(_go(_Focus.agenda)) : null,
-                // mantener pulsada la hora un instante abre el reloj (si la app tiene esa sección)
-                onHoldTime: widget.alarms != null || widget.stopwatch != null ? () => SectionHost.goTo(context, 'clock') : null,
-                onOpenWeather: widget.weather == null ? null : () => unawaited(_go(_Focus.weather)),
-              ),
-              if (widget.alarms != null && widget.stopwatch != null)
-                HomeClockPanel(alarms: widget.alarms!, stopwatch: widget.stopwatch!, now: widget.now, onOpen: () => SectionHost.goTo(context, 'clock')),
-              if (widget.player != null) ...[
-                SizedBox(height: HomeGrid.spacing),
-                HomePlayer(player: widget.player!, favorites: widget.favorites, onOpenMusic: _openAlbumOfCurrent),
-                const SizedBox(height: 14),
-              ],
-            ],
+  /// Dos toques sobre el tablero, en [at] (en la pantalla): si caen sobre el fondo (no sobre un bloque) y el ajuste está puesto, se apaga la
+  /// pantalla; si falta el permiso, un aviso lleva a Configuración.
+  Future<void> _doubleTap(Offset at) async {
+    final gestures = widget.gestures;
+    final system = widget.system;
+    if (gestures == null || system == null || !gestures.doubleTapOff || _busy || _focus != _Focus.none) return;
+    if ((CellOccupancyScope.maybeOf(context)?.amountAt(at) ?? 0) > 0) return; // sobre un bloque: no es el fondo
+    if (await system.lockScreen() || !mounted) return;
+    final c = context.colors;
+    await showFocusPanel<void>(
+      context,
+      title: 'APAGAR LA PANTALLA',
+      builder: (panel) => FocusDialog(
+        key: const Key('lock-permission-needed'),
+        content: Text(
+          'Para apagar la pantalla con dos toques, activa «Kyra: apagar la pantalla» en los ajustes de accesibilidad del teléfono.',
+          style: TextStyle(fontFamily: bodyFont, fontSize: 15, height: 1.35, color: c.ink),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(panel).pop(), child: const Text('Ahora no')),
+          TextButton(
+            key: const Key('lock-permission-open'),
+            onPressed: () {
+              Navigator.of(panel).pop();
+              unawaited(system.openLockSettings());
+            },
+            child: const Text('Dar permiso'),
           ),
+        ],
+      ),
+    );
+  }
+
+  /// El tablero: la cuadrícula y, debajo, el reproductor. Con el estilo Cyber, todo son **bloques sobre los cuadros del fondo** (`GridFlow`):
+  /// cada uno toma los cuadros que su contenido necesita y se acomodan solos; sin caja propia, y la lista se detiene siempre sobre una línea
+  /// de la retícula.
+  Widget _board() {
+    final grid = HomeGrid(
+      now: _today,
+      weather: widget.weather,
+      system: widget.system,
+      onNeedCity: widget.onOpenSettings,
+      onOpenTime: _hasAgenda ? () => unawaited(_go(_Focus.agenda)) : null,
+      // mantener pulsada la hora un instante abre el reloj (si la app tiene esa sección)
+      onHoldTime: widget.alarms != null || widget.stopwatch != null ? () => SectionHost.goTo(context, 'clock') : null,
+      onOpenWeather: widget.weather == null ? null : () => unawaited(_go(_Focus.weather)),
+    );
+    final clock = widget.alarms != null && widget.stopwatch != null
+        ? HomeClockPanel(alarms: widget.alarms!, stopwatch: widget.stopwatch!, now: widget.now, onOpen: () => SectionHost.goTo(context, 'clock'))
+        : null;
+    final player = widget.player == null ? null : HomePlayer(player: widget.player!, favorites: widget.favorites, onOpenMusic: _openAlbumOfCurrent);
+    return DoubleTapListener(
+      key: const Key('home-double-tap'),
+      enabled: widget.gestures != null,
+      onDoubleTap: (at) => unawaited(_doubleTap(at)),
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(CyberGrid.defaultMargin, CyberGrid.boardTop, CyberGrid.defaultMargin, 0),
+          child: cyberStyle
+              // en una pantalla baja todo se puede desplazar, parando siempre en una línea de la retícula
+              ? LayoutBuilder(
+                  builder: (context, box) => SingleChildScrollView(
+                    physics: GridScrollPhysics(cell: box.maxWidth / CyberGrid.defaultColumns),
+                    padding: const EdgeInsets.only(bottom: 14),
+                    child: GridFlow(
+                      key: const Key('home-grid'),
+                      children: [
+                        ...grid.blocks(),
+                        if (clock != null) GridBlock(minCols: CyberGrid.defaultColumns, order: 4, child: clock),
+                        if (player != null) GridBlock(minCols: CyberGrid.defaultColumns, order: 4, child: player),
+                      ],
+                    ),
+                  ),
+                )
+              // en una pantalla baja, con el reproductor puesto, todo se puede desplazar
+              : SingleChildScrollView(
+                  // cada panel apunta lo que ocupa (aquí el fondo no lo pinta, pero así el doble toque sabe qué es fondo y qué no)
+                  child: Column(
+                    children: [
+                      CellOccupant(child: grid),
+                      if (clock != null) CellOccupant(child: clock),
+                      if (player != null) ...[
+                        SizedBox(height: HomeGrid.spacing),
+                        CellOccupant(child: player),
+                        const SizedBox(height: 14),
+                      ],
+                    ],
+                  ),
+                ),
         ),
       ),
     );
   }
 
-  /// Una vista a pantalla completa, sin marco: una barra fina con el código, algo a la derecha y (si [closable]) el botón de cerrar, y debajo [child].
-  Widget _full({required String code, String index = '01', Widget? trailing, bool closable = true, bool flush = false, required Widget child}) {
+  /// Una vista a pantalla completa, sin marco: una barra fina con el código y el botón de cerrar, y debajo [child].
+  Widget _full({required String code, required Widget child}) {
     final c = context.colors;
     return SafeArea(
       child: Padding(
-        padding: EdgeInsets.fromLTRB(flush ? 0 : 12, 6, flush ? 0 : 12, 0),
+        padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             FlyIn(
               edge: MotionEdge.top,
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: flush ? 12 : 0),
-                child: SizedBox(
+              child: SizedBox(
                 height: 40,
                 child: Row(
                   children: [
                     const SizedBox(width: 4),
                     Expanded(
                       child: cyberStyle
-                          ? CyberHeader(index: index, code: code.replaceAll('::', '.'))
+                          ? CyberHeader(code: code.replaceAll('::', '.'))
                           : Text(code, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: monoFont, fontSize: 15, letterSpacing: 1.2, color: c.accent)),
                     ),
-                    if (trailing != null) ...[const SizedBox(width: 8), trailing],
-                    if (closable)
-                      IconButton(
-                        key: const Key('home-time-close'),
-                        tooltip: 'Cerrar',
-                        visualDensity: VisualDensity.compact,
-                        onPressed: _close,
-                        icon: Icon(Icons.expand_less_rounded, color: c.ink),
-                      )
-                    else
-                      const SizedBox(width: 4),
+                    IconButton(
+                      key: const Key('home-time-close'),
+                      tooltip: 'Cerrar',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: _close,
+                      icon: Icon(Icons.expand_less_rounded, color: c.ink),
+                    ),
                   ],
                 ),
-              ),
               ),
             ),
             Expanded(child: child),
@@ -282,15 +340,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver, Ticker
     );
   }
 
+  /// El calendario: la lista de pendientes a pantalla completa, sin barra de arriba (ni la hora, ni botones). «Atrás» lo atiende la lista (que
+  /// llama a `_close`).
   Widget _agenda() {
-    final c = context.colors;
-    return _full(
-      code: 'SYS::TIME',
-      closable: false, // se cierra con «atrás»
-      flush: true, // la agenda va de borde a borde
-      trailing: Text(clockText(_today), key: const Key('home-time-small'), style: TextStyle(fontFamily: monoFont, fontSize: 15, color: c.ink)),
-      // «atrás» lo atiende la agenda (que llama a `_close`)
-      child: AgendaView(embedded: true, tasks: widget.tasks, reminders: widget.reminders, habits: widget.habits, events: widget.events, now: widget.now, onClose: _close, initialMode: widget.calendarView?.mode ?? CalendarMode.week),
+    return SafeArea(
+      bottom: false,
+      child: AgendaView(key: const Key('home-agenda'), tasks: widget.tasks, reminders: widget.reminders, habits: widget.habits, events: widget.events, now: widget.now, onClose: _close),
     );
   }
 
@@ -302,7 +357,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver, Ticker
       },
       child: _full(
         code: 'ENV::WEATHER',
-        index: '02',
         child: FlyIn(
           edge: MotionEdge.bottom,
           order: 1,

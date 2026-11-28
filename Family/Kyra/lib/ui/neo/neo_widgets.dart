@@ -5,7 +5,7 @@ import 'neo_theme.dart';
 /// Las piezas del diseño cyber-brutalista de KyraFamily: fondo con cuadrícula, cajas de filo fino, botones llenos con la flecha de acento,
 /// etiquetas mono con su número (`/01`), avisos y la barra de navegación de abajo. Todas toman sus colores de `context.neo`.
 
-/// El fondo de las pantallas: una **cuadrícula** muy tenue y unas crucecitas (`+`) en algunos cruces, del color del texto.
+/// El fondo de las pantallas: una **cuadrícula** muy tenue, del color del texto (sin crucecitas).
 class NeoGridPainter extends CustomPainter {
   const NeoGridPainter(this.ink);
 
@@ -23,15 +23,6 @@ class NeoGridPainter extends CustomPainter {
     }
     for (var y = 0.0; y <= size.height; y += cell) {
       canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
-    }
-    final plus = Paint()
-      ..strokeWidth = 1
-      ..color = ink.withValues(alpha: 0.26);
-    for (var x = cell * 4; x < size.width; x += cell * 4) {
-      for (var y = cell * 4; y < size.height; y += cell * 4) {
-        canvas.drawLine(Offset(x - 3, y), Offset(x + 3, y), plus);
-        canvas.drawLine(Offset(x, y - 3), Offset(x, y + 3), plus);
-      }
     }
   }
 

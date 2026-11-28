@@ -4,11 +4,11 @@ import '../data/music_store.dart';
 import '../state/music_controller.dart';
 import '../theme.dart';
 import 'widgets/pixel_glyph.dart';
-import 'widgets/focus_space.dart';
+import 'widgets/form_page.dart';
 
 /// Abre la hoja de «Carpeta de las canciones» y, si se pulsa «Listo», guarda los cambios.
 Future<void> showFolderSettings(BuildContext context, MusicController controller) async {
-  final next = await showFocusPanel<MusicSettings>(context, builder: (context) => FolderSettingsSheet(initial: controller.settings, pickFolder: controller.pickFolder),
+  final next = await showFormPage<MusicSettings>(context, builder: (context) => FolderSettingsSheet(initial: controller.settings, pickFolder: controller.pickFolder),
   );
   if (next != null) await controller.updateSettings(next);
 }

@@ -558,17 +558,25 @@ void main() {
       await tester.pump();
     }
 
-    testWidgets('con el almacén del reloj, «Reloj» sale en el menú circular; sin él, no', (tester) async {
+    testWidgets('«Reloj» no sale en el menú de funciones (con o sin el almacén): se llega a él manteniendo pulsada la hora de Inicio', (tester) async {
       await gate(tester);
       expect(await menuOptions(tester), isNot(contains('clock')));
+      expect(find.byKey(const Key('home-time-tile')), findsNothing); // sin reloj, la hora no responde a mantenerla
+      await tester.pumpWidget(const SizedBox());
+      await gate(tester, clockStore: MemoryClockStore(), scheduler: FakeAlarmScheduler());
+      expect(await menuOptions(tester), isNot(contains('clock')));
+      await tester.longPress(find.byKey(const Key('home-time-tile')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('clock-tab-alarms')), findsOneWidget);
     });
 
-    testWidgets('«Reloj» abre sus alarmas, que se guardan en el teléfono y se programan', (tester) async {
+    testWidgets('el Reloj abre sus alarmas, que se guardan en el teléfono y se programan', (tester) async {
       final store = MemoryClockStore();
       final scheduler = FakeAlarmScheduler();
       await gate(tester, clockStore: store, scheduler: scheduler);
-      expect(await menuOptions(tester), contains('clock'));
-      await goToSection(tester, 'clock');
+      expect(await menuOptions(tester), isNot(contains('clock')));
+      await tester.longPress(find.byKey(const Key('home-time-tile')));
+      await tester.pumpAndSettle();
       expect(find.byKey(const Key('clock-tab-alarms')), findsOneWidget);
       await tester.tap(find.byKey(const Key('clock-add')));
       await tester.pumpAndSettle();

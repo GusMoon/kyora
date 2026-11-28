@@ -7,7 +7,6 @@ import 'package:kyora_chat/ui/section_host.dart';
 import 'package:kyora_chat/ui/widgets/app_section.dart';
 import 'package:kyora_chat/ui/widgets/focus_space.dart';
 import 'package:kyora_chat/ui/widgets/hack_text.dart';
-import 'package:kyora_chat/ui/widgets/radial_menu.dart';
 import 'package:kyora_chat/ui/widgets/section_motion.dart';
 
 import 'sections.dart';
@@ -101,7 +100,7 @@ void main() {
     });
   });
 
-  group('el menú circular', () {
+  group('el anillo de funciones', () {
     Future<void> open(WidgetTester tester) async {
       tester.view.physicalSize = const Size(400, 800);
       tester.view.devicePixelRatio = 1;
@@ -118,81 +117,32 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    double ringScale(WidgetTester tester) => tester.widget<ScaleTransition>(find.descendant(of: find.byKey(const Key('radial-menu')), matching: find.byType(ScaleTransition)).first).scale.value;
-
-    double ringOpacity(WidgetTester tester) => tester.widget<Opacity>(find.descendant(of: find.byType(ScaleTransition), matching: find.byType(Opacity)).first).opacity;
-
-    Future<void> circleQuickly(WidgetTester tester) async {
-      final gesture = await tester.startGesture(const Offset(270, 400));
-      for (var i = 1; i <= 40; i++) {
-        await gesture.moveTo(const Offset(200, 400) + Offset.fromDirection(2 * 3.14159 * 1.15 * i / 40, 70));
-        await tester.pump(const Duration(milliseconds: 8));
-        if (find.byKey(const Key('radial-menu')).evaluate().isNotEmpty) break;
-      }
-      await gesture.up();
-    }
-
-    testWidgets('al abrirse crece sin rebote (nunca pasa de su tamaño) y al final no hay un salto de brillo: desde la mitad de la apertura queda entero', (tester) async {
+    testWidgets('al cerrarlo se deshace: sigue unos instantes y luego se quita; en ese rato no recibe toques; después vuelve el contenido', (tester) async {
       await open(tester);
-      await circleQuickly(tester);
-      var lastScale = 0.0;
-      var lastOpacity = 0.0;
-      for (var ms = 0; ms <= 520; ms += 16) {
-        await tester.pump(const Duration(milliseconds: 16));
-        final scale = ringScale(tester);
-        expect(scale, lessThanOrEqualTo(1.0001), reason: 'rebote a los $ms ms');
-        expect(scale, greaterThanOrEqualTo(lastScale - 0.0001), reason: 'a los $ms ms');
-        lastScale = scale;
-        final opacity = ringOpacity(tester);
-        if (ms > 260) {
-          expect(opacity, 1, reason: 'parpadeo tardío a los $ms ms');
-        }
-        lastOpacity = opacity;
-      }
-      expect(lastScale, closeTo(1, 0.0001));
-      expect(lastOpacity, 1);
-    });
-
-    testWidgets('al cerrarlo se deshace: sigue unos instantes y luego se quita; en ese rato no recibe toques', (tester) async {
-      await open(tester);
-      await drawCircle(tester);
-      expect(ringScale(tester), closeTo(1, 0.0001));
+      await pinch(tester);
+      await tester.pumpAndSettle();
+      expect(find.text('Pantalla home'), findsNothing); // solo el fondo
       await tester.binding.handlePopRoute();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 120));
-      expect(find.byKey(const Key('radial-menu')), findsOneWidget); // todavía deshaciéndose
-      expect(ringScale(tester), lessThan(1));
-      // el contenido de alrededor va recuperando su opacidad mientras el hueco se cierra
-      final cut = find.byKey(const Key('radial-cut'));
-      expect(tester.widget<Opacity>(find.descendant(of: cut, matching: find.byType(Opacity)).first).opacity, greaterThan(1 - RadialCutout.fade - 0.0001));
-      await tester.tap(find.byKey(const Key('radial-music')), warnIfMissed: false); // un toque mientras se cierra no hace nada
+      expect(find.byKey(const Key('function-ring')), findsOneWidget); // todavía deshaciéndose
+      await tester.tap(find.byKey(const Key('ring-music')), warnIfMissed: false); // un toque mientras se cierra no hace nada
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('radial-menu')), findsNothing);
+      expect(find.byKey(const Key('function-ring')), findsNothing);
       expect(find.text('Pantalla home'), findsOneWidget);
     });
 
-    testWidgets('al elegir una opción el menú se deshace a la vez que cambia la sección', (tester) async {
+    testWidgets('al elegir una opción el anillo se deshace y cambia la sección', (tester) async {
       await open(tester);
-      await drawCircle(tester);
-      await tester.tap(find.byKey(const Key('radial-music')), warnIfMissed: false);
+      await pinch(tester);
+      await tester.pumpAndSettle();
+      await tester.tapAt(tester.getCenter(find.byKey(const Key('ring-music'))));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
-      expect(find.byKey(const Key('radial-menu')), findsOneWidget);
+      expect(find.byKey(const Key('function-ring')), findsOneWidget);
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('radial-menu')), findsNothing);
+      expect(find.byKey(const Key('function-ring')), findsNothing);
       expect(find.text('Pantalla music'), findsOneWidget);
-    });
-
-    testWidgets('el borde del hueco no cambia de golpe al terminar de abrirse', (tester) async {
-      await open(tester);
-      await circleQuickly(tester);
-      await tester.pump(const Duration(milliseconds: 380));
-      final before = find.byKey(const Key('radial-edge'));
-      expect(before, findsOneWidget);
-      // sin saltos: el painter acaba de dibujar con 0.9 y con 1.0 casi igual (se comprueba que ambos se pintan sin fallar)
-      await tester.pump(const Duration(milliseconds: 60));
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
     });
   });
 }

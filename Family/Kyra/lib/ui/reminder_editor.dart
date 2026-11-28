@@ -5,11 +5,11 @@ import '../state/reminder_controller.dart';
 import '../theme.dart';
 import '../util/task_format.dart';
 import 'widgets/pixel_glyph.dart';
-import 'widgets/focus_space.dart';
+import 'widgets/form_page.dart';
 
 /// Crea un recordatorio, o edita `existing`: título, día, hora y notas. Uno nuevo empieza en `day` (sin él, hoy).
 Future<void> showReminderEditor(BuildContext context, ReminderController controller, {Reminder? existing, DateTime? day}) {
-  return showFocusPanel<void>(context, builder: (_) => _Editor(controller: controller, existing: existing, day: day),
+  return showFormPage<void>(context, builder: (_) => _Editor(controller: controller, existing: existing, day: day),
   );
 }
 

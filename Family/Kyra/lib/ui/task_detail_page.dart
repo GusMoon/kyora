@@ -8,6 +8,7 @@ import '../theme.dart';
 import '../util/task_format.dart';
 import 'widgets/flat_form.dart';
 import 'widgets/focus_space.dart';
+import 'widgets/form_page.dart';
 import 'widgets/pixel_glyph.dart';
 import 'widgets/section_motion.dart';
 
@@ -86,7 +87,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
     await _c.update(task, due: DateTime(day.year, day.month, day.day, time.hour, time.minute).toUtc());
   }
 
-  Future<String?> _ask(String title, String hint) => showFocusPanel<String>(
+  Future<String?> _ask(String title, String hint) => showFormPage<String>(
         context,
         title: title,
         builder: (context) {

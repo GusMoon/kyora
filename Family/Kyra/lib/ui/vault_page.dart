@@ -326,7 +326,7 @@ class _Crumbs extends StatelessWidget {
       height: 44,
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.symmetric(horizontal: 12),
-      decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.5), border: Border.all(color: c.edge)),
+      decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.22), border: Border.all(color: c.edge)),
       child: Align(
         alignment: Alignment.centerLeft,
         child: SingleChildScrollView(
@@ -405,7 +405,7 @@ class _Tile extends StatelessWidget {
       onTap: onTap,
       onLongPress: onLongPress,
       child: Container(
-        decoration: BoxDecoration(color: showImage ? null : Colors.black.withValues(alpha: 0.35), border: Border.all(color: entry.isDir ? c.accent.withValues(alpha: 0.7) : c.edge)),
+        decoration: BoxDecoration(color: showImage ? null : Colors.black.withValues(alpha: 0.2), border: Border.all(color: entry.isDir ? c.accent.withValues(alpha: 0.45) : c.edge)),
         child: showImage
             ? _Thumb(entry: entry, controller: controller)
             : Padding(

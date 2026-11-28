@@ -131,7 +131,7 @@ class _HomeClockPanelState extends State<HomeClockPanel> {
                     child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       onTap: widget.onOpen,
-                      child: CyberCell(active: i == 0 && running ? 0.6 : 0, child: tiles[i]),
+                      child: CyberCell(child: tiles[i]),
                     ),
                   ),
                 ),
@@ -159,7 +159,7 @@ class _StopwatchTile extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (cyberStyle)
-            CyberHeader(index: '05', code: 'SYS.STOPW', trailing: Container(width: 9, height: 9, color: controller.running ? c.accent : c.dim))
+            CyberHeader(code: 'SYS.STOPW', trailing: Container(width: 9, height: 9, color: controller.running ? c.accent : c.dim))
           else
           Row(
             children: [
@@ -206,7 +206,7 @@ class _AlarmTile extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const CyberHeader(index: '06', code: 'SYS.ALARM', glyph: PixelGlyphs.alarm),
+            const CyberHeader(code: 'SYS.ALARM', glyph: PixelGlyphs.alarm),
             const Spacer(),
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,

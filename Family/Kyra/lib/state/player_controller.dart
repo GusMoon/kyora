@@ -255,6 +255,12 @@ class PlayerController extends ChangeNotifier {
 
   Future<void> toggle() => _playing && _status != EngineStatus.completed ? _engine.pause() : _engine.play();
 
+  /// Pausa lo que suena (los comandos de voz: «pausa»). Sin nada sonando no hace nada.
+  Future<void> pause() => playing ? _engine.pause() : Future.value();
+
+  /// Sigue con lo que estaba sonando («continúa»). Sin canción cargada no hace nada.
+  Future<void> resume() => hasCurrent && !playing ? _engine.play() : Future.value();
+
   /// La siguiente de la cola.
   Future<void> next() => _engine.next();
 

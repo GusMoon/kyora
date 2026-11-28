@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../theme.dart';
-import '../cyber/cyber_cell.dart';
 import 'hack_text.dart';
 import 'section_motion.dart';
 
@@ -63,7 +62,7 @@ class FlatHeader extends StatelessWidget {
     );
   }
 
-  /// CyberKyora: el número de la sección (`/03`) en mono y el acento, debajo el título grande y condensado, y una línea fina del acento.
+  /// CyberKyora: el título grande y condensado y una línea fina del acento.
   Widget _cyber(BuildContext context, KyoraColors c) {
     return Container(
       padding: const EdgeInsets.fromLTRB(0, 4, 0, 8),
@@ -76,7 +75,6 @@ class FlatHeader extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text('/${SectionIndex.labelOf(context)}', style: TextStyle(fontFamily: monoFont, fontSize: 15, letterSpacing: 0.6, color: c.accent)),
                 HackText(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: display(size: 26, color: c.ink).copyWith(height: 1)),
               ],
             ),

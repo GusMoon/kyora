@@ -202,7 +202,7 @@ void main() {
       await tester.pumpWidget(MaterialApp(
         theme: buildTheme(),
         home: SectionHost(sections: [
-          AppSection(id: 'home', icon: Icons.home_outlined, label: 'Inicio', builder: (_) => HomePage(onOpenSettings: () {}, player: player, favorites: favorites, now: () => DateTime(2026, 11, 9, 9, 30))),
+          AppSection(id: 'home', icon: Icons.home_outlined, label: 'Inicio', builder: (_) => HomePage(player: player, favorites: favorites, now: () => DateTime(2026, 11, 9, 9, 30))),
           AppSection(id: 'music', icon: Icons.music_note_outlined, label: 'Música', builder: (_) => const Text('Pantalla música')),
         ]),
       ));

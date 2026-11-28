@@ -8,6 +8,7 @@ import '../state/improvements_controller.dart';
 import '../theme.dart';
 import 'widgets/flat_form.dart';
 import 'widgets/focus_space.dart';
+import 'widgets/form_page.dart';
 import 'widgets/pixel_glyph.dart';
 import 'widgets/section_motion.dart';
 
@@ -41,7 +42,7 @@ class _ImprovementsPageState extends State<ImprovementsPage> {
     super.dispose();
   }
 
-  Future<void> _new() => showFocusPanel<void>(
+  Future<void> _new() => showFormPage<void>(
     context,
     title: 'Nueva mejora',
     builder: (_) => _Form(controller: _ctrl),

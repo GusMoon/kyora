@@ -6,16 +6,23 @@ import 'package:kyora_chat/app_flavor.dart';
 import 'package:kyora_chat/data/account_backend.dart';
 import 'package:kyora_chat/data/chat_backend.dart';
 import 'package:kyora_chat/data/contacts_source.dart';
+import 'package:kyora_chat/data/clock_store.dart';
 import 'package:kyora_chat/data/dock_store.dart';
+import 'package:kyora_chat/data/speech_input.dart';
+import 'package:kyora_chat/data/system_info.dart';
+import 'package:kyora_chat/data/voice_reader.dart';
+import 'package:kyora_chat/state/system_controller.dart';
+import 'package:kyora_chat/state/voice_controller.dart';
 import 'package:kyora_chat/data/installed_apps.dart';
 import 'package:kyora_chat/data/appearance_store.dart';
 import 'package:kyora_chat/state/dock_controller.dart';
 import 'package:kyora_chat/state/appearance_controller.dart';
 import 'package:kyora_chat/ui/neo/neo_themes.dart';
-import 'package:kyora_chat/ui/widgets/section_motion.dart' show HologramReveal;
 import 'package:kyora_chat/ui/neo/neo_settings_page.dart';
 import 'package:kyora_chat/ui/neo/neo_theme.dart';
 import 'package:kyora_chat/data/vault_source.dart';
+import 'package:kyora_chat/data/weather_store.dart';
+import 'package:kyora_chat/state/weather_controller.dart';
 import 'package:kyora_chat/state/contacts_controller.dart';
 import 'package:kyora_chat/state/vault_controller.dart';
 import 'package:kyora_chat/models/profile.dart';
@@ -25,11 +32,13 @@ import 'package:kyora_chat/ui/guest_shell.dart';
 import 'package:kyora_chat/ui/section_host.dart';
 import 'package:kyora_chat/ui/login_page.dart';
 
+import 'clock_test.dart' show FakeAlarmScheduler;
 import 'fake_backend.dart';
 import 'fake_direct.dart';
 import 'sections.dart';
 import 'fake_engine.dart';
 import 'music_test.dart' show FakeMusicBackend, FakeSaver, MemoryMusicStore;
+import 'weather_test.dart' show FakeWeather;
 
 class FakeAccount implements AccountBackend {
   FakeAccount({String? uid, this.profile}) {
@@ -165,7 +174,7 @@ void main() {
     direct = FakeDirectBackend();
   });
 
-  Future<void> openGate(WidgetTester tester, FakeAccount account, {ContactsController? contacts, VaultController? vault, bool withFamily = true, DockController? dock, AppearanceController? appearance, AppFlavor? flavor}) async {
+  Future<void> openGate(WidgetTester tester, FakeAccount account, {ContactsController? contacts, VaultController? vault, bool withFamily = true, DockController? dock, AppearanceController? appearance, AppFlavor? flavor, WeatherController? weather, ClockStore? clockStore, VoiceController? voice, SpeechInput? speech, SystemController? system}) async {
     // la cinta del modo visitante se queda quieta con «menos animaciones» (si no, nunca se asienta la pantalla)
     tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
@@ -186,6 +195,12 @@ void main() {
         dock: dock,
         appearance: appearance,
         flavor: flavor,
+        weather: weather,
+        clockStore: clockStore,
+        alarmScheduler: clockStore == null ? null : FakeAlarmScheduler(),
+        voice: voice,
+        speech: speech,
+        system: system,
       ),
     ));
     await settle(tester);
@@ -253,6 +268,94 @@ void main() {
       await openGate(tester, account);
       expect(find.byType(GuestShell), findsOneWidget);
       expect(find.byKey(const Key('home-time')), findsNothing);
+    });
+  });
+
+  group('el clima: solo se quita de las funciones', () {
+    tearDown(() => useCyberStyle(false));
+
+    testWidgets('Inicio sigue enseñando el clima y la Configuración su ficha, pero el mosaico de funciones ya no trae su atajo', (tester) async {
+      useCyberStyle(true);
+      final weather = WeatherController(FakeWeather(), MemoryWeatherStore());
+      addTearDown(weather.dispose);
+      await openGate(tester, FakeAccount(uid: 'user-1', profile: admin), weather: weather, dock: DockController(MemoryDockStore(), FakeInstalledApps([])));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('home-weather')), findsOneWidget); // el clima de Inicio sigue ahí
+      await pinch(tester);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('function-mosaic')), findsOneWidget);
+      expect(find.byKey(const Key('mosaic-cfg-account')), findsOneWidget); // los demás atajos siguen
+      expect(find.byKey(const Key('mosaic-cfg-weather')), findsNothing); // sin el atajo del clima
+      expect(find.text('CLIMA'), findsNothing);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      // y la ficha «Clima» sigue en Configuración
+      await goToSection(tester, 'settings');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('mosaic-tile-weather')), findsOneWidget);
+    });
+  });
+
+  group('las funciones quitadas del menú: el Reloj, la voz, el Bluetooth, el Clima y el Disco no salen, pero siguen existiendo', () {
+    tearDown(() => useCyberStyle(false));
+
+    Future<void> openWithEverything(WidgetTester tester) async {
+      final weather = WeatherController(FakeWeather(), MemoryWeatherStore());
+      final voice = VoiceController(FakeVoiceReader());
+      final system = SystemController(FakeSystemInfo(const SystemStats(battery: 80, wifi: true, bluetooth: false, mobileData: true)), every: const Duration(hours: 1));
+      addTearDown(weather.dispose);
+      addTearDown(voice.dispose);
+      addTearDown(system.dispose);
+      await openGate(
+        tester,
+        FakeAccount(uid: 'user-1', profile: admin),
+        weather: weather,
+        dock: DockController(MemoryDockStore(), FakeInstalledApps([])),
+        clockStore: MemoryClockStore(),
+        voice: voice,
+        speech: FakeSpeechInput(),
+        system: system,
+      );
+      await tester.pumpAndSettle();
+    }
+
+    void existing(WidgetTester tester) {
+      expect(find.byKey(const Key('home-weather')), findsOneWidget); // el clima, en Inicio
+      expect(find.byKey(const Key('quick-bluetooth')), findsOneWidget); // el Bluetooth, en Inicio
+      expect(find.byKey(const Key('home-time-tile')), findsOneWidget); // el reloj, manteniendo pulsada la hora
+    }
+
+    testWidgets('el mosaico de funciones (CyberKyora) no trae Reloj, comando de voz, voz, Bluetooth, Clima ni Disco', (tester) async {
+      useCyberStyle(true);
+      await openWithEverything(tester);
+      existing(tester);
+      await pinch(tester);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('function-mosaic')), findsOneWidget);
+      expect(find.byKey(const Key('mosaic-home')), findsOneWidget);
+      expect(find.byKey(const Key('mosaic-settings')), findsOneWidget);
+      for (final id in ['clock', 'voice-command', 'cfg-voice', 'quick-bluetooth', 'cfg-weather', 'cfg-dock']) {
+        expect(find.byKey(Key('mosaic-$id')), findsNothing, reason: id);
+      }
+      for (final label in ['RELOJ', 'COMANDO DE VOZ', 'VOZ', 'BLUETOOTH', 'CLIMA', 'DISCO']) {
+        expect(find.text(label), findsNothing, reason: label);
+      }
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      // y las funciones siguen ahí: la ficha «Voz» y la del «Clima» en Configuración
+      await goToSection(tester, 'settings');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('mosaic-tile-voice')), findsOneWidget);
+      expect(find.byKey(const Key('mosaic-tile-weather')), findsOneWidget);
+    });
+
+    testWidgets('el anillo de siempre tampoco las trae', (tester) async {
+      await openWithEverything(tester);
+      final options = await menuOptions(tester);
+      expect(options, containsAll(['home', 'music', 'settings']));
+      for (final id in ['clock', 'voice-command', 'cfg-voice', 'quick-bluetooth', 'cfg-weather', 'cfg-dock']) {
+        expect(options, isNot(contains(id)), reason: id);
+      }
     });
   });
 
@@ -659,7 +762,6 @@ void main() {
       expect(find.byKey(const Key('neo-album-received')), findsOneWidget); // la que se va, corriendo hacia un lado
       expect(find.byKey(const Key('neo-chat-locked')), findsOneWidget); // la que llega
       expect(blurred(), isTrue);
-      expect(find.byType(HologramReveal), findsNothing); // ya no hay holograma
       await tester.pump(const Duration(seconds: 1));
       expect(find.byKey(const Key('neo-album-received')), findsNothing);
       expect(find.byKey(const Key('neo-chat-locked')), findsOneWidget);

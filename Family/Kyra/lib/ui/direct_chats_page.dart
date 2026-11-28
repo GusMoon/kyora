@@ -10,6 +10,7 @@ import '../theme.dart';
 import '../util/format.dart';
 import 'widgets/flat_form.dart';
 import 'widgets/focus_space.dart';
+import 'widgets/form_page.dart';
 import 'widgets/pixel_glyph.dart';
 import 'widgets/section_motion.dart';
 
@@ -43,7 +44,7 @@ class _DirectChatsPageState extends State<DirectChatsPage> {
 
   Future<void> _newChat() async {
     unawaited(widget.chats.loadPeople());
-    final person = await showFocusPanel<ChatUser>(context, title: '¿A quién le escribes?', builder: (_) => _PeoplePicker(chats: widget.chats));
+    final person = await showFormPage<ChatUser>(context, title: '¿A quién le escribes?', builder: (_) => _PeoplePicker(chats: widget.chats));
     if (person == null || !mounted) return;
     try {
       final thread = await widget.chats.openWith(person);

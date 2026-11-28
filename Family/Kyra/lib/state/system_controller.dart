@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../data/system_info.dart';
 
-/// El estado del teléfono que enseña Inicio (batería, memoria, almacenamiento, Wi-Fi, Bluetooth). Se vuelve a leer cada [every] mientras
+/// El estado del teléfono que enseña Inicio (batería, memoria, almacenamiento, Wi-Fi y Bluetooth). Se vuelve a leer cada [every] mientras
 /// alguien lo mira (`watch`) y al volver a la app.
 class SystemController extends ChangeNotifier {
   SystemController(this._info, {this.every = const Duration(seconds: 15)});
@@ -54,6 +54,11 @@ class SystemController extends ChangeNotifier {
   Future<bool> openNetworkSettings() => _info.openNetworkSettings();
   Future<bool> openMobileData() => _info.openMobileData();
   Future<bool> openBluetooth() => _info.openBluetooth();
+
+  /// Apaga la pantalla (el doble toque de Inicio), si el permiso está activado; mira si lo está; o abre los ajustes para activarlo.
+  Future<bool> lockScreen() => _info.lockScreen();
+  Future<bool> canLockScreen() => _info.canLockScreen();
+  Future<bool> openLockSettings() => _info.openLockSettings();
 
   @override
   void dispose() {

@@ -3,13 +3,13 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
-import '../data/calendar_view_store.dart';
 import '../data/account_backend.dart';
+import '../data/speech_input.dart';
+import '../data/alarm_scheduler.dart';
+import '../data/clock_store.dart';
 import '../data/admin_backend.dart';
 import '../data/chat_notifier.dart';
 import '../data/direct_backend.dart';
-import '../data/alarm_scheduler.dart';
-import '../data/clock_store.dart';
 import '../data/audio_engine.dart';
 import '../data/audio_levels.dart';
 import '../data/background_playback.dart';
@@ -23,6 +23,7 @@ import '../data/habit_backend.dart';
 import '../data/habit_store.dart';
 import '../data/music_backend.dart';
 import '../data/music_store.dart';
+import '../data/gesture_settings.dart';
 import '../data/nav_hint_store.dart';
 import '../data/reminder_scheduler.dart';
 import '../data/reminder_store.dart';
@@ -37,6 +38,7 @@ import '../models/reminder.dart';
 import '../models/task.dart';
 import '../state/cloud_controller.dart';
 import '../state/clock_controller.dart';
+import '../state/voice_controller.dart';
 import '../state/contacts_controller.dart';
 import '../state/dock_controller.dart';
 import '../state/event_controller.dart';
@@ -54,7 +56,6 @@ import '../state/system_controller.dart';
 import '../state/vault_controller.dart';
 import '../state/appearance_controller.dart';
 import '../state/direct_chat_controller.dart';
-import '../state/voice_controller.dart';
 import '../state/wallpaper_controller.dart';
 import '../state/weather_controller.dart';
 import '../data/finance_store.dart';
@@ -77,6 +78,7 @@ import 'nube_page.dart';
 import 'passwords_page.dart';
 import 'settings_page.dart';
 import 'guest_shell.dart';
+import '../voice/voice_assistant.dart';
 import 'section_host.dart';
 import 'widgets/app_section.dart';
 import 'widgets/pixel_glyph.dart';
@@ -119,7 +121,6 @@ class AuthGate extends StatefulWidget {
     this.openFinanceCategoryStore,
     this.openFinanceEntryStore,
     this.financeSettings,
-    this.calendarView,
     this.clockStore,
     this.alarmScheduler,
     this.passwords,
@@ -137,8 +138,10 @@ class AuthGate extends StatefulWidget {
     this.wallpaper,
     this.appearance,
     this.voice,
+    this.speech,
     this.nowPlaying,
     this.navHint,
+    this.gestures,
     this.now,
     this.flavor,
   });
@@ -207,9 +210,6 @@ class AuthGate extends StatefulWidget {
   final Future<FinanceEntryStore> Function(String userId)? openFinanceEntryStore;
   final FinanceSettings? financeSettings;
 
-  /// La vista con la que se abre el calendario (semana o mes), que se elige en Configuración.
-  final CalendarViewStore? calendarView;
-
   /// El reloj (alarmas y cronómetro): dónde se guarda, solo en el teléfono, y cómo suenan las alarmas. Sin el almacén no hay sección «Reloj».
   final ClockStore? clockStore;
   final AlarmScheduler? alarmScheduler;
@@ -236,14 +236,14 @@ class AuthGate extends StatefulWidget {
   /// Lo que mantiene la música sonando en segundo plano (red despierta, permiso de notificaciones) y el estado de la batería (Ajustes).
   final BackgroundPlayback? background;
 
-
-  /// El clima de Inicio y su ciudad. Sin esto no hay tarjeta del clima ni grupo «Clima».
+  /// El clima de Inicio y su ciudad. Sin esto no hay tarjeta del clima ni ficha «Clima».
   final WeatherController? weather;
+
 
   /// Las 8 apps del disco de Inicio. Sin esto no hay disco ni grupo «Apps del disco».
   final DockController? dock;
 
-  /// El estado del teléfono para Inicio (batería, memoria, almacenamiento, Wi-Fi y Bluetooth). Sin esto esos paneles dicen que no hay.
+  /// El estado del teléfono para Inicio (batería, memoria, almacenamiento y Wi-Fi). Sin esto esos paneles dicen que no hay.
   final SystemController? system;
 
   /// Los contactos del teléfono (la sección «Contactos»). Sin esto la sección no sale.
@@ -261,11 +261,17 @@ class AuthGate extends StatefulWidget {
   /// La voz que lee los mensajes con la pantalla apagada (solo KyraAdmin). Sin esto no hay ficha «Voz».
   final VoiceController? voice;
 
+  /// El reconocimiento de voz para los comandos de voz («abre WhatsApp») y el aviso de «Kyra». Sin esto no hay comandos de voz.
+  final SpeechInput? speech;
+
   /// La portada de lo que suena, para el fondo de toda la app: aquí se le da el reproductor. Sin esto el fondo no cambia al sonar.
   final NowPlayingBackdrop? nowPlaying;
 
   /// Si ya se enseñó cómo abrir el menú circular (la pista de Inicio). Sin esto no hay pista.
   final NavHintStore? navHint;
+
+  /// Los ajustes de los gestos (tocar dos veces el fondo de Inicio para apagar la pantalla). Sin esto no hay ficha «Gestos» ni doble toque.
+  final GestureSettings? gestures;
 
   /// El reloj de Inicio (en las pruebas, uno fijo).
   final DateTime Function()? now;
@@ -786,9 +792,10 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
               wallpaper: widget.wallpaper,
               server: server,
               users: _usersController(),
-              calendarView: widget.calendarView,
               vault: widget.vault,
               voice: widget.voice,
+              gestures: widget.gestures,
+              system: widget.system,
               initialTile: tile,
               // las secciones que son una pantalla entera viven en Configuración (no en el menú circular): su ficha las abre encima
               links: [
@@ -796,7 +803,6 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
                   SettingsLink(
                     id: 'nube',
                     title: 'Nube',
-                    code: 'CFG·NUBE',
                     icon: Icons.cloud_outlined,
                     builder: (context) => NubePage(
                       account: account,
@@ -813,9 +819,9 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
                     ),
                   ),
                 if (_passwordsGate != null)
-                  SettingsLink(id: 'passwords', title: 'Contraseñas', code: 'CFG·PASS', icon: Icons.lock_outline_rounded, builder: (_) => PasswordsPage(backend: _passwordsGate)),
+                  SettingsLink(id: 'passwords', title: 'Contraseñas', icon: Icons.lock_outline_rounded, builder: (_) => PasswordsPage(backend: _passwordsGate)),
                 if (_improvementsGate != null)
-                  SettingsLink(id: 'improvements', title: 'Mejoras', code: 'CFG·MEJ', icon: Icons.checklist_rounded, builder: (_) => ImprovementsPage(backend: _improvementsGate)),
+                  SettingsLink(id: 'improvements', title: 'Mejoras', icon: Icons.checklist_rounded, builder: (_) => ImprovementsPage(backend: _improvementsGate)),
               ],
             );
             _openClock();
@@ -824,7 +830,12 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
               initial: 0,
               canExit: () => !(widget.dock?.isLauncher ?? false),
               dock: widget.dock,
+              speech: widget.speech,
               hint: widget.navHint,
+              // el asistente de voz: la agenda, la música y el teléfono de esta cuenta, y lo encendido en Configuración → Voz
+              voiceCommands: widget.voice?.commands,
+              voiceServices: VoiceServices(tasks: tasks, reminders: reminders, events: events, habits: habits, player: player, local: local, system: widget.system, now: widget.now ?? DateTime.now),
+              openSettings: (context, tile) => unawaited(showSettings(context, settingsPage(tile: tile))),
               actions: [
                 NavAction(
                   id: 'settings',
@@ -833,6 +844,34 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
                   label: 'Configuración',
                   run: (context) => unawaited(showSettings(context, settingsPage())),
                 ),
+                // los atajos (solo en el mosaico de CyberKyora): las fichas de Configuración y el Wi-Fi
+                if (widget.wallpaper != null)
+                  NavAction(
+                    id: 'cfg-wallpaper',
+                    icon: Icons.wallpaper_outlined,
+                    label: 'Fondo',
+                    small: true,
+                    shortcut: true,
+                    run: (context) => unawaited(showSettings(context, settingsPage(tile: 'wallpaper'))),
+                  ),
+                NavAction(
+                  id: 'cfg-account',
+                  icon: Icons.person_outline_rounded,
+                  label: 'Cuenta',
+                  small: true,
+                  shortcut: true,
+                  run: (context) => unawaited(showSettings(context, settingsPage(tile: 'account'))),
+                ),
+                if (widget.system != null) ...[
+                  NavAction(
+                    id: 'quick-wifi',
+                    icon: Icons.wifi_rounded,
+                    label: 'Wi-Fi',
+                    small: true,
+                    shortcut: true,
+                    run: (_) => unawaited(widget.system!.openWifi()),
+                  ),
+                ],
               ],
               sections: [
                 AppSection(
@@ -845,6 +884,7 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
                     weather: widget.weather,
                     dock: widget.dock,
                     system: widget.system,
+                    gestures: widget.gestures,
                     player: player,
                     favorites: widget.favorites,
                     albumRequest: _albumRequest,
@@ -856,15 +896,16 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
                     reminders: reminders,
                     habits: habits,
                     events: events,
-                    calendarView: widget.calendarView,
                   ),
                 ),
+                // el Reloj no sale en el menú de funciones: se llega a él manteniendo pulsada la hora de Inicio o tocando su panel
                 if (widget.clockStore != null)
                   AppSection(
                     id: 'clock',
                     icon: Icons.alarm_outlined,
                     glyph: PixelGlyphs.alarm,
                     label: 'Reloj',
+                    inMenu: false,
                     builder: (_) => _clockPage(),
                   ),
                 if (_dm != null)

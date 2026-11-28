@@ -21,8 +21,8 @@ class AppPalette {
   /// El texto que va sobre el acento: casi negro, o blanco si el acento es muy oscuro.
   Color get onAccent => accent.computeLuminance() > 0.18 ? const Color(0xFF0A0B0D) : const Color(0xFFFFFFFF);
 
-  /// El de siempre: un naranja.
-  static const standard = AppPalette(accent: Color(0xFFFF5A1F));
+  /// El de siempre (sin fondo de pantalla): el lima del HUD (ronda 18).
+  static const standard = AppPalette(accent: Color(0xFFC8F31D));
 }
 
 /// Los colores de la app: un negro limpio con tarjetas en grises oscuros, texto claro y **un acento de neón** (el que sale del fondo de pantalla) para lo
@@ -205,11 +205,12 @@ TextStyle hudLabel({double size = 15, Color? color}) =>
 /// Un título o una cifra grande: la grotesca, en seminegrita y con las letras algo juntas. Con el estilo Cyber, la condensada (Bebas Neue,
 /// un poco más grande porque es estrecha), como los títulos de KyraFamily.
 TextStyle display({double size = 32, Color? color, FontWeight weight = FontWeight.w600}) => cyberStyle
-    ? TextStyle(fontFamily: displayFont, fontSize: size * cyberDisplayScale, fontWeight: FontWeight.w400, letterSpacing: size * 0.012, height: 0.98, color: color)
+    // ronda 18 (HUD): cifras y títulos grandes delgados, de números del mismo ancho (como «11:34» de la referencia)
+    ? TextStyle(fontFamily: appFont, fontSize: size * cyberDisplayScale, fontWeight: FontWeight.w300, letterSpacing: size * 0.01, height: 1.0, color: color, fontFeatures: const [FontFeature.tabularFigures()])
     : TextStyle(fontFamily: appFont, fontSize: size, fontWeight: weight, letterSpacing: -size * 0.03, height: 1.05, color: color);
 
 /// Cuánto más grande va la condensada que la grotesca a la que sustituye (para que ocupe un alto parecido).
-const cyberDisplayScale = 1.2;
+const cyberDisplayScale = 1.0;
 
 /// Títulos de un grupo y botones: seminegrita. Con el estilo Cyber, monoespaciada con las letras separadas.
 TextStyle lcdLabel({double size = 15, Color? color}) => cyberStyle
@@ -288,17 +289,31 @@ ThemeData buildTheme([KyoraColors? colors]) {
     ),
     iconTheme: IconThemeData(color: c.ink),
     dividerTheme: DividerThemeData(color: c.edge, thickness: 1, space: 1),
-    inputDecorationTheme: InputDecorationTheme(
-      // de cristal: un velo del acento sobre lo que haya detrás (el fondo se ve), no un bloque negro
-      // CyberKyora: un velo translúcido con el filo de la retícula (se ve el cuadro de debajo) y el acento al escribir
-      filled: true,
-      fillColor: cyberStyle ? Colors.black.withValues(alpha: 0.3) : c.accent.withValues(alpha: 0.07),
-      hintStyle: TextStyle(fontFamily: bodyFont, color: c.dim, fontSize: cyberStyle ? 15 : 16),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-      border: OutlineInputBorder(borderRadius: BorderRadius.zero, borderSide: BorderSide(color: cyberStyle ? Colors.white.withValues(alpha: 0.18) : c.accent.withValues(alpha: 0.3))),
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.zero, borderSide: BorderSide(color: cyberStyle ? Colors.white.withValues(alpha: 0.18) : c.accent.withValues(alpha: 0.3))),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.zero, borderSide: BorderSide(color: c.accent, width: cyberStyle ? 1.2 : 1.5)),
-    ),
+    inputDecorationTheme: cyberStyle
+        // ronda 18 (HUD): un campo es una franja oscura con un **subrayado** fino que se enciende del acento al escribir; la etiqueta, en mono
+        ? InputDecorationTheme(
+            filled: true,
+            fillColor: Colors.black.withValues(alpha: 0.55),
+            hintStyle: TextStyle(fontFamily: bodyFont, color: c.dim, fontSize: 15),
+            labelStyle: TextStyle(fontFamily: monoFont, color: c.dim, fontSize: 15, letterSpacing: 1.4),
+            floatingLabelStyle: TextStyle(fontFamily: monoFont, color: c.accent, fontSize: 15, letterSpacing: 1.4),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            border: UnderlineInputBorder(borderRadius: BorderRadius.zero, borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.28))),
+            enabledBorder: UnderlineInputBorder(borderRadius: BorderRadius.zero, borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.28))),
+            focusedBorder: UnderlineInputBorder(borderRadius: BorderRadius.zero, borderSide: BorderSide(color: c.accent, width: 2)),
+            errorBorder: UnderlineInputBorder(borderRadius: BorderRadius.zero, borderSide: BorderSide(color: c.warn)),
+            focusedErrorBorder: UnderlineInputBorder(borderRadius: BorderRadius.zero, borderSide: BorderSide(color: c.warn, width: 2)),
+          )
+        : InputDecorationTheme(
+            // de cristal: un velo del acento sobre lo que haya detrás (el fondo se ve), no un bloque negro
+            filled: true,
+            fillColor: c.accent.withValues(alpha: 0.07),
+            hintStyle: TextStyle(fontFamily: bodyFont, color: c.dim, fontSize: 16),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+            border: OutlineInputBorder(borderRadius: BorderRadius.zero, borderSide: BorderSide(color: c.accent.withValues(alpha: 0.3))),
+            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.zero, borderSide: BorderSide(color: c.accent.withValues(alpha: 0.3))),
+            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.zero, borderSide: BorderSide(color: c.accent, width: 1.5)),
+          ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: c.accent,
