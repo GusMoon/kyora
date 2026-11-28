@@ -1,4 +1,4 @@
-// Cuentas de Kyra y Merida: solo el administrador las crea (el registro público está apagado).
+// Cuentas de Kyora: solo el administrador las crea (el registro público está apagado).
 //
 // Se llama con la sesión de quien administra (cabecera Authorization: Bearer <jwt>), así que se despliega CON verificación de JWT:
 //   supabase functions deploy admin-users
@@ -108,10 +108,6 @@ async function create(db: Db, body: Record<string, unknown>) {
     await db.auth.admin.deleteUser(id); // no dejar una cuenta a medias
     return fail("create_failed", 500);
   }
-  // Todas las cuentas entran al chat familiar (solo ven algo cuando están verificadas).
-  const { error: familyError } = await db.from("family_members").upsert({ user_id: id });
-  if (familyError) console.error("admin-users family", familyError.message);
-
   return json({ id, username, role, code }, 201);
 }
 
@@ -145,7 +141,7 @@ async function remove(db: Db, callerId: string, body: Record<string, unknown>) {
   const id = String(body.user_id ?? "");
   if (!id) return fail("bad_request");
   if (id === callerId) return fail("cannot_change_self", 409);
-  const { error } = await db.auth.admin.deleteUser(id); // el perfil y la familia caen en cascada
+  const { error } = await db.auth.admin.deleteUser(id); // el perfil cae en cascada
   if (error) return fail("user_not_found", 404);
   return json({ ok: true });
 }

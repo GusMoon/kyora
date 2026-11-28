@@ -1,4 +1,6 @@
-# Endpoints del chat
+# Endpoints de Kyora
+
+El modelo completo (tablas, permisos y errores de cada función) está en [`MODELO.md`](MODELO.md).
 
 Todos cuelgan de `SUPABASE_URL`. Cabeceras comunes: `apikey: <SUPABASE_ANON_KEY>` y, después de entrar, `Authorization: Bearer <access_token>`. Los errores vuelven como `{"code", "message", "details", "hint"}` con el estado HTTP que corresponda.
 
@@ -64,25 +66,6 @@ Devuelve un arreglo de mensajes (como arriba, con `received_at`) **del más anti
 
 **Ya no hay registro público** (`/auth/v1/signup` debe estar apagado en Supabase). Las cuentas las crea el administrador con la función `POST /functions/v1/admin-users` (cabecera `Authorization: Bearer <sesión del administrador>`) y `{"action": "create", "username", "password", "role": "intern" | "admin"}` → `{"id", "username", "role", "code"}` (el código de 6 dígitos sale una sola vez). Otras acciones: `set_role` (`user_id`, `role`), `regenerate_code` (`user_id`) → `{"code"}` y `remove` (`user_id`). Errores: `invalid_username`, `invalid_password`, `username_taken`, `not_admin` (403), `unauthorized` (401), `cannot_change_self`, `user_not_found`. Se entra con `POST /auth/v1/token?grant_type=password` y el correo `<nombre>@kyra.local`.
 
-### Chat privado 1 a 1 (Kyra, `schema.sql` §19)
-
-Los mensajes son **permanentes**: «borrar para mí» solo oculta para quien lo pide; borrar de la base de datos solo lo hace el administrador.
-Hace falta una cuenta verificada (si no: `not_verified`). Tiempo real: la tabla `dm_messages` (la seguridad por fila decide quién recibe cada fila).
-
-| Función | Quién | Cuerpo → respuesta |
-|---|---|---|
-| `dm_directory` | con sesión | `{}` → `[{"id", "username", "role", "online"}]`: todas las cuentas verificadas menos la propia |
-| `dm_open_thread` | con sesión | `{"p_user"}` → la conversación con esa persona (se crea si no existe): `{"id", "other", "last", "unread", "last_message_at"}` |
-| `dm_list_threads` | con sesión | `{}` → las conversaciones propias con algo que enseñar, la más reciente primero (mismo formato) |
-| `dm_list_messages` | participante | `{"p_thread", "p_before", "p_after", "p_limit"}` → `[{"id", "thread_id", "sender_id", "sender_device", "body", "sent_at", "created_at"}]`, sin lo oculto ni lo vaciado |
-| `dm_send` | participante | `{"p_id", "p_thread", "p_body", "p_sent_at", "p_device"}` → el mensaje. Repetir el mismo `p_id` no duplica |
-| `dm_hide_message` | participante | `{"p_id"}` → nada. «Borrar para mí» |
-| `dm_clear_thread` | participante | `{"p_thread"}` → nada. «Vaciar chat» solo para quien llama |
-| `dm_mark_read` | participante | `{"p_thread"}` → nada. Pone a cero los no leídos |
-| `dm_admin_threads` | solo admin | `{}` → `[{"id", "a", "b", "count", "last_message_at"}]` |
-| `dm_admin_messages` | solo admin | `{"p_thread", "p_before", "p_limit"}` → todos los mensajes (también los ocultos), con `sender_name` |
-| `dm_admin_delete_message` / `dm_admin_delete_thread` | solo admin | `{"p_id"}` / `{"p_thread"}` → nada. Borran de verdad |
-
 ## 3. Tablas (PostgREST), si hace falta algo suelto
 
 `GET /rest/v1/messages?conversation_id=eq.<uuid>&order=sent_at.desc&limit=50&select=*,attachments(*)` (solo lectura recomendada; para escribir, usa `send_message`).
@@ -94,15 +77,6 @@ Sin RPC, con PostgREST (cada cuenta ve solo lo suyo; crear y cambiar exige ser a
 - **Listar**: `GET /rest/v1/chat_commands?select=id,name,command,url&order=command`.
 - **Crear**: `POST /rest/v1/chat_commands` con `{"name": "YouTube", "command": "youtube", "url": "https://youtube.com"}`. `command` va sin «/», en minúsculas, `[a-z0-9_-]{1,24}`; `url` debe empezar por `http://` o `https://`. Repetir un `command` da `23505`.
 - **Quitar**: `DELETE /rest/v1/chat_commands?id=eq.<uuid>`.
-
-### Tareas: `tasks`, `tags`, `task_tags`
-
-Sin RPC: se usan directamente con PostgREST (cada cuenta solo ve y toca lo suyo; no hace falta ser administrador).
-
-- **Subir** (idempotente): `POST /rest/v1/tasks?on_conflict=id` con `Prefer: resolution=merge-duplicates` y un arreglo de filas `{"id", "parent_id", "position", "name", "description", "status", "expected_min", "real_s", "timer_started", "due", "finished", "created_at", "updated_at", "deleted_at"}`. `status`: `pending`, `doing`, `review`, `done`. Igual `tags` (`{"id","name","color","updated_at","deleted_at"}`, `on_conflict=id`) y `task_tags` (`{"task_id","tag_id","updated_at","deleted_at"}`, `on_conflict=task_id,tag_id`). Las horas van en UTC (ISO 8601).
-- **Bajar las novedades**: `GET /rest/v1/tasks?synced_at=gt.<última hora leída>&order=synced_at.asc&limit=500` (sin el filtro la primera vez). `synced_at` lo pone el servidor en cada escritura aceptada.
-- **Borrar**: no hay `DELETE`; se sube la fila con `deleted_at` puesto (y un `updated_at` más nuevo).
-- **Conflictos**: una escritura con `updated_at` igual o más viejo que el guardado se ignora en silencio (trigger `sync_guard`): gana el cambio más reciente.
 
 ## 4. Archivos (Storage), bucket privado `chat-files`
 
