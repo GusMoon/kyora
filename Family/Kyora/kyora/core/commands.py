@@ -49,7 +49,7 @@ ACTION_TEXT = {
     "wm.close": "Cerrar la ventana con foco",
     "wm.close_all": "Cerrar todas las ventanas de todos los escritorios (un atajo aparte, difícil de pulsar sin querer)",
     "desktop.create": "Nuevo escritorio (y se va a él)",
-    "desktop.step": "Ir al escritorio anterior o siguiente (la pantalla se desliza)",
+    "desktop.step": "Ir al escritorio anterior o siguiente (con el efecto holograma)",
     "desktop.switch": "Ir a un escritorio",
     "desktop.close_current": "Cerrar este escritorio (sus ventanas pasan al anterior)",
     "power.menu": "Apagar, reiniciar o suspender el equipo",
@@ -59,7 +59,8 @@ ACTION_TEXT = {
     "search.toggle": "Buscador de apps, archivos y carpetas",
     "search.open_mode": "Tus tareas (T, directo en el tablero Kanban), tus notas (N) y el chat con tus dispositivos (C), aquí mismo",
     "music.panel": "Música: tus listas de YouTube y su descarga en MP3 (carpeta Música)",
-    "app.release": "Salida de emergencia: devuelve todo a Windows y cierra Kyora",
+    "hud.toggle": "El escritorio de Kyora al frente (equipo, música, clima, red y ventanas en espera); otra vez, atrás",
+    "app.release": "Cerrar Kyora (salida de emergencia): devuelve las ventanas y la barra a Windows",
     "wm.float_toggle": "Sacar la ventana del mosaico o devolverla",
     "wm.zoom_toggle": "Ventana en grande sobre todo el hueco",
     "wm.park": "Mandar la ventana con foco a la espera",
@@ -75,7 +76,7 @@ ACTION_SECTION = {
     "wm.float_toggle": "Ventanas", "wm.zoom_toggle": "Ventanas", "wm.park": "Ventanas", "wm.solo": "Ventanas",
     "desktop.create": "Escritorios", "desktop.step": "Escritorios", "desktop.switch": "Escritorios",
     "desktop.close_current": "Escritorios", "wallpaper.mode": "Sistema", "power.menu": "Sistema",
-    "music.panel": "Sistema", "app.release": "Sistema",
+    "music.panel": "Sistema", "hud.toggle": "Navegación", "app.release": "Sistema",
 }
 
 # atajos de dentro del buscador (no son globales: solo funcionan con ellos abiertos)
@@ -154,7 +155,7 @@ def sections(hotkeys):
 SECTION_INFO = {
     "Navegación": "Moverte entre ventanas y abrir el buscador: lo que usas todo el día.",
     "Ventanas": "Acomodar el mosaico: orientación, mover, cerrar y reemplazar ventanas.",
-    "Escritorios": "Crear, cerrar y cambiar de escritorio (la pantalla se desliza al de al lado).",
+    "Escritorios": "Crear, cerrar y cambiar de escritorio (las ventanas nuevas aparecen como un holograma).",
     "Sistema": "Fondos de pantalla, música, energía, el foco con el ratón y la salida de emergencia.",
     "Tareas": "Tus tareas y notas, y los atajos que valen dentro del buscador.",
 }
@@ -162,6 +163,7 @@ SECTION_INFO = {
 KEY_GROUPS = (
     ("Ctrl+Shift", "Control y Mayús a la vez: los atajos principales de Kyora (la tecla Windows está bloqueada)."),
     ("Ctrl+Shift+Alt", "Control, Mayús y Alt: orientación de la ventana, cerrar todo, cerrar escritorio y la salida de emergencia."),
+    ("Ctrl+Alt", "Control y el Alt izquierdo: cerrar Kyora. Con AltGr no se dispara (AltGr+Q sigue escribiendo @)."),
     ("Ctrl", "Atajos con Control: los de dentro de las tareas y las notas."),
     ("Alt", "Combinaciones de dos teclas con Alt (Alt+F+flecha...): para quien las configure en config.json."),
     ("Otras", "Teclas sueltas y prefijos que se escriben en el buscador."),

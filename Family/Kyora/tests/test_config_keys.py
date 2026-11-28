@@ -1,4 +1,5 @@
 from kyora.config import DEFAULTS
+from kyora.core.chords import CTRL_ALT
 from kyora.system.hotkeys import parse_chord, parse_combo, split_bindings
 
 
@@ -17,6 +18,7 @@ def test_default_shortcuts():
         "ctrl+shift+q": ["wm.close", {}],
         "ctrl+shift+alt+x": ["wm.close_all", {}],
         "ctrl+shift+m": ["music.panel", {}],
+        "ctrl+shift+h": ["hud.toggle", {}],
         "ctrl+shift+c": ["search.open_mode", {"mode": "chat"}],
         **{f"ctrl+shift+{d}": ["wm.move", {"dir": d}] for d in arrows},
         **{f"ctrl+shift+alt+{d}": ["wm.arrange", {"dir": d}] for d in arrows},
@@ -25,11 +27,14 @@ def test_default_shortcuts():
         "ctrl+shift+pagedown": ["desktop.step", {"delta": 1}],
         "ctrl+shift+alt+e": ["desktop.close_current", {}],
         "ctrl+alt+shift+q": ["app.release", {}],
+        "ctrl+alt+q": ["app.release", {}],
     }
     assert keys == expected
     assert not any("win" in combo.split("+") for combo in keys)  # la tecla Windows no se usa
     normal, chords, taps, failed = split_bindings(keys)
-    assert normal == keys and not chords and not taps and not failed  # todos por RegisterHotKey
+    # Ctrl+Alt+Q lo lleva el gancho del teclado (solo el Alt izquierdo); todos los demás, RegisterHotKey
+    assert chords == {(CTRL_ALT, ord("Q")): ["app.release", {}]} and not taps and not failed
+    assert normal == {c: spec for c, spec in keys.items() if c != "ctrl+alt+q"}
     for combo in normal:
         parse_combo(combo)
 

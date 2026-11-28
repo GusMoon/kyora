@@ -7,7 +7,7 @@ def test_default_shortcuts_are_grouped_and_described():
     assert rows["Ctrl+Shift+←/→/↑/↓"].startswith("Mover la ventana con foco")
     assert rows["Ctrl+Shift+Alt+←/→/↑/↓"].startswith("Orientación de la ventana con foco")
     assert rows["Ctrl+Shift+1/2/3"] == "Ver 1, 2 o 3 ventanas"
-    assert rows["Ctrl+Shift+RePág/AvPág"] == "Ir al escritorio anterior o siguiente (la pantalla se desliza)"
+    assert rows["Ctrl+Shift+RePág/AvPág"] == "Ir al escritorio anterior o siguiente (con el efecto holograma)"
     assert rows["Ctrl+Shift+Espacio"] == "Buscador de apps, archivos y carpetas"
     assert rows["Ctrl+Shift+T/N/C"].startswith("Tus tareas (T, directo en el tablero Kanban)")
     assert rows["Ctrl+Shift+W"].startswith("Ver solo los fondos")
@@ -17,7 +17,9 @@ def test_default_shortcuts_are_grouped_and_described():
     assert rows["Ctrl+Shift+X"] == "Apagar, reiniciar o suspender el equipo"
     assert "Ctrl+Shift+Alt+Q" in rows and "Ctrl+Shift+F" in rows and "Ctrl+Shift+M" in rows
     assert not any("Win" in key for key in rows)  # la tecla Windows está bloqueada
-    assert len(rows) == 16 + len(PANEL_ROWS)
+    assert rows["Ctrl+Shift+H"].startswith("El escritorio de Kyora")
+    assert rows["Ctrl+Alt+Q"].startswith("Cerrar Kyora")
+    assert len(rows) == 18 + len(PANEL_ROWS)
 
 
 def test_unknown_actions_and_chords():

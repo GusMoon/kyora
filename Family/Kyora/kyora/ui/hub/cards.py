@@ -1,101 +1,56 @@
-"""Piezas de superficie de Kyora, con la rúbrica de Docs/DISEÑO.md (skeumorfismo oscuro inspirado en Linux).
+"""Piezas de superficie de Kyora, con la rúbrica de Docs/DISEÑO.md (HUD sci-fi: planas, rectas y con líneas de 1 px).
 
-- paint_glass (el nombre es de antes): la placa elevada, opaca, con degradado suave (más clara arriba), filete de luz
-  de 1 px arriba, línea oscura alrededor y una sombra corta debajo. `hi`: la elegida, más clara.
-- paint_well: el hueco hundido (campos, carriles): más oscuro, sombra interior arriba y filete claro abajo.
-- paint_flat / paint_flat_well: la excepción plana (tipo GNOME) de las tareas y las notas.
+- paint_glass (el nombre es de antes): la placa. `hi`: la elegida, más clara y con corchetes del acento.
+- paint_well: el hueco de un campo o un carril: translúcido, se adivina la cuadrícula.
+- paint_flat / paint_flat_well: tarjetas y columnas (tareas, notas y chat).
 - Glass: un widget que es solo una placa (para meter contenido dentro).
 - Card: un título suelto encima y debajo la placa, en `self.inner`.
 - BarChart: barras redondeadas con la actual más clara; al pasar el ratón, una tarjetita con el valor.
 - Pills: selector de dos o más opciones en forma de píldora.
 """
 from PySide6.QtCore import QRectF, Qt, Signal
-from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
-from kyora.ui import glyphs
+from kyora.ui import glyphs, hud
 from kyora.ui.bar import font
 
 
 def paint_glass(p, theme, rect, radius=None, hi=False, fill=None, shadow=True):
-    """Placa elevada en `rect` (ver Docs/DISEÑO.md). `hi`: elegida (más clara). `fill`: un color liso (con el mismo
-    relieve). `shadow`: la sombra corta de debajo."""
+    """La placa en `rect` (ver Docs/DISEÑO.md): lisa, recta y con borde de 1 px. `hi`: la elegida, más clara y con dos
+    corchetes del acento. `fill`: otro color liso. `radius` y `shadow` son de antes y ya no cambian nada."""
     t = theme
-    radius = t.card_radius if radius is None else radius
-    box = QRectF(rect).adjusted(1, 0.5, -1, -2.5 if shadow else -0.5)
-    shape = QPainterPath()
-    shape.addRoundedRect(box, radius, radius)
-    p.save()
-    if shadow:
-        p.setPen(Qt.NoPen)
-        for grow, alpha in ((2.0, 45), (1.0, 70)):  # la sombra corta, pegada debajo
-            p.setBrush(QColor(0, 0, 0, alpha))
-            p.drawRoundedRect(box.adjusted(-grow / 2, grow, grow / 2, grow), radius + grow / 2, radius + grow / 2)
-    if fill is not None:
-        top = QColor(fill)
-        grad = QLinearGradient(box.topLeft(), box.bottomLeft())
-        grad.setColorAt(0, top.lighter(106))
-        grad.setColorAt(1, top.darker(108))
-    else:
-        grad = QLinearGradient(box.topLeft(), box.bottomLeft())
-        grad.setColorAt(0, QColor(t.plate_pick if hi else t.plate_top))
-        grad.setColorAt(1, QColor(t.plate_top if hi else t.plate_bottom))
-    p.fillPath(shape, grad)
-    p.setBrush(Qt.NoBrush)
-    p.setPen(QPen(QColor(0, 0, 0, 170), 1))  # la línea oscura de fuera
-    p.drawPath(shape)
-    light = QLinearGradient(box.topLeft(), box.bottomLeft())  # el filete de luz: solo arriba
-    light.setColorAt(0, QColor(t.plate_hi))
-    light.setColorAt(min(12 / max(box.height(), 1), 1), QColor(0, 0, 0, 0))
-    inner = QPainterPath()
-    inner.addRoundedRect(box.adjusted(1, 1, -1, -1), max(radius - 1, 0), max(radius - 1, 0))
-    p.setPen(QPen(QBrush(light), 1))
-    p.drawPath(inner)
-    p.restore()
+    box = QRectF(rect)
+    color = QColor(fill) if fill is not None else QColor(t.plate_pick if hi else t.plate_top)
+    hud.paint_frame(p, box, t, hover=hi, fill=color)
+    if hi:
+        hud.paint_brackets(p, box, t.gold, t, length=min(t.bracket_len, 8), inset=0)
 
 
 def paint_well(p, theme, rect, radius=8):
-    """Hueco hundido en `rect`: fondo más oscuro, sombra interior arriba y un filete claro abajo."""
-    t = theme
-    box = QRectF(rect).adjusted(0.5, 0.5, -0.5, -0.5)
-    shape = QPainterPath()
-    shape.addRoundedRect(box, radius, radius)
-    p.save()
-    grad = QLinearGradient(box.topLeft(), box.bottomLeft())
-    grad.setColorAt(0, QColor(t.frame_dark))
-    grad.setColorAt(1, QColor(t.frame))
-    p.fillPath(shape, grad)
-    p.setClipPath(shape)
-    p.setPen(QPen(QColor(0, 0, 0, 140), 2))
-    p.drawLine(box.topLeft(), box.topRight())  # la sombra interior de arriba
-    p.setClipping(False)
-    p.setBrush(Qt.NoBrush)
-    edge = QLinearGradient(box.topLeft(), box.bottomLeft())
-    edge.setColorAt(0, QColor(0, 0, 0, 160))
-    edge.setColorAt(1, QColor(255, 255, 255, 28))
-    p.setPen(QPen(QBrush(edge), 1))
-    p.drawPath(shape)
-    p.restore()
+    """El hueco de un campo o un carril en `rect`: translúcido (se adivina la cuadrícula) y con borde de 1 px."""
+    hud.paint_frame(p, rect, theme, fill=theme.field)
 
 
-FLAT_EDGE = QColor(255, 255, 255, 20)  # el borde fino de las superficies planas
+FLAT_EDGE = QColor(255, 255, 255, 31)  # el borde fino de las superficies (el mismo que `theme.line`)
 
 
 def paint_flat(p, theme, rect, radius=12, hi=False, fill=None):
-    """Superficie plana (tareas y notas, por ahora; ver Docs/DISEÑO.md): relleno liso, esquinas redondeadas y un borde
-    de 1 px. Sin degradado, filete ni sombra. `hi`: la elegida, algo más clara. `fill`: otro color liso."""
+    """Una tarjeta de tareas, notas o chat: relleno liso, esquinas rectas y un borde de 1 px. `hi`: la elegida, algo
+    más clara. `fill`: otro color liso."""
     t = theme
     box = QRectF(rect).adjusted(0.5, 0.5, -0.5, -0.5)
     p.save()
+    p.setRenderHint(QPainter.Antialiasing, False)
     p.setPen(QPen(FLAT_EDGE, 1))
     p.setBrush(QColor(fill) if fill is not None else QColor(t.plate_pick if hi else t.plate_top))
-    p.drawRoundedRect(box, radius, radius)
+    p.drawRect(box)
     p.restore()
 
 
 def paint_flat_well(p, theme, rect, radius=12):
-    """Fondo plano más oscuro (columnas del Kanban, la píldora de la fecha), con el mismo borde fino."""
-    paint_flat(p, theme, rect, radius, fill=theme.frame_dark)
+    """Fondo translúcido (columnas del Kanban, la píldora de la fecha), con el mismo borde fino."""
+    paint_flat(p, theme, rect, radius, fill=theme.field)
 
 
 class Glass(QWidget):

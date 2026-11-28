@@ -19,10 +19,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from kyora.ui import glyphs
+from kyora.ui import fonts, glyphs, hud
 from kyora.ui.bar import font
 from kyora.ui.dock import DockPage
-from kyora.ui.search import _css
 from kyora.ui.status_icon import paint_status
 
 ROW_H = 40
@@ -395,14 +394,9 @@ class CookiePanel(QWidget):
         self.message = QLabel("YouTube necesita cookies nuevas")
         self.message.setAlignment(Qt.AlignCenter)
         self.message.setFont(font(t, t.font_px))
-        self.message.setStyleSheet(f"color: {t.dim};")
         self.add = QPushButton("Agregar cookies")
         self.paste = QPlainTextEdit()
         self.paste.setPlaceholderText("Pega aquí el contenido de tu cookies.txt")
-        self.paste.setStyleSheet(
-            f"QPlainTextEdit {{ background: {t.frame_dark}; color: {t.ink}; border: 1px solid {_css(t.line)};"
-            f" border-radius: 10px; padding: 8px; font: {t.small_px}px '{t.mono_family}'; }}"
-            f"QPlainTextEdit:focus {{ border-color: {t.gold}; }}")
         self.accept = QPushButton("Guardar")
         self.cancel = QPushButton("Cancelar")
         for button in (self.add, self.accept, self.cancel):
@@ -427,7 +421,16 @@ class CookiePanel(QWidget):
         layout.addWidget(self.add, 0, Qt.AlignHCenter)
         layout.addWidget(self.form, 4)
         layout.addStretch(1)
+        self.retheme(theme)
         self._close()
+
+    def retheme(self, theme):
+        self.theme = t = theme
+        self.message.setStyleSheet(f"color: {t.dim};")
+        self.paste.setStyleSheet(
+            f"QPlainTextEdit {{ background: {hud.css(t.field)}; color: {t.ink}; border: 1px solid {hud.css(t.line)};"
+            f" padding: 8px; font: {fonts.qss(t, 'label')}; }}"
+            f"QPlainTextEdit:focus {{ border-color: {t.gold}; }}")
 
     def say(self, text):
         self.message.setText(text)
@@ -467,7 +470,7 @@ class MusicPage(DockPage):
         self.asking = None  # las canciones por mandar mientras se elige a quién: lista de ids, o [] = todas las pendientes
         self.sound = ""  # "loading", "playing" o "paused" de la que va en `self.at`
         t = theme
-        self.title = QLabel("Música")
+        self.title = QLabel("")  # el nombre de la lista abierta («Música» ya lo dice la ventana)
         self.title.setFont(font(t, t.font_px + 3, bold=True))
         self.back = QPushButton("Listas")
         self.download = QPushButton("Descargar")
@@ -486,7 +489,7 @@ class MusicPage(DockPage):
         self.note = QLabel("")
         self.note.setWordWrap(True)
         self.note.setFont(font(t, t.font_px))
-        self.note.setStyleSheet(f"color: {t.dim};")
+        self._warned = False  # la línea de avisos está en rojo
         self.install = QPushButton("Instalar FFmpeg")
         self.install.setCursor(Qt.PointingHandCursor)
         self.install.setFocusPolicy(Qt.NoFocus)
@@ -512,14 +515,13 @@ class MusicPage(DockPage):
         layout.addWidget(self.list, 1)
         layout.addWidget(self.cookies, 1)
         layout.addWidget(self.recipients, 1)
-        self.setStyleSheet(
-            f"QWidget {{ background: transparent; color: {t.ink}; }}"
-            f"QPushButton {{ background: {_css(t.hover)}; border: 1px solid {_css(t.line)}; border-radius: 8px;"
-            f" padding: 6px 12px; font: {t.font_px}px '{t.font_family}'; }}"
-            f"QPushButton:hover {{ border-color: {_css(t.gold_line)}; }}"
-            f"QPushButton:disabled {{ color: {_css(t.dim)}; }}"
-        )
+        self.retheme(theme)
         self._sync()
+
+    def retheme(self, theme):
+        self.theme = theme
+        self.note.setStyleSheet(f"color: {theme.warn if self._warned else theme.dim};")
+        self.setStyleSheet(f"QWidget {{ background: transparent; color: {theme.ink}; }}" + hud.qss_controls(theme))
 
     def focus_first(self):
         (self.recipients if self.recipients.isVisible() else self.list).setFocus()
@@ -528,7 +530,7 @@ class MusicPage(DockPage):
 
     def _sync(self):
         songs = self.playlist is not None
-        self.title.setText(self.playlist["title"] if songs else "Música")
+        self.title.setText(self.playlist["title"] if songs else "")
         self.back.setVisible(songs)
         self.download.setVisible(songs)
         self.stop.setVisible(songs and self.running)
@@ -539,6 +541,7 @@ class MusicPage(DockPage):
         self.install.setVisible(not self.ffmpeg)
 
     def _say(self, text, warn=False):
+        self._warned = warn
         self.note.setStyleSheet(f"color: {self.theme.warn if warn else self.theme.dim};")
         self.note.setText(text)
 

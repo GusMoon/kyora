@@ -9,16 +9,13 @@ from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QPushButton, QVBoxLayout, QWidget
 
+from kyora.ui import fonts
 from kyora.ui.bar import font
+from kyora.ui.hud import css as _css
 
 MONTHS = ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre",
           "diciembre")
 WEEKDAYS = ("L", "M", "X", "J", "V", "S", "D")
-
-
-def _css(color):
-    c = QColor(color)
-    return f"rgba({c.red()}, {c.green()}, {c.blue()}, {c.alpha()})"
 
 
 HEAD_H = 34
@@ -174,17 +171,20 @@ class DatePicker(QWidget):
         layout.setSpacing(8)
         layout.addWidget(self.grid, 1)
         layout.addLayout(foot)
-        t = theme
         self.setFocusPolicy(Qt.StrongFocus)
+        self.retheme(theme)
+
+    def retheme(self, theme):
+        self.theme = t = theme
         self.setStyleSheet(
-            f"QLineEdit {{ background: transparent; color: {t.ink}; border: 1px solid {_css(t.line)}; border-radius: 8px;"
-            f" padding: 5px 6px; font: {t.font_px}px '{t.font_family}'; }}"
+            f"QLineEdit {{ background: {_css(t.field)}; color: {t.ink}; border: 1px solid {_css(t.line)};"
+            f" padding: 5px 6px; font: {fonts.qss(t, 'label')}; }}"
             f"QLineEdit:focus {{ border-color: {t.gold}; }}"
-            f"QPushButton {{ background: transparent; color: {t.dim}; border: 0; border-radius: 8px; padding: 6px 12px;"
-            f" font: {t.font_px}px '{t.font_family}'; }}"
-            f"QPushButton:hover {{ background: {_css(t.hover)}; color: {t.ink}; }}"
-            f"QPushButton#Accept {{ background: {t.gold}; color: {t.pick_ink}; font-weight: bold; }}"
-            f"QPushButton#Accept:hover {{ background: {t.gold}; color: {t.pick_ink}; }}"
+            f"QPushButton {{ background: transparent; color: {t.dim}; border: 1px solid transparent; padding: 6px 12px;"
+            f" font: {fonts.qss(t, 'label')}; }}"
+            f"QPushButton:hover {{ border-color: {_css(t.edge_strong)}; color: {t.ink}; }}"
+            f"QPushButton#Accept {{ background: {t.gold}; color: {t.on_accent}; font-weight: bold; }}"
+            f"QPushButton#Accept:hover {{ background: {t.gold}; color: {t.on_accent}; }}"
         )
 
     # ---------- abrir y cerrar ----------

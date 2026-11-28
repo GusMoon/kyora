@@ -39,7 +39,7 @@ def test_median_cut_orders_by_area():
 def test_gray_wallpaper_gives_a_gray_accent():
     palette = derive_palette(dominant_colors(painted("#6b6b6b", patch="#e3c020", patch_frac=0.05)))
     assert QColor(palette["accent"]).hsvSaturationF() < 0.05  # nada de amarillo: el fondo es gris
-    assert QColor(palette["frame"]).hsvSaturationF() == 0
+    assert palette["frame"] == THEME.frame  # los fondos son el grafito fijo del tema
 
 
 def test_blue_and_yellow_take_the_most_present_first():
@@ -47,7 +47,7 @@ def test_blue_and_yellow_take_the_most_present_first():
     accent, second = QColor(palette["accent"]), QColor(palette["second"])
     assert 0.55 < accent.hsvHueF() < 0.7  # azul: el que más ocupa
     assert 0.1 < second.hsvHueF() < 0.2  # amarillo: el segundo
-    assert QColor(palette["frame"]).hsvSaturationF() == 0  # los fondos son gris neutro; el color queda para el énfasis
+    assert palette["frame"] == THEME.frame and palette["ink"] == THEME.ink  # ni fondos ni texto cambian: solo el acento
 
 
 def test_dark_wallpapers_stay_dark_and_readable():
@@ -78,9 +78,9 @@ def test_the_four_most_repeated_colors_of_the_wallpaper_are_kept_and_the_dark_th
     assert accent.top_colors(colors) == ["#c8325a", "#2a2f6b", "#e3b25a", "#1d6b5a"]
     palette = accent.derive_palette(colors)
     assert palette["wall_colors"] == ("#c8325a", "#2a2f6b", "#e3b25a", "#1d6b5a")
-    for key in ("frame", "frame_light", "frame_dark", "plate_top", "capsule"):  # los fondos siguen siendo gris oscuro neutro
+    for key in ("frame", "frame_light", "frame_dark", "plate_top", "capsule"):  # los fondos: el grafito fijo del tema
         color = QColor(palette[key])
-        assert color.valueF() < 0.25 and color.hsvSaturationF() == 0
+        assert palette[key] == getattr(THEME, key) and color.valueF() < 0.25 and color.hsvSaturationF() <= 0.3
     themed = THEME.with_palette(palette)
     assert themed.wall_colors == palette["wall_colors"] and themed.third and themed.fourth
 

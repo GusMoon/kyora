@@ -1,5 +1,6 @@
-"""Arranque de la interfaz Qt: crea el contorno de la ventana activa, el panel superior y el buscador (que lleva dentro
-las tareas, el Kanban y las notas), y los conecta con el núcleo. No hay marco: las ventanas usan toda la pantalla."""
+"""Arranque de la interfaz Qt: crea el escritorio de Kyora, las ventanas emergentes (el buscador, con las tareas, las
+notas y el chat, y la de música, wifi, Bluetooth, configuración y calendario) y el contorno de la ventana activa, y los
+conecta con el núcleo. No hay marco: las ventanas usan toda la pantalla."""
 import logging
 import threading
 import time
@@ -7,18 +8,19 @@ import time
 from PySide6.QtCore import QObject, QPoint, QTimer, Signal, Slot
 from PySide6.QtWidgets import QApplication, QToolTip, QWidget
 
+from kyora.ui import fonts
 from kyora.ui.accent import palette_from_path, wallpaper_palette
+from kyora.ui.desknotice import DesktopNotice
 from kyora.ui.dropzones import DropZones
 from kyora.ui.explorer import file_icons
 from kyora.ui.frame import RingOverlay
-from kyora.ui.leftdock import LeftDock
+from kyora.ui.hudscreen import HudScreen
+from kyora.ui.popcard import CardWindow
 from kyora.ui.powerscreen import PowerScreen
-from kyora.ui.quickdock import QuickDock
 from kyora.ui.scrim import Scrim
 from kyora.ui.search import SearchPopout, _css
 from kyora.ui.switcher import WaitingStack
 from kyora.ui.theme import THEME, Theme
-from kyora.ui.topdock import ACTIONS, TopDock
 from kyora.ui.transition import WindowTransition
 from kyora.ui.wallpaper_mode import WallpaperMode
 from kyora.ui.win import ScreenMap, hwnd_of
@@ -45,7 +47,9 @@ class UiBridge(QObject):
     devices_changed = Signal(object)
     weather_changed = Signal(object)
     wifi_result = Signal(object)
-    music_panel = Signal()  # Win+M: la página de Música del panel de arriba
+    music_panel = Signal()  # Ctrl+Shift+M: la ventana emergente de Música
+    hud_toggle = Signal()  # Ctrl+Shift+H: el escritorio de Kyora al frente, o de vuelta atrás
+    page_open = Signal(str)  # el buscador pidió una página: wifi, bluetooth, config o clock
     music_result = Signal(object)
     chat_event = Signal(object)  # lo que pasa en el chat: mensajes, estados y conexión
     bluetooth_result = Signal(object)
@@ -71,18 +75,20 @@ class UiBridge(QObject):
 
 
 def _app_style(t):
-    return (
+    label = fonts.qss(t, "label")
+    body = f"{t.font_px}px '{t.font_family}'"
+    return (  # avisos, menús y el diálogo de texto: planos y rectos como el resto
         f"QToolTip {{ background: {t.frame}; color: {t.ink}; border: 1px solid {_css(t.gold_line)};"
-        f" border-radius: 6px; padding: 5px 8px; font: {t.font_px}px '{t.font_family}'; }}"
+        f" padding: 5px 8px; font: {label}; }}"
         f"QMenu {{ background: {t.frame}; color: {t.ink}; border: 1px solid {_css(t.line)}; padding: 4px;"
-        f" font: {t.font_px}px '{t.font_family}'; }}"
-        f"QMenu::item {{ padding: 6px 14px; border-radius: 6px; }}"
-        f"QMenu::item:selected {{ background: {_css(t.gold_soft)}; color: {t.gold}; }}"
-        f"QInputDialog, QInputDialog QLabel {{ background: {t.frame}; color: {t.ink}; font: {t.font_px}px '{t.font_family}'; }}"
+        f" font: {body}; }}"
+        f"QMenu::item {{ padding: 6px 14px; }}"
+        f"QMenu::item:selected {{ background: {_css(t.gold_soft)}; color: {t.accent_text}; }}"
+        f"QInputDialog, QInputDialog QLabel {{ background: {t.frame}; color: {t.ink}; font: {body}; }}"
         f"QInputDialog QLineEdit {{ background: {_css(t.field)}; color: {t.ink}; border: 1px solid {_css(t.line)};"
-        f" border-radius: 8px; padding: 4px 8px; }}"
-        f"QInputDialog QPushButton {{ background: {_css(t.hover)}; color: {t.ink}; border: 0; border-radius: 6px;"
-        f" padding: 5px 14px; }}"
+        f" padding: 4px 8px; }}"
+        f"QInputDialog QPushButton {{ background: {_css(t.field)}; color: {t.ink}; border: 1px solid {_css(t.line)};"
+        f" padding: 5px 14px; font: {label}; }}"
     )
 
 
@@ -106,9 +112,12 @@ def apply_theme(app, roots, theme):
 
 
 def build_ui(kyora, app, theme=THEME):
-    """Crea las ventanas y las conecta; devuelve (puente, contorno, panel superior, buscador, selector de Win+R, otras
+    """Crea las ventanas y las conecta; devuelve (puente, contorno, escritorio, buscador, selector de ventanas, otras
     ventanas propias)."""
     app.setQuitOnLastWindowClosed(False)
+    if not fonts.ensure():  # las letras van dentro del paquete; sin ellas Qt usa Segoe UI
+        log.warning("No se cargaron las letras de Kyora")
+    app.setFont(fonts.text(theme))
     base_theme = theme
     colors = wallpaper_palette()  # colores sacados del fondo de pantalla; sin él se quedan los del tema por defecto
     if colors:
@@ -134,9 +143,11 @@ def build_ui(kyora, app, theme=THEME):
         return (result["data"]["roots"], result["data"]["expanded"]) if result["ok"] else ([], ())
 
     ring = RingOverlay(theme, screen_map)
-    top = TopDock(theme, screen_map, kyora.invoke_async)
     guard = kyora.taskbar.keep_hidden if kyora.cfg.get("hide_taskbar") else None
-    quick = QuickDock(theme, screen_map, kyora.invoke_async, kyora.config_data, guard)
+    # el escritorio de Kyora, siempre puesto detrás de las ventanas, y la ventana emergente de sus páginas
+    hud = HudScreen(theme, screen_map, kyora.invoke_async, guard, thumb=kyora.manager.thumbnail)
+    card = CardWindow(theme, screen_map, kyora.invoke_async, kyora.config_data)
+    notice = DesktopNotice(theme, screen_map)  # los números al cambiar de escritorio
     search = SearchPopout(
         theme, screen_map,
         query=kyora.search_query,
@@ -148,78 +159,68 @@ def build_ui(kyora, app, theme=THEME):
         act=lambda kind, id: call("search.launch", kind=kind, id=id),
         call=call,
     )
-    def open_section(name):
-        """Una sección de la píldora que está dentro del buscador: Música cierra el buscador y abre su página arriba; las
-        demás piden lo mismo que su atajo (el buscador cambia de modo sin cerrarse)."""
-        if name == "music":
-            kyora.invoke_async("search.close", refocus=False)
-            kyora.invoke_async("music.panel")
-        else:
-            action, payload = ACTIONS[name]
-            kyora.invoke_async(action, **payload)
-
-    search.on_section = open_section
     switcher = WaitingStack(
         theme, screen_map,
         items=kyora.switcher_items,
         thumb=kyora.manager.thumbnail,
         invoke=kyora.invoke_async,
     )
-    left = LeftDock(theme, screen_map, kyora.invoke_async, kyora.manager.thumbnail)
     drops = DropZones(theme, screen_map)  # los huecos del mosaico mientras se arrastra una ventana
     bridge.drop_rect.connect(drops.show_zones)
-    bridge.music_panel.connect(lambda: top.close_popout() if top.opened and top.name == "music" else top.show_page("music"))
-    scrim = Scrim(theme, screen_map)  # oscurece la pantalla mientras hay un panel fuera
-    top.page_changed.connect(lambda name: scrim.want("top", top, bool(name)))
-    quick.page_changed.connect(lambda name: scrim.want("quick", quick, bool(name)))
-    left.page_changed.connect(lambda name: scrim.want("left", left, bool(name) and not left.peeking))
+    scrim = Scrim(theme, screen_map)  # oscurece la pantalla mientras hay una ventana emergente
+    bridge.music_panel.connect(lambda: card.toggle("music"))
+    bridge.hud_toggle.connect(hud.toggle)
+    hud.open_page.connect(card.show_page)
     power = PowerScreen(theme, screen_map, kyora.invoke_async)
     wallpapers = WallpaperMode(theme, screen_map, kyora.invoke_async, lambda path: bridge.wallpaper_changed.emit(path))
-    # panel superior (accesos y música) al acercar el cursor al borde de arriba; el de la esquina de abajo a la derecha
-    # lleva lo del sistema: hora, clima, wifi, Bluetooth, RAM, batería y ajustes
-    bridge.music_result.connect(top.music.on_result)
-    # lo que suena se ve en la cápsula del panel de abajo (no en el de arriba): título, tiempo, ondas y sus dos botones
-    top.music.playing_changed.connect(quick.on_playing)
-    top.music.progress_changed.connect(quick.on_progress)
-    top.music.level_changed.connect(quick.on_level)
-    music_controls = {"toggle": top.music.toggle_playback, "stop": top.music.stop_playback,
-                      "download": top.music.download_current,
-                      "prev": top.music.previous_track, "next": top.music.next_track}
-    quick.main.music_control.connect(lambda what: music_controls[what]())
-    bridge.state_changed.connect(quick.on_state)
-    bridge.wifi_result.connect(quick.wifi.on_result)
-    bridge.bluetooth_result.connect(quick.bluetooth.on_result)
-    bridge.bluetooth_result.connect(quick.on_bluetooth)
-    bridge.devices_changed.connect(quick.on_devices)
-    bridge.weather_changed.connect(quick.on_weather)
+    bridge.page_open.connect(card.show_page)
+    bridge.music_result.connect(card.music.on_result)
+    bridge.state_changed.connect(hud.on_state)
+    bridge.state_changed.connect(card.wifi.on_state)
+    bridge.wifi_result.connect(card.wifi.on_result)
+    bridge.bluetooth_result.connect(card.bluetooth.on_result)
+    bridge.devices_changed.connect(hud.on_devices)
+    bridge.weather_changed.connect(hud.on_weather)
     # las ventanas fantasma: se acomodan primero y las apps se colocan debajo
-    transition = WindowTransition(theme, screen_map)
+    transition = WindowTransition(theme, screen_map, hud.snapshot)
     bridge.transition_end.connect(transition.finish)
     bridge.slide.connect(transition.slide)  # el cambio de escritorio desliza la pantalla
-    bridge.slide.connect(lambda _: QTimer.singleShot(0, lambda: left.raise_() if left.opened else None))  # el panel va por encima
-    transition.slid.connect(left.follow)  # y su luz se mueve con el deslizamiento, en tiempo real
+    bridge.slide.connect(lambda _: QTimer.singleShot(0, lambda: notice.raise_() if notice.shown else None))
+    transition.slid.connect(notice.follow)  # la luz del aviso se mueve con el deslizamiento, en tiempo real
     bridge.switcher_toggle.connect(switcher.toggle)
-    # panel izquierdo: las ventanas que no se ven y el número del escritorio (asoma al cambiar de escritorio)
-    bridge.state_changed.connect(left.on_state)
-    bridge.desktops_overview.connect(left.peek)
+    bridge.desktops_overview.connect(notice.peek)
 
-    def suspend_docks(on):
-        """Con el buscador, apagar o los fondos abiertos, los paneles de los bordes no saltan."""
-        top.suspend(on)
-        quick.suspend(on)
-        left.suspend(on)
+    # ---------- una sola ventana emergente a la vez ----------
+    def close_search():
+        kyora.invoke_async("search.close", refocus=False)
 
-    # el buscador ocupa el sitio del panel superior
-    bridge.search_open.connect(lambda mode: suspend_docks(True))
+    def close_popups():
+        card.close_card(refocus=False)
+        close_search()
+
+    def card_visibility(on):
+        if on:
+            close_search()
+        scrim.want("card", card, on)
+
+    card.visibility.connect(card_visibility)
+    hud.empty_clicked.connect(close_popups)
+    bridge.search_open.connect(lambda mode: card.close_card(refocus=False))
     bridge.search_open.connect(search.open)
     bridge.search_open.connect(lambda mode: scrim.want("search", search, True))
     bridge.search_close.connect(search.close_popout)
     bridge.search_close.connect(lambda: scrim.want("search", search, False))
-    bridge.search_close.connect(lambda: suspend_docks(False))
-    bridge.power_toggle.connect(power.toggle)  # Win+X
-    power.visibility.connect(suspend_docks)
-    bridge.wallpaper_mode.connect(wallpapers.open)  # Win+W
-    wallpapers.visibility.connect(suspend_docks)
+    bridge.power_toggle.connect(power.toggle)
+    bridge.wallpaper_mode.connect(wallpapers.open)
+
+    def full_screen(on):
+        """Apagar o los fondos a pantalla completa: lo emergente se cierra."""
+        if on:
+            close_popups()
+            hud.send_back()
+
+    power.visibility.connect(full_screen)
+    wallpapers.visibility.connect(full_screen)
 
     def toast(message):
         g = screen_map.geometry
@@ -231,7 +232,8 @@ def build_ui(kyora, app, theme=THEME):
     bridge.focus_target.connect(ring.set_focus_target)
 
     # colores en marcha: el carrusel de fondos pone un fondo -> se sacan sus colores en un hilo -> se aplican
-    roots = [ring, top, quick, left, search, switcher, transition, power, wallpapers, drops]  # el velo es negro: no tiene colores
+    roots = [ring, hud, hud.drag.ghost, card, notice, search, switcher, transition, power, wallpapers,
+             drops]  # el velo es negro: no tiene colores
     turn = {"n": 0}  # solo vale la última petición (varias flechas seguidas)
 
     def wallpaper_changed(path):
@@ -245,17 +247,21 @@ def build_ui(kyora, app, theme=THEME):
         if n == turn["n"] and colors:
             apply_theme(app, roots, base_theme.with_palette(colors))
             transition.refresh_wallpaper()  # el fondo nítido de las pantallas de arrastre, por si cambió
+            hud.refresh_wallpaper()
 
     bridge.wallpaper_changed.connect(wallpaper_changed)
+    bridge.wallpaper_changed.connect(lambda _: hud.refresh_wallpaper())
+    hud.show_desktop()
     bridge.palette_ready.connect(palette_ready)
     kyora.ui = bridge
-    return bridge, ring, top, search, switcher, (transition, left, left.ghost, power, wallpapers, scrim, drops, quick)
+    return bridge, ring, hud, search, switcher, (transition, card, notice, hud.drag.ghost, power, wallpapers, scrim,
+                                                 drops)
 
 
 def run_ui(kyora):
     app = QApplication.instance() or QApplication([])
-    _, ring, top, search, switcher, panels = build_ui(kyora, app)
-    own = [hwnd_of(w) for w in (*ring.strips, top, search, switcher, *panels)]
+    _, ring, hud, search, switcher, panels = build_ui(kyora, app)
+    own = [hwnd_of(w) for w in (*ring.strips, hud, search, switcher, *panels)]
 
     def start_core():
         try:

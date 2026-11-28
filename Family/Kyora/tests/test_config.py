@@ -57,9 +57,11 @@ def test_the_chat_hotkey_is_offered_once_to_an_existing_config(tmp_path, monkeyp
                                         encoding="utf-8")
     cfg = config.load()
     assert cfg["hotkeys"]["ctrl+shift+c"] == ["search.open_mode", {"mode": "chat"}]
-    assert cfg["hotkeys"]["ctrl+shift+space"] == ["search.toggle", {}] and len(cfg["hotkeys"]) == 2   # lo suyo, intacto
+    assert cfg["hotkeys"]["ctrl+shift+h"] == ["hud.toggle", {}]
+    assert cfg["hotkeys"]["ctrl+alt+q"] == ["app.release", {}]
+    assert cfg["hotkeys"]["ctrl+shift+space"] == ["search.toggle", {}] and len(cfg["hotkeys"]) == 4   # lo suyo, intacto
     saved = json.loads((folder / "config.json").read_text(encoding="utf-8"))
-    assert saved["hotkeys_offered"] == ["chat"] and "ctrl+shift+c" in saved["hotkeys"]
+    assert saved["hotkeys_offered"] == ["chat", "hud", "quit"] and "ctrl+shift+c" in saved["hotkeys"]
     del saved["hotkeys"]["ctrl+shift+c"]                      # lo quitó a propósito: no se vuelve a poner
     (folder / "config.json").write_text(json.dumps(saved), encoding="utf-8")
     assert "ctrl+shift+c" not in config.load()["hotkeys"]
@@ -72,4 +74,4 @@ def test_the_chat_hotkey_is_not_offered_when_the_combination_is_taken(tmp_path, 
     mine = {"ctrl+shift+c": ["wm.close", {}]}
     (folder / "config.json").write_text(json.dumps({"config_version": config.CONFIG_VERSION, "hotkeys": mine}),
                                         encoding="utf-8")
-    assert config.load()["hotkeys"] == mine
+    assert config.load()["hotkeys"]["ctrl+shift+c"] == ["wm.close", {}]     # lo suyo se queda: el chat no se ofrece

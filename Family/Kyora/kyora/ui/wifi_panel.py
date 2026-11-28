@@ -17,12 +17,13 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from kyora.ui import glyphs
+from kyora.ui import glyphs, hud
 from kyora.ui.bar import font
 from kyora.ui.dock import DockPage
-from kyora.ui.search import _css
 
 ROW_H = 44
+MIN_H, MAX_H = 176, 460  # el alto de la página según cuántas redes haya
+CHROME_H = 96  # lo que no es la lista: el estado con sus botones, la nota y el aire
 
 
 class NetworkHeader(QWidget):
@@ -135,8 +136,6 @@ class WifiPage(DockPage):
         self.wifi = {}
         self.rows = []
         t = theme
-        title = QLabel("Wi-Fi")
-        title.setFont(font(t, t.font_px + 3, bold=True))
         self.state = QLabel("")
         self.state.setFont(font(t, t.font_px))
         self.refresh = QPushButton("Buscar")
@@ -146,14 +145,12 @@ class WifiPage(DockPage):
         self.off.setCursor(Qt.PointingHandCursor)
         self.off.clicked.connect(lambda: self._busy("Desconectando…", "wifi.disconnect"))
         head = QHBoxLayout()
-        head.addWidget(title)
-        head.addStretch(1)
+        head.addWidget(self.state, 1)
         head.addWidget(self.refresh)
         head.addWidget(self.off)
         self.note = QLabel("")
         self.note.setWordWrap(True)
         self.note.setFont(font(t, t.font_px))
-        self.note.setStyleSheet(f"color: {t.dim};")
         self.location = QPushButton("Abrir los ajustes de ubicación")
         self.location.setCursor(Qt.PointingHandCursor)
         self.location.clicked.connect(lambda: os.startfile("ms-settings:privacy-location"))
@@ -170,25 +167,22 @@ class WifiPage(DockPage):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(2, 0, 2, 0)
         layout.addLayout(head)
-        layout.addWidget(self.state)
         layout.addWidget(self.note)
         layout.addWidget(self.location)
         layout.addWidget(scroll, 1)
-        self.setStyleSheet(
-            f"QWidget {{ background: transparent; color: {t.ink}; }}"
-            f"QLineEdit {{ background: {_css(t.field)}; border: 1px solid {_css(t.line)}; border-radius: 8px;"
-            f" padding: 6px 10px; font: {t.font_px}px '{t.font_family}'; selection-background-color: {_css(t.gold_soft)}; }}"
-            f"QLineEdit:focus {{ border-color: {_css(t.gold_line)}; }}"
-            f"QPushButton {{ background: {_css(t.hover)}; border: 1px solid {_css(t.line)}; border-radius: 8px;"
-            f" padding: 6px 12px; font: {t.font_px}px '{t.font_family}'; }}"
-            f"QPushButton:hover {{ border-color: {_css(t.gold_line)}; }}"
-            f"QPushButton:checked {{ color: {t.gold}; }}"
-            f"QScrollBar:vertical {{ width: 8px; background: transparent; }}"
-            f"QScrollBar::handle:vertical {{ background: {_css(t.line)}; border-radius: 4px; min-height: 30px; }}"
-            f"QScrollBar::add-line, QScrollBar::sub-line {{ height: 0; }}"
-        )
+        self.retheme(theme)
+
+    def retheme(self, theme):
+        self.theme = theme
+        self.note.setStyleSheet(f"color: {theme.dim};")
+        self.setStyleSheet(f"QWidget {{ background: transparent; color: {theme.ink}; }}" + hud.qss_controls(theme))
 
     # ---------- estado ----------
+
+    def wanted_height(self):
+        extra = 40 if self.location.isVisibleTo(self) else 0
+        extra += 56 if any(row.form.isVisibleTo(self) for row in self.rows) else 0
+        return max(MIN_H, min(CHROME_H + extra + len(self.rows) * (ROW_H + 2), MAX_H))
 
     def on_state(self, state):
         self.wifi = state.get("wifi", {})
@@ -229,6 +223,7 @@ class WifiPage(DockPage):
         self.location.setVisible(bool(result.get("location")))
         self.note.setText(result.get("error", "") or ("" if result["networks"] else "No se ve ninguna red"))
         self._fill(result["networks"])
+        self.fitted.emit()
 
     def _fill(self, networks):
         for row in self.rows:
@@ -251,6 +246,7 @@ class WifiPage(DockPage):
             return
         for other in self.rows:
             other.expand(other is row and not row.form.isVisible())
+        self.fitted.emit()
 
     def _connect(self, ssid, password):
         row = next((r for r in self.rows if r.network["ssid"] == ssid), None)

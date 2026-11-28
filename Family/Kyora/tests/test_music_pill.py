@@ -1,17 +1,16 @@
-"""La cápsula de lo que suena en el panel de abajo: ondas, botones y el alto del panel (Qt fuera de pantalla)."""
+"""La tarjeta de lo que suena: ondas, carátula y botones (Qt fuera de pantalla)."""
 import struct
 import time
 from itertools import pairwise
 
-from PySide6.QtCore import QByteArray, QEvent, QPointF, Qt
-from PySide6.QtGui import QImage, QMouseEvent
+from PySide6.QtCore import QByteArray, QRectF
+from PySide6.QtGui import QImage
 from PySide6.QtMultimedia import QAudioBuffer, QAudioFormat
 from PySide6.QtWidgets import QApplication
 
-from kyora.ui import musicpill, quickdock
+from kyora.ui import musicpill
 from kyora.ui.musicpage import level_of
 from kyora.ui.theme import THEME
-from kyora.ui.win import ScreenMap
 
 app = QApplication.instance() or QApplication([])
 
@@ -22,15 +21,6 @@ def buffer(samples, kind, code):
     fmt.setChannelCount(1)
     fmt.setSampleFormat(kind)
     return QAudioBuffer(QByteArray(struct.pack(f"<{len(samples)}{code}", *samples)), fmt)
-
-
-def make():
-    return quickdock.QuickDock(THEME, ScreenMap(app.primaryScreen()), lambda *a, **k: None, lambda: {"hotkeys": {}})
-
-
-def click(widget, point):
-    event = QMouseEvent(QEvent.MouseButtonRelease, QPointF(point), QPointF(point), Qt.LeftButton, Qt.NoButton, Qt.NoModifier)
-    widget.mouseReleaseEvent(event)
 
 
 def pump(ms):
@@ -81,52 +71,13 @@ def test_clock_text():
 
 # ---------- la cápsula en el panel ----------
 
-def test_the_panel_grows_with_music_and_has_its_buttons():
-    dock = make()
-    main = dock.main
-    base = main.size[0]
-    assert main.set_music({"title": "Una canción", "playing": True}) is True
-    assert main.size[0] == base + musicpill.PILL_H + quickdock.GAP
-    assert main.set_music({"title": "Una canción", "playing": False}) is False       # pausa: mismo alto
-    main.setFixedSize(380, main.size[0] - 2 * quickdock.PAD)
-    main.grab()
-    names = {name for name, _ in main._hits}
-    assert {"music_toggle", "music_stop", "clock", "wifi"} <= names
-    sent = []
-    main.music_control.connect(sent.append)
-    hits = dict(main._hits)
-    click(main, hits["music_toggle"].center())
-    click(main, hits["music_stop"].center())
-    assert sent == ["toggle", "stop"]
-
-
-def test_the_pill_stays_painted_until_the_panel_has_shrunk():
-    dock = make()
-    main = dock.main
-    main.set_music({"title": "x", "playing": True})
-    assert main.set_music(None) is True and main._shown       # el panel aún se está encogiendo
-    assert main.size[0] == quickdock.INFO_H + quickdock.DOCK_H + quickdock.GAP + 2 * quickdock.PAD
-    main.release_music()
-    assert not main._shown
-
-
-def test_closed_panel_is_resized_at_once_and_open_one_animates():
-    dock = make()
-    base = dock.pages["main"].size[0]
-    dock.on_playing({"title": "x", "playing": True})
-    assert dock._target("main")[2] == base + dock.main.pill_h + quickdock.GAP and not dock._grow.running()
-    dock.on_playing(None)
-    assert not dock.main._shown                                # cerrado: no hay nada que animar
-    dock.opened, dock.name = True, "main"                      # como si estuviera abierto
-    dock._piece = dock._target("main")
-    dock.on_playing({"title": "x", "playing": True})
-    assert dock._grow.running()
-    pump(quickdock.GROW_MS + 150)
-    assert dock._piece == dock._target("main") and dock._piece[2] == base + dock.main.pill_h + quickdock.GAP
-    dock.on_playing(None)
-    pump(quickdock.GROW_MS + 150)
-    assert dock._piece[2] == base and not dock.main._shown
-    dock.opened = False
+def test_even_the_smallest_card_keeps_everything_inside_the_screen():
+    box = QRectF(0, 0, 380, musicpill.MIN_H)
+    pill = musicpill.MusicPill(THEME)
+    pill.set_state("x", True, "id", has_next=True)
+    rects = pill.layout(box)
+    assert all(rects["screen"].contains(rects[n]) for n in ("title", "time", "wave"))
+    assert rects["title"].right() <= rects["time"].left() and rects["screen"].bottom() <= musicpill.MIN_H
 
 
 def test_the_title_slides_only_when_it_does_not_fit_and_plays():
@@ -141,28 +92,6 @@ def test_the_title_slides_only_when_it_does_not_fit_and_plays():
     assert not pill.scrolling()
     pill.set_state("Otra", True)
     assert pill.offset == 0 and pill.wave.dur == 0             # canción nueva: empieza de cero
-
-
-def test_the_pill_follows_the_theme_when_the_wallpaper_changes():
-    from kyora.ui.app import apply_theme
-
-    dock = make()
-    dock.main.set_music({"title": "x", "playing": True})
-    before = dock.main.pill._stops()[0].name()
-    new = THEME.with_palette({"gold": "#3366ff", "second": "#2244cc", "third": "#5588ff", "fourth": "#99bbff"})
-    apply_theme(app, [dock], new)
-    assert dock.main.pill.theme is new and dock.main.pill._stops()[0].name() != before
-
-
-def test_stopping_the_music_keeps_a_hover_opened_panel_open():
-    dock = make()
-    dock.opened, dock.hover, dock.name = True, True, "main"        # abierto con el ratón, en la página principal
-    dock._leave.start()
-    dock.main.music_control.emit("toggle")                          # pausar no cambia el alto: sigue como estaba
-    assert dock.hover
-    dock.main.music_control.emit("stop")
-    assert not dock.hover and not dock._leave.isActive()           # ya no se cierra al quitar el cursor
-    dock.opened = False
 
 
 # ---------- carátula, anterior y siguiente ----------
@@ -217,52 +146,11 @@ def test_covers_cache_keeps_only_the_latest():
     assert len(covers._cache) == musicpill.COVER_CACHE and "v0" not in covers._cache and "v14" in covers._cache
 
 
-def test_a_cover_only_lands_on_the_song_that_asked_for_it(monkeypatch):
-    dock = make()
-    main = dock.main
-    monkeypatch.setattr(main.covers, "get", lambda vid: None)
-    main.set_music({"title": "A", "playing": True, "id": "a", "next": True})
-    assert main.pill.cover is None
-    image = QImage(20, 20, QImage.Format_RGB32)
-    main._cover_ready("otra", image)
-    assert main.pill.cover is None
-    main._cover_ready("a", image)
-    assert main.pill.cover is not None
-    main.set_music({"title": "B", "playing": True, "id": "b", "next": False})      # otra canción: sin carátula hasta que llegue
-    assert main.pill.cover is None
-
-
-def test_the_whole_panel_fits_in_the_piece_with_music():
-    """Con música, la página principal no puede pedir más alto que la pieza (si no, arriba se corta)."""
-    dock = make()
-    dock.main.pill_h = dock._pill_fit()
-    base = quickdock.INFO_H + quickdock.DOCK_H + quickdock.GAP + 2 * quickdock.PAD
-    assert dock.main.pill_h == musicpill.PILL_H                                    # en esta pantalla cabe con su alto normal
-    assert base + dock.main.pill_h + quickdock.GAP <= dock.depth
-
-
-def test_the_card_shrinks_when_the_piece_or_the_screen_is_short(monkeypatch):
-    dock = make()
-    base = quickdock.INFO_H + quickdock.DOCK_H + quickdock.GAP + 2 * quickdock.PAD
-    monkeypatch.setattr(dock, "depth", base + quickdock.GAP + 150)
-    assert dock._pill_fit() == 150
-    monkeypatch.setattr(dock, "depth", base)                                       # ni de broma cabe: el mínimo
-    assert dock._pill_fit() == musicpill.MIN_H
-    dock.on_playing({"title": "x", "playing": True, "id": "i"})
-    assert dock.main.pill_h == musicpill.MIN_H
-    box = quickdock.QRectF(0, 0, 380, musicpill.MIN_H)                              # y con el mínimo todo sigue dentro de la pantalla
-    pill = musicpill.MusicPill(THEME)
-    pill.set_state("x", True, "id", has_next=True)
-    rects = pill.layout(box)
-    assert all(rects["screen"].contains(rects[n]) for n in ("title", "time", "wave"))
-    assert rects["title"].right() <= rects["time"].left() and rects["screen"].bottom() <= musicpill.MIN_H
-
-
 def test_every_button_is_on_the_screen_keys_in_the_middle_and_arrows_at_the_sides():
     pill = musicpill.MusicPill(THEME)
     pill.set_state("x", True, "id", has_next=True)
     for height in (musicpill.PILL_H, musicpill.MIN_H):
-        box = quickdock.QRectF(0, 0, 380, height)
+        box = QRectF(0, 0, 380, height)
         assert [n for n, _ in pill.hits(box)] == ["music_toggle", "music_download", "music_stop", "music_prev", "music_next"]
         rects = dict(pill.hits(box))
         layout = pill.layout(box)
@@ -283,7 +171,7 @@ def test_every_button_is_on_the_screen_keys_in_the_middle_and_arrows_at_the_side
 def test_screen_holds_waves_time_and_title_with_no_frame_of_its_own():
     pill = musicpill.MusicPill(THEME)
     pill.set_state("Una canción", True, "id")
-    rects = pill.layout(quickdock.QRectF(0, 0, 380, musicpill.PILL_H))
+    rects = pill.layout(QRectF(0, 0, 380, musicpill.PILL_H))
     for name in ("wave", "time", "title"):
         assert rects["screen"].contains(rects[name]), name
     assert rects["title"].top() == rects["time"].top() and rects["title"].right() <= rects["time"].left()   # una sola fila
@@ -297,7 +185,7 @@ def paint_pill(pill, over, hover=None):
     image = QPixmap(380, musicpill.PILL_H)
     image.fill(QColor("#000000"))
     p = QPainter(image)
-    pill.paint(p, quickdock.QRectF(0, 0, 380, musicpill.PILL_H), hover, over)
+    pill.paint(p, QRectF(0, 0, 380, musicpill.PILL_H), hover, over)
     p.end()
     return image.toImage()
 
@@ -305,7 +193,7 @@ def paint_pill(pill, over, hover=None):
 def test_the_arrows_only_show_while_the_cursor_is_over_the_screen():
     pill = musicpill.MusicPill(THEME)
     pill.set_state("x", True, "id", has_next=True)
-    layout = pill.layout(quickdock.QRectF(0, 0, 380, musicpill.PILL_H))
+    layout = pill.layout(QRectF(0, 0, 380, musicpill.PILL_H))
     left, right = layout["prev"].center().toPoint(), layout["next"].center().toPoint()
     hidden, shown = paint_pill(pill, over=False), paint_pill(pill, over=True)
     assert hidden.pixelColor(left) != shown.pixelColor(left) and hidden.pixelColor(right) != shown.pixelColor(right)
@@ -317,35 +205,12 @@ def test_the_arrows_only_show_while_the_cursor_is_over_the_screen():
 def test_the_download_key_shows_how_the_download_goes():
     pill = musicpill.MusicPill(THEME)
     pill.set_state("x", True, "id", has_next=True)
-    key = pill.layout(quickdock.QRectF(0, 0, 380, musicpill.PILL_H))["download"].center().toPoint()
+    key = pill.layout(QRectF(0, 0, 380, musicpill.PILL_H))["download"].center().toPoint()
     seen = {}
     for state in ("", "doing", "done", "error"):
         pill.set_state("x", True, "id", has_next=True, download=state)
         seen[state] = paint_pill(pill, over=True).copy(key.x() - 16, key.y() - 16, 32, 32)
     assert len({image for image in map(lambda i: i.constBits().tobytes(), seen.values())}) == 4     # los cuatro se ven distintos
-
-
-def test_the_screen_follows_the_cursor_and_forgets_it_on_leave():
-    dock = make()
-    main = dock.main
-    main.set_music({"title": "x", "playing": True, "id": "i", "next": True})
-    main.setFixedSize(380, main.size[0] - 2 * quickdock.PAD)
-    main.grab()
-    screen = main.pill.layout(main._pill_rect())["screen"]
-    spot = QPointF(screen.center().x(), screen.top() + 20)                              # el nombre: en la pantalla, pero no es un botón
-    move = QMouseEvent(QEvent.MouseMove, spot, spot, Qt.NoButton, Qt.NoButton, Qt.NoModifier)
-    main.mouseMoveEvent(move)
-    assert main._over_screen
-    assert main._hover is None                                                           # el centro de la pantalla no es ningún botón
-    key = dict(main._hits)["music_toggle"].center()                                      # sobre una tecla (que está en la pantalla)
-    main.mouseMoveEvent(QMouseEvent(QEvent.MouseMove, QPointF(key), QPointF(key), Qt.NoButton, Qt.NoButton, Qt.NoModifier))
-    assert main._over_screen and main._hover == "music_toggle"
-    away = QPointF(5, main.height() - 5)                                                 # abajo: los iconos, no la tarjeta
-    main.mouseMoveEvent(QMouseEvent(QEvent.MouseMove, away, away, Qt.NoButton, Qt.NoButton, Qt.NoModifier))
-    assert not main._over_screen
-    main.mouseMoveEvent(move)
-    main.leaveEvent(None)
-    assert not main._over_screen
 
 
 def test_the_screen_is_painted_once_and_reused_until_something_changes():
@@ -360,20 +225,6 @@ def test_the_screen_is_painted_once_and_reused_until_something_changes():
     pill.cover = QPixmap(40, 40)
     paint_pill(pill, over=False)
     assert pill._baked[1] is not first                                                   # llegó la carátula: se rehace
-
-
-def test_main_page_sends_prev_and_next():
-    dock = make()
-    main = dock.main
-    main.set_music({"title": "x", "playing": True, "id": "i", "next": True})
-    main.setFixedSize(380, main.size[0] - 2 * quickdock.PAD)
-    main.grab()
-    sent = []
-    main.music_control.connect(sent.append)
-    hits = dict(main._hits)
-    click(main, hits["music_prev"].center())
-    click(main, hits["music_next"].center())
-    assert sent == ["prev", "next"]
 
 
 def make_page(count=3, at=1):

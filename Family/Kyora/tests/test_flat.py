@@ -25,6 +25,8 @@ def test_flat_surface_has_no_shadow_and_no_gradient():
     assert top == bottom == QColor(THEME.plate_top)  # relleno liso
 
 
-def test_skeuomorphic_plate_still_casts_its_short_shadow():
+def test_the_plate_is_square_flat_and_casts_no_shadow():
     img = _paint(paint_glass)
-    assert any(img.pixelColor(60, y).alpha() > 0 for y in range(58, 62))
+    assert img.pixelColor(10, 10).alpha() > 0 and img.pixelColor(109, 59).alpha() > 0  # esquinas rectas
+    assert all(img.pixelColor(x, y).alpha() == 0 for x in range(20, 100) for y in range(61, 70))  # nada debajo
+    assert img.pixelColor(60, 16) == img.pixelColor(60, 54) == QColor(THEME.plate_top)  # sin degradado

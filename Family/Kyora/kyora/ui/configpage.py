@@ -34,6 +34,7 @@ from collections import OrderedDict
 from PySide6.QtCore import (
     QEasingCurve,
     QObject,
+    QPoint,
     QPointF,
     QRectF,
     QSize,
@@ -59,7 +60,7 @@ from kyora.core.commands import config_data, filter_cards, key_tokens, label_of
 from kyora.core.hotkey_edit import apply_edit, normalize, split
 from kyora.search import web as web_pages
 from kyora.system.hotkeys import is_free
-from kyora.ui import backdrop, glyphs
+from kyora.ui import glyphs, hud
 from kyora.ui.accent import dominant_colors, top_colors
 from kyora.ui.anim import Tween
 from kyora.ui.bar import accent, font
@@ -376,7 +377,7 @@ class ConfigPage(DockPage):
         return list(reversed(rects))
 
     def _sidebar_rects(self):
-        return [QRectF(10, 54 + i * 50, SIDEBAR_W - 20, 42) for i in range(len(AREAS))]
+        return [QRectF(10, 10 + i * 50, SIDEBAR_W - 20, 42) for i in range(len(AREAS))]
 
     def _wall_rows(self):
         return [row for group in self.data["wallpapers"] for row in group["rows"]]
@@ -955,29 +956,20 @@ class ConfigPage(DockPage):
         """El oscurecimiento de los bordes de la lista: solo al desplazar, y solo donde hay más contenido."""
         if self._edge <= 0.01:
             return
-        color = QColor(backdrop.PANEL_GRAY)
         x, w = self._content_x() - 2, self._content_w() + 4
+        origin = QPointF(-self.mapTo(self.window(), QPoint()).x(), -self.mapTo(self.window(), QPoint()).y())
         for at_top, shown in ((True, self.scroll > 0), (False, self.scroll < self._limit())):
             if not shown:
                 continue
             y = top if at_top else top + height - EDGE_H
-            fade = QLinearGradient(0, y, 0, y + EDGE_H)
-            near, far = (0, 1) if at_top else (1, 0)  # el extremo pegado al borde es el más oscuro
-            solid, clear = QColor(color), QColor(color)
-            solid.setAlpha(round(EDGE_ALPHA * self._edge))
-            clear.setAlpha(0)
-            fade.setColorAt(near, solid)
-            fade.setColorAt(far, clear)
-            p.fillRect(QRectF(x, y, w, EDGE_H), fade)
+            hud.paint_fade(p, QRectF(x, y, w, EDGE_H), self.theme, origin, "top" if at_top else "bottom",
+                           EDGE_ALPHA / 255 * self._edge)
 
     def _paint_sidebar(self, p):
         t = self.theme
         p.setPen(Qt.NoPen)
         p.setBrush(QColor(0, 0, 0, 46))
         p.drawRoundedRect(QRectF(0, 0, SIDEBAR_W, self.height()), 16, 16)
-        p.setFont(font(t, bold=True))
-        p.setPen(QColor(t.dim))
-        p.drawText(QRectF(18, 14, SIDEBAR_W - 30, 26), Qt.AlignVCenter, "Configuración")
         for i, rect in enumerate(self._sidebar_rects()):
             on = i == self.area
             hover = self._hover == ("area", i, None)

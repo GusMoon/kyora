@@ -2,7 +2,9 @@
 elemento en uso y el color principal. (La barra lateral del marco ya no existe: el estado va en el panel superior.)
 """
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QFont, QLinearGradient, QPen
+from PySide6.QtGui import QColor, QLinearGradient, QPen
+
+from kyora.ui import fonts
 
 LOW_BATTERY = 15  # % por debajo del cual la batería se avisa (si no está cargando)
 WEEKDAYS = ("lun", "mar", "mié", "jue", "vie", "sáb", "dom")
@@ -12,8 +14,7 @@ MONTHS = ("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", 
 def font(theme, px=None, bold=False):
     """La letra de todo Kyora: un solo tamaño (`theme.font_px`); `px` se acepta por compatibilidad y se ignora. Lo único
     que distingue un título de un texto es la negrita."""
-    f = QFont(theme.font_family)
-    f.setPixelSize(theme.font_px)
+    f = fonts.text(theme, theme.font_px)
     f.setBold(bold)
     return f
 

@@ -1,7 +1,7 @@
 """Gestor de ventanas de Kyora: cada escritorio es un mosaico de hasta 3 ventanas.
 
 El mosaico está siempre activo: las ventanas nuevas entran solas (las 3 primeras visibles y el resto en espera, en el
-panel izquierdo); una ventana nueva ocupa el sitio de la que tiene el foco. Cada escritorio guarda su propio mosaico,
+escritorio de Kyora); una ventana nueva ocupa el sitio de la que tiene el foco. Cada escritorio guarda su propio mosaico,
 su lista de espera y su reparto; al cambiar de escritorio la pantalla se desliza.
 
 No conoce Win32: habla con un objeto `system` (ver kyora/system/win32.py), lo que permite probarlo con un sistema
@@ -206,7 +206,7 @@ class WindowManager:
         return True
 
     def _remember(self, hwnd):
-        """Guarda una captura de la ventana (para el panel izquierdo y los escritorios) si el sistema sabe hacerlas."""
+        """Guarda una captura de la ventana (para el escritorio de Kyora y los cambios de escritorio) si el sistema sabe hacerlas."""
         capture = getattr(self.sys, "capture", None)
         now = self.clock()
         if hwnd in self._thumbs and now - self._thumb_at.get(hwnd, -1e9) < THUMB_FRESH_SECONDS:
@@ -415,7 +415,7 @@ class WindowManager:
     # ---------- ventanas ----------
 
     def park(self):
-        """Aparca la ventana enfocada (la minimiza: espera en el panel izquierdo). Si hay otra esperando, ocupa su sitio."""
+        """Aparca la ventana enfocada (la minimiza: espera en el escritorio de Kyora). Si hay otra esperando, ocupa su sitio."""
         with self.lock:
             cur = self._current()
             hwnd = self._focused()
@@ -449,7 +449,7 @@ class WindowManager:
             self.sys.focus(hwnd)
 
     def bring_to(self, hwnd, x=None, y=None):
-        """Trae una ventana en espera al mosaico. Si se suelta en (x, y) de la pantalla (desde el panel izquierdo),
+        """Trae una ventana en espera al mosaico. Si se suelta en (x, y) de la pantalla (desde el escritorio de Kyora),
         ocupa ese sitio."""
         with self.lock:
             cur = self._current()
@@ -480,7 +480,7 @@ class WindowManager:
                 self.sys.focus(focused)
 
     def close_window(self, hwnd):
-        """Cierra una ventana concreta (por ejemplo desde el panel izquierdo)."""
+        """Cierra una ventana concreta (por ejemplo desde el escritorio de Kyora)."""
         with self.lock:
             if hwnd not in self._tracked():
                 raise ActionError("unknown_window", "Esa ventana ya no existe")
@@ -556,7 +556,7 @@ class WindowManager:
             self.sys.focus(hwnd)
 
     def swap_into_focused(self, hwnd):
-        """Win+R: una ventana en espera ocupa el sitio de la enfocada, que pasa a esperar en el panel izquierdo."""
+        """Win+R: una ventana en espera ocupa el sitio de la enfocada, que pasa a esperar en el escritorio de Kyora."""
         with self.lock:
             cur = self._current()
             if hwnd not in cur.waiting:
@@ -632,7 +632,7 @@ class WindowManager:
         self._forget(cur, hwnd)
         if out is not None:
             self._forget(cur, out)
-            cur.waiting.append(out)  # la ventana a la que quita el sitio espera en el panel izquierdo
+            cur.waiting.append(out)  # la ventana a la que quita el sitio espera en el escritorio de Kyora
         cur.tiled, cur.mirrored, cur.orientation = tiled, mirrored, "columns"
         cur.ratio = cur.ratio2 = 0.5
         cur.zoomed = 0

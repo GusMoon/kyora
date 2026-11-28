@@ -9,12 +9,11 @@ avisa abajo; sin diálogos). Esc cierra.
 """
 from datetime import datetime
 
-from PySide6.QtCore import QEasingCurve, QEvent, QPointF, QRectF, Qt, QTimer
+from PySide6.QtCore import QEasingCurve, QEvent, QPoint, QPointF, QRectF, Qt, QTimer
 from PySide6.QtGui import (
     QColor,
     QFont,
     QPainter,
-    QPainterPath,
     QPen,
     QTextBlockFormat,
     QTextCharFormat,
@@ -26,7 +25,7 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import QLineEdit, QTextEdit, QWidget
 
 from kyora.notes.store import legacy_to_markdown
-from kyora.ui import glyphs
+from kyora.ui import glyphs, hud
 from kyora.ui.anim import Tween
 from kyora.ui.bar import font
 from kyora.ui.explorer.style import _css, stylesheet
@@ -609,8 +608,8 @@ class NotesBoard(QWidget):
 
 
 class _Cover(QWidget):
-    """Encima del título y del texto: el color del fondo con la opacidad del desvanecido. Es pintura sobre una
-    superficie lisa, no un efecto de opacidad sobre los widgets (Docs/DISEÑO.md)."""
+    """Encima del título y del texto: el fondo del panel con la opacidad del desvanecido. Es pintura, no un efecto de
+    opacidad sobre los widgets (Docs/DISEÑO.md)."""
 
     def __init__(self, board):
         super().__init__(board)
@@ -620,10 +619,7 @@ class _Cover(QWidget):
     def paintEvent(self, _):
         if self.board._cover <= 0.01:
             return
-        color = QColor(self.board.theme.plate_top)
-        color.setAlphaF(min(self.board._cover, 1.0))
+        corner = self.mapTo(self.window(), QPoint())
         p = QPainter(self)
-        p.setRenderHint(QPainter.Antialiasing)
-        shape = QPainterPath()
-        shape.addRect(QRectF(self.rect()))
-        p.fillPath(shape, color)
+        hud.paint_backdrop(p, QRectF(self.rect()), self.board.theme, QPointF(-corner.x(), -corner.y()),
+                           min(self.board._cover, 1.0))

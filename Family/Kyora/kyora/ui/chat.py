@@ -784,6 +784,7 @@ def _rounded(rect, radius):
 
 class ChatBoard(QWidget):
     notify = Signal(str)  # un aviso corto (mensaje nuevo con el chat cerrado, errores): sale como el resto de avisos
+    incoming = Signal()  # llegó un mensaje de otro dispositivo con el chat cerrado (el escritorio de Kyora los cuenta)
     side_changed = Signal()  # el árbol de archivos se abrió o se cerró: el buscador cambia de ancho
 
     def __init__(self, theme, call, escape=lambda: None, children=lambda path: [], roots=lambda: ([], ())):
@@ -877,6 +878,7 @@ class ChatBoard(QWidget):
             if event.get("incoming") and not self.isVisible():
                 text = message.get("body") or ("📎 " + (message["attachments"][0]["file_name"] if message["attachments"] else ""))
                 self.notify.emit(f"Chat · {message.get('device') or 'otro dispositivo'}: {text.strip()[:80]}")
+                self.incoming.emit()
         elif kind == "status":
             if event.get("message"):
                 self.view.replace(event["message"])
@@ -1108,9 +1110,6 @@ class ChatBoard(QWidget):
 
     def _paint_head(self, p, rect):
         t = self.theme
-        p.setFont(font(t, 15, bold=True))
-        p.setPen(QColor(t.ink))
-        p.drawText(QRectF(rect.left(), rect.top(), 120, rect.height() - 2), Qt.AlignVCenter, "Chat")
         label, hint, tone = STATES.get(self.state, STATES["connecting"])
         color = QColor(t.warn) if tone == "warn" else accent(t, True) if tone == "gold" else QColor(t.dim)
         p.setFont(font(t, TIME_PX))

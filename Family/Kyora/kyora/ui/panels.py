@@ -24,11 +24,10 @@ from kyora.core.calendar_grid import (
     month_grid,
     shift_month,
 )
-from kyora.ui import glyphs
+from kyora.ui import glyphs, hud
 from kyora.ui.bar import font
 from kyora.ui.dock import DockPage
 from kyora.ui.gauges import Caption
-from kyora.ui.search import _css
 
 # (glifo, título, acción) de las opciones de energía, en el orden de las teclas 1, 2 y 3
 POWER_OPTIONS = (
@@ -267,16 +266,14 @@ class BluetoothPage(DockPage):
         self.theme = theme
         self._invoke = invoke
         t = theme
-        title = QLabel("Bluetooth")
-        title.setFont(font(t, t.font_px + 3, bold=True))
         self.switch = Switch(t)
         self.switch.clicked.connect(self._toggle)
-        head = QHBoxLayout()
-        head.addWidget(title)
-        head.addStretch(1)
-        head.addWidget(self.switch)
         self.state = QLabel("")
         self.state.setFont(font(t, t.font_px))
+        head = QHBoxLayout()
+        head.addWidget(self.state, 1)
+        head.addWidget(self.switch)
+        self._count = 0
         self.devices = QWidget()
         self.list = QVBoxLayout(self.devices)
         self.list.setContentsMargins(0, 6, 0, 0)
@@ -287,16 +284,19 @@ class BluetoothPage(DockPage):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(2, 0, 2, 0)
         layout.addLayout(head)
-        layout.addWidget(self.state)
         layout.addWidget(self.devices)
         layout.addStretch(1)
         layout.addWidget(settings, 0, Qt.AlignLeft)
+        self.retheme(theme)
+
+    def retheme(self, theme):
+        self.theme = theme
         self.setStyleSheet(
-            f"QLabel {{ color: {t.ink}; }} QLabel#Dim {{ color: {t.dim}; }} QLabel#On {{ color: {t.gold}; }}"
-            f"QPushButton {{ color: {t.ink}; background: {_css(t.hover)}; border: 1px solid {_css(t.line)};"
-            f" border-radius: 8px; padding: 6px 12px; font: {t.font_px}px '{t.font_family}'; }}"
-            f"QPushButton:hover {{ border-color: {_css(t.gold_line)}; }}"
-        )
+            f"QLabel {{ color: {theme.ink}; }} QLabel#Dim {{ color: {theme.dim}; }}"
+            f" QLabel#On {{ color: {theme.accent_text}; }}" + hud.qss_controls(theme))
+
+    def wanted_height(self):
+        return min(112 + self._count * 28, 420)
 
     def activate(self):
         self.state.setText("Mirando el Bluetooth…")
@@ -328,6 +328,8 @@ class BluetoothPage(DockPage):
             line.addWidget(name, 1)
             line.addWidget(tag)
             self.list.addWidget(row)
+        self._count = len(devices)
+        self.fitted.emit()
 
     def _toggle(self, on):
         self.state.setText("Encendiendo…" if on else "Apagando…")

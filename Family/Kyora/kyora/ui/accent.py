@@ -1,15 +1,14 @@
-"""Los colores de Kyora sacados 100 % del fondo de pantalla (al arrancar y cada vez que el carrusel cambia el fondo).
+"""El color de acento de Kyora, sacado del fondo de pantalla (al arrancar y cada vez que el carrusel cambia el fondo).
 
 Se buscan los colores que más ocupan la imagen, grises incluidos (corte de la mediana sobre una miniatura):
 - Acento: el color que más predomina (sin contar el negro casi puro, que es el telón), aclarado si hace falta para
   que se lea. Si ese color es gris, el acento es un gris claro: nunca un color que apenas aparece. Excepción: si el que
   más ocupa es casi blanco o gris pero entre los 4 primeros hay un color vivo, el acento es ese (si no, un fondo con
   mucho blanco y mucho color se vería siempre blanco).
-- Segundo color: el siguiente que más ocupa; tiñe los filetes de luz. Tercero y cuarto: los que siguen.
+- Segundo color: el siguiente que más ocupa; tiñe carpetas y detalles. Tercero y cuarto: los que siguen.
 - Los cuatro que más se repiten del fondo (`top_colors`) quedan en el tema (`wall_colors`) y se enseñan en Configuración >
-  Fondos; con ellos Kyora empieza a tener una paleta y no solo un color plano. Los fondos oscuros no cambian nunca.
-- Marco y placas: siempre oscuros, con el matiz del color que más ocupa.
-- Texto e iconos del marco: claros, con un toque del acento.
+  Fondos; con ellos Kyora empieza a tener una paleta y no solo un color plano.
+- Fondos y texto: el grafito fijo del tema (Docs/DISEÑO.md); no cambian con el fondo de pantalla.
 """
 import logging
 
@@ -17,6 +16,7 @@ from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QColor, QImage, QImageReader
 
 from kyora.system import wallpaper
+from kyora.ui.theme import THEME
 
 log = logging.getLogger("kyora.ui")
 
@@ -33,12 +33,11 @@ VIVID = 0.35  # saturación mínima de un color "vivo" de los 4 primeros para se
 VIVID_WEIGHT = 0.08  # y lo que debe ocupar como mínimo
 OTHER_WEIGHT = 0.06  # el tercero y el cuarto color solo cuentan si ocupan al menos esto
 
-# valores (brillo HSV) de los fondos: siempre oscuros, con el matiz del fondo de pantalla
-DARK = {
-    "frame": 0.065, "frame_light": 0.085, "frame_dark": 0.04, "capsule": 0.115, "dots_pill": 0.025,
-    "card": 0.09, "card_inner": 0.055, "glass_top": 0.125, "glass_bottom": 0.085, "capsule_pressed": 0.07,
-    "raised_top": 0.17, "raised_bottom": 0.095, "plate_top": 0.15, "plate_bottom": 0.105, "plate_pick": 0.21,
-}
+# lo que no depende del fondo de pantalla: el grafito de las superficies y el color del texto (son los del tema)
+FIXED = (
+    "frame", "frame_light", "frame_dark", "capsule", "dots_pill", "card", "card_inner", "glass_top", "glass_bottom",
+    "capsule_pressed", "raised_top", "raised_bottom", "plate_top", "plate_bottom", "plate_pick", "ink", "dim",
+)
 
 
 TOP = 4  # los colores que más se repiten que se guardan del fondo
@@ -125,13 +124,10 @@ def _readable(color):
 def derive_palette(colors):
     """Los colores del tema a partir de los dominantes del fondo ([(color, peso)], del que más al que menos).
 
-    Fondos siempre oscuros con el matiz del que más ocupa; acento y segundo color de los que más predominan."""
+    Fondos y texto fijos (los del tema); acento y segundo color de los que más predominan."""
     if not colors:
         return {}
-    base = QColor(colors[0][0])
-    hue = max(base.hsvHueF(), 0.0)
-    tint = 0.0  # los fondos son siempre gris neutro: el color del fondo de pantalla queda para el énfasis (iconos, bordes)
-    palette = {key: QColor.fromHsvF(hue, tint, value).name() for key, value in DARK.items()}
+    palette = {key: getattr(THEME, key) for key in FIXED}
     visible = [(c, w) for c, w in colors if QColor(c).valueF() >= NEAR_BLACK and w >= MIN_ACCENT_WEIGHT]
     pool = visible or colors
     pick = 0  # el acento es el que más ocupa... salvo que sea casi blanco o gris y haya un color vivo entre los 4 primeros
@@ -147,11 +143,7 @@ def derive_palette(colors):
     more = [(c, w) for c, w in others if w >= OTHER_WEIGHT]
     third = _readable(QColor(more[1][0])) if len(more) > 1 else second
     fourth = _readable(QColor(more[2][0])) if len(more) > 2 else third
-    ah = max(accent.hsvHueF(), 0.0)
-    ink_sat = 0.0  # las letras, en gris claro
     palette.update(
-        ink=QColor.fromHsvF(ah, ink_sat, 0.86).name(),
-        dim=QColor.fromHsvF(ah, ink_sat, 0.62).name(),
         plate_hi=f"#38{second.name()[1:]}",
         accent=accent.name(),
         second=second.name(),

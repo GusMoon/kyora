@@ -8,7 +8,6 @@ ni miniaturas del fondo guardadas, para gastar menos memoria).
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QImage
 
-PANEL_GRAY = "#151515"  # el gris liso y opaco de los paneles: sin degradado, transparencia ni efectos
 SMALL = 240  # ancho de la miniatura que se desenfoca
 BLUR_PASSES = 4  # cada pasada encoge a la mitad y vuelve a estirar: más pasadas, más desenfoque
 

@@ -50,3 +50,22 @@ def test_shift_or_ctrl_leave_the_keys_to_the_apps():
 def test_keys_without_alt_or_layer_pass_untouched():
     assert run(guard(), (F, True), (F, False), (LEFT, True)) == [(False, None, False)] * 3
     assert run(guard(), (ALT, True), (LEFT, True), (ALT, False)) == [(False, None, False)] * 3  # Alt+← del navegador
+
+
+def test_ctrl_alt_q_fires_only_with_the_left_alt_so_altgr_still_types_at():
+    from kyora.core.chords import CTRL_ALT
+
+    q, lctrl, lalt, ralt, shift = ord("Q"), 0xA2, 0xA4, 0xA5, 0xA0
+    guard = ChordGuard({(CTRL_ALT, q): "close"})
+    guard.feed(lctrl, True)
+    guard.feed(lalt, True)
+    assert guard.feed(q, True) == (True, "close", False)
+    assert guard.feed(q, True) == (True, None, False)                 # la autorrepetición no lo repite
+    assert guard.feed(q, False) == (True, None, False)
+    guard.feed(lalt, False)
+    guard.feed(lctrl, False)
+    for held in ((lctrl, ralt), (ralt,), (lalt,), (lctrl,), (lctrl, lalt, shift), (lctrl, lalt, ralt)):
+        guard = ChordGuard({(CTRL_ALT, q): "close"})
+        for key in held:                                               # AltGr, solo Alt, solo Ctrl, con Mayús...
+            guard.feed(key, True)
+        assert guard.feed(q, True) == (False, None, False), held

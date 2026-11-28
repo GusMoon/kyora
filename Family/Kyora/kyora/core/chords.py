@@ -1,4 +1,5 @@
-"""Combinaciones de dos teclas con Alt (Alt+F+flechas, Alt+M+flechas), sin Windows: se puede probar.
+"""Combinaciones de dos teclas con Alt (Alt+F+flechas, Alt+M+flechas) y los atajos Ctrl+Alt+tecla (solo con el Alt
+izquierdo), sin Windows: se puede probar.
 
 RegisterHotKey solo admite modificadores más una tecla, así que estas combinaciones las resuelve el gancho de teclado.
 Con Alt pulsado (sin Shift ni Ctrl), una tecla de "capa" (F, M) se traga y queda activa; las teclas que forman
@@ -7,6 +8,8 @@ combinación con ella disparan su acción y también se tragan. Si la capa se su
 la app no abra su menú (como pasa al pulsar y soltar Alt solo).
 """
 ALT_KEYS = (0x12, 0xA4, 0xA5)
+LEFT_ALT, RIGHT_ALT = 0xA4, 0xA5
+CTRL_ALT = 0x100  # la «capa» de los atajos Ctrl+Alt+tecla (ninguna tecla tiene este código)
 SHIFT_KEYS = (0x10, 0xA0, 0xA1)
 CTRL_KEYS = (0x11, 0xA2, 0xA3)
 
@@ -31,6 +34,12 @@ class ChordGuard:
                 return name
         return None
 
+    def _left_ctrl_alt(self):
+        """Ctrl y el Alt izquierdo, sin Mayús ni AltGr. En los teclados en español AltGr es Ctrl+Alt para Windows y
+        escribe símbolos (AltGr+Q es @): esos no deben disparar nada."""
+        alt = self._held["alt"]
+        return LEFT_ALT in alt and RIGHT_ALT not in alt and bool(self._held["ctrl"]) and not self._held["shift"]
+
     def feed(self, vk, down):
         """Procesa una tecla física. Devuelve (tragar, acción a disparar o None, tapar antes de dejarla pasar)."""
         modifier = self._modifier(vk)
@@ -40,6 +49,12 @@ class ChordGuard:
                 self._mask = False
                 return False, None, True
             return PASS
+        if down and (CTRL_ALT, vk) in self.chords and self._left_ctrl_alt():
+            if vk in self._pressed:
+                return True, None, False  # autorrepetición
+            self._pressed.add(vk)
+            self._mask = True  # al soltar Alt, la app no debe abrir su menú
+            return True, self.chords[(CTRL_ALT, vk)], False
         if vk in self.layers:
             if down:
                 if self._layer == vk:

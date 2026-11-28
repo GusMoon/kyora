@@ -17,6 +17,7 @@ import sys
 import tempfile
 import threading
 import time
+import unicodedata
 from pathlib import Path
 
 import pythoncom
@@ -107,6 +108,25 @@ def _as_tuple(rect):
 
 
 OPTIONS = ("light_mode",)  # los ajustes que la página de configuración puede cambiar
+# las ventanas de Kyora sin atajo: salen en el buscador al escribir su nombre (o el principio de una de sus palabras)
+PAGES = (("wifi", "Wi-Fi", "Redes cercanas", ("wifi", "wi-fi", "red", "internet")),
+         ("bluetooth", "Bluetooth", "Encender y ver tus dispositivos", ("bluetooth",)),
+         ("config", "Configuración", "Atajos, ejecutables, fondos y rendimiento", ("configuracion", "ajustes")),
+         ("clock", "Calendario", "La fecha y el mes", ("calendario", "fecha")))
+
+
+def _plain(text):
+    """En minúsculas y sin acentos."""
+    return "".join(c for c in unicodedata.normalize("NFD", text.lower()) if unicodedata.category(c) != "Mn")
+
+
+def _page_rows(text):
+    """Las páginas de Kyora cuyo nombre empieza por lo escrito (dos letras como poco)."""
+    typed = _plain(text.strip())
+    if len(typed) < 2:
+        return []
+    return [{"kind": "page", "id": key, "name": name, "detail": detail, "exe": "", "hwnd": 0}
+            for key, name, detail, words in PAGES if any(word.startswith(typed) for word in words)]
 
 
 class Kyora:
@@ -181,7 +201,7 @@ class Kyora:
         r.register("wm.focus_next", m.focus_next)
         r.register("wm.rotate", m.rotate)
         r.register("wm.arrange", lambda dir: m.arrange(dir))  # Win+Alt+flechas
-        r.register("wm.bring_to", lambda hwnd, x=None, y=None: m.bring_to(int(hwnd), x, y))  # desde el panel izquierdo
+        r.register("wm.bring_to", lambda hwnd, x=None, y=None: m.bring_to(int(hwnd), x, y))  # desde el escritorio de Kyora
         r.register("wm.park", m.park)
         r.register("wm.close", m.close_focused, destructive=True)
         r.register("wm.float_toggle", m.float_toggle)
@@ -221,6 +241,7 @@ class Kyora:
         self.music.register(r)
         self.chat.register(r)
         r.register("music.panel", lambda: self._emit("music_panel"))
+        r.register("hud.toggle", lambda: self._emit("hud_toggle"))
         r.register("bluetooth.status", self.bluetooth_status)
         r.register("bluetooth.set", self.bluetooth_set)
         r.register("wifi.networks", self.wifi_networks)
@@ -279,6 +300,7 @@ class Kyora:
     def get_state(self):
         state = self.manager.snapshot()
         state.update(
+            apps=self.manager.window_list(),  # las de todos los escritorios (el reactor del escritorio)
             wifi=self.wifi,
             search_open=self.search_open,
             indexing=not self.index.ready.is_set(),
@@ -502,7 +524,7 @@ class Kyora:
         data["wallpapers"] = [{"title": r"Imágenes\wallpapers", "info": folder, "rows": rows}] if rows else []
         data["options"] = [{"title": "Rendimiento", "info": "Para equipos con poca RAM; se aplica al momento.", "rows": [
             {"keys": "Modo ligero", "option": "light_mode", "value": bool(self.cfg.get("light_mode", True)),
-             "text": "Sin deslizamiento al cambiar de escritorio ni borde luminoso en las ventanas."}]}]
+             "text": "Sin el holograma al cambiar de escritorio ni borde luminoso en las ventanas."}]}]
         data["web"] = {"shortcuts": list(self.cfg.get("web_shortcuts") or []), "browser": self._browser_exe(),
                        "chosen": self._chosen_browser(), "default": browsers.default_exe(),
                        "browsers": browsers.installed()}
@@ -578,6 +600,7 @@ class Kyora:
         ]
         indexing = not self.index.ready.is_set()
         if text:
+            results = _page_rows(text) + results
             results += self._web_rows(text)
             results += self._app_rows(text, SEARCH_RESULTS - len(results))
             found = self.files.search(text, limit=MIXED_PATHS * 6)  # un solo recorrido: carpetas y archivos a la vez
@@ -687,6 +710,9 @@ class Kyora:
         elif kind == "path":  # un archivo se abre con su programa; una carpeta (Ctrl+Enter), en el Explorador
             self.close_search(refocus=False)
             self.directory.open(id)
+        elif kind == "page":  # wifi, bluetooth, configuración o calendario: su ventana emergente
+            self.close_search(refocus=False)
+            self._emit("page_open", str(id))
         elif kind == "web":  # `id` es la dirección
             self.manager.expect_launch()
             self.close_search(refocus=False)
@@ -708,7 +734,7 @@ class Kyora:
         self._emit("switcher_toggle", _as_tuple(self.manager.switcher_rect()))
 
     def switcher_items(self):
-        """Ventanas de este escritorio que no se ven: las que esperan en el panel izquierdo."""
+        """Ventanas de este escritorio que no se ven: las que esperan en el escritorio de Kyora."""
         snapshot = self.manager.snapshot()
         items = [
             {"hwnd": w["hwnd"], "name": w["app"], "title": w["title"], "exe": w["exe"]}
@@ -722,7 +748,7 @@ class Kyora:
         return items
 
     def switcher_pick(self, hwnd):
-        """La ventana elegida ocupa el sitio de la enfocada y la que estaba ahí pasa a esperar en el panel izquierdo."""
+        """La ventana elegida ocupa el sitio de la enfocada y la que estaba ahí pasa a esperar en el escritorio de Kyora."""
         self.manager.swap_into_focused(int(hwnd))
 
     # ---------- arrastrar una ventana en espera hasta un hueco ----------
@@ -948,11 +974,26 @@ class Kyora:
             raise ActionError("hotkey_failed", "Windows no deja usar: " + ", ".join(failed[:3]))
         self.cfg["hotkeys"] = hotkeys
         config_module.save_hotkeys(hotkeys)
+        _, chords, taps, _ = split_bindings(hotkeys)
+        _, old_chords, old_taps, _ = split_bindings(previous)
+        if self.winkey is not None and (chords, taps) != (old_chords, old_taps):
+            self.winkey.stop()
+            self._start_key_hook(chords, taps)
         self._request_push()
 
     def reset_hotkeys(self):
         """Vuelve a los atajos por defecto."""
         self.set_hotkeys(config_module.default_hotkeys())
+
+    def _start_key_hook(self, chords, taps):
+        """El gancho del teclado: bloquea la tecla Windows y resuelve lo que Windows no sabe registrar bien (Ctrl+Alt
+        con el Alt izquierdo, y las combinaciones de dos teclas con Alt)."""
+        self.winkey = KeyHookProcess(  # en su propio proceso: las teclas nunca esperan a Kyora
+            {key: self._hotkey_call(spec) for key, spec in chords.items()},
+            {key: self._hotkey_call(spec) for key, spec in taps.items()},
+        )
+        self.winkey.start()
+        self.winkey.ready.wait(3)
 
     def start(self, own_windows):
         """Arranca la parte de Windows; la interfaz ya está a la vista y fijó el hueco del marco (insets)."""
@@ -967,13 +1008,7 @@ class Kyora:
         self.hotkeys.start()
         self.hotkeys.ready.wait(5)
         self.hotkeys.failed.extend(bad)
-        # gancho del teclado: bloquea la tecla Windows (y resuelve las combinaciones de dos teclas con Alt)
-        self.winkey = KeyHookProcess(  # en su propio proceso: las teclas nunca esperan a Kyora
-            {key: self._hotkey_call(spec) for key, spec in chords.items()},
-            {key: self._hotkey_call(spec) for key, spec in taps.items()},
-        )
-        self.winkey.start()
-        self.winkey.ready.wait(3)
+        self._start_key_hook(chords, taps)
         if self.winkey.failed:
             self._emit("toast", "No se pudo desactivar la tecla Windows")
         self.manager.adopt_existing()

@@ -1,7 +1,7 @@
-"""La tarjeta de lo que suena, en el panel de la esquina de abajo a la derecha: baja y minimalista, una pantalla sobre una
-placa oscura.
+"""La tarjeta de lo que suena (por ahora no se enseña en el escritorio de Kyora): baja y minimalista, una pantalla
+sobre una placa oscura.
 
-- El **cuerpo** es una placa oscura de esquinas redondas (`paint_glass`), sin adornos.
+- El **cuerpo** es una placa oscura y recta (`paint_glass`), sin adornos.
 - La **pantalla** no tiene marco aparte: es la carátula del vídeo, nítida y algo oscurecida, con una **sombra interior** en
   los bordes (sin carátula, una luz con los colores del fondo de pantalla). Encima van, en una fila, el nombre (si no cabe se
   desliza) y el tiempo, y abajo las ondas de la canción con la línea de reproducción en el acento.
@@ -12,7 +12,7 @@ placa oscura.
 La carátula es la miniatura de YouTube del vídeo (se baja sin bloquear nada y se guarda en memoria). Las ondas son de
 verdad: cada barra es un trozo de la canción y su alto, lo fuerte que sonó ahí (se mide con el audio que sale del
 reproductor de Kyora). Lo que ya sonó son barras claras; lo que falta, puntitos. La pieza no es un widget: la pinta
-`QuickMain` (todo el panel se pinta a mano) y le pregunta dónde están los botones con `hits()`.
+`HudScreen` (todo se pinta a mano) y le pregunta dónde están los botones con `hits()`.
 """
 import math
 from collections import OrderedDict
@@ -38,9 +38,9 @@ from kyora.ui.hub.cards import paint_glass
 WIDTH = 380  # el ancho del contenido del panel
 PILL_H = 156  # baja: la pantalla, y nada más; el panel la encoge si no cabe en la pantalla del equipo
 MIN_H = 146  # menos que esto no cabrían el nombre, los botones y las ondas dentro de la pantalla
-RADIUS = 32  # las esquinas del cuerpo (las de la pantalla más el aire de alrededor)
+RADIUS = 0  # esquinas rectas (Docs/DISEÑO.md)
 SIDE = 10  # el aire de la pantalla con el borde de la tarjeta
-SCREEN_R = RADIUS - SIDE
+SCREEN_R = 0
 SHADOW_W = 14  # lo que entra la sombra interior de la pantalla
 DARKEN = 85  # cuánto se oscurece la carátula (0 a 255)
 TEXT_PAD = 14  # el aire del texto con el borde de la pantalla

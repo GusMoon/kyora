@@ -4,6 +4,8 @@ import logging
 import threading
 from ctypes import wintypes
 
+from kyora.core.chords import CTRL_ALT
+
 log = logging.getLogger("kyora.hotkeys")
 
 user32 = ctypes.windll.user32
@@ -61,7 +63,8 @@ def split_bindings(bindings):
     """Reparte {atajo: valor} en (normales, combinaciones, toques, fallidos).
 
     - normales: {atajo: valor} para RegisterHotKey (Ctrl+Shift+tecla...);
-    - combinaciones: {(capa, tecla): valor} de los atajos con dos teclas ('alt+f+left');
+    - combinaciones: {(capa, tecla): valor} de los atajos con dos teclas ('alt+f+left') y de los 'ctrl+alt+tecla'
+      (capa CTRL_ALT): estos los lleva el gancho para atender solo al Alt izquierdo, porque AltGr es Ctrl+Alt;
     - toques: {capa: valor} de 'alt+f' cuando F es la capa de alguna combinación (se dispara al soltar F);
     - fallidos: atajos mal escritos y los que usan la tecla Windows (Kyora la bloquea: usa Ctrl+Shift).
     """
@@ -71,6 +74,12 @@ def split_bindings(bindings):
         if "win" in mods:
             log.error("El atajo '%s' usa la tecla Windows, que Kyora bloquea: usa Ctrl+Shift", combo)
             failed.append(combo)
+        elif sorted(mods) == ["alt", "ctrl"] and len(keys) == 1:
+            try:
+                chords[(CTRL_ALT, _key_code(keys[0], combo))] = value
+            except ValueError as err:
+                log.error("%s", err)
+                failed.append(combo)
         elif len(keys) == 2:
             try:
                 chords[parse_chord(combo)] = value
@@ -80,7 +89,7 @@ def split_bindings(bindings):
     layers = {layer for layer, _ in chords}
     for combo, value in bindings.items():
         mods, keys = _parts(combo)
-        if "win" in mods or len(keys) == 2:
+        if "win" in mods or len(keys) == 2 or sorted(mods) == ["alt", "ctrl"]:
             continue
         if mods == ["alt"] and len(keys) == 1 and layers:
             try:

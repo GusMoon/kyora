@@ -30,30 +30,35 @@ def _default_hotkeys():
         "ctrl+shift+q": ["wm.close", {}],  # cerrar la ventana con foco
         "ctrl+shift+alt+x": ["wm.close_all", {}],  # cerrar todo en todos los escritorios
         "ctrl+shift+m": ["music.panel", {}],  # tus listas de YouTube y su descarga en MP3
+        "ctrl+shift+h": ["hud.toggle", {}],  # el escritorio de Kyora al frente (otra vez, de vuelta atrás)
     }
     for direction in ("left", "right", "up", "down"):
         keys[f"ctrl+shift+{direction}"] = ["wm.move", {"dir": direction}]  # la ventana cambia de hueco con su vecina
         keys[f"ctrl+shift+alt+{direction}"] = ["wm.arrange", {"dir": direction}]  # orientación: arriba, abajo, minimizar…
     for n in (1, 2, 3):
         keys[f"ctrl+shift+{n}"] = ["wm.show_count", {"n": n}]  # ver 1, 2 o 3 ventanas en el mosaico
-    keys["ctrl+shift+pageup"] = ["desktop.step", {"delta": -1}]  # escritorio anterior: la pantalla se desliza
+    keys["ctrl+shift+pageup"] = ["desktop.step", {"delta": -1}]  # escritorio anterior
     keys["ctrl+shift+pagedown"] = ["desktop.step", {"delta": 1}]  # escritorio siguiente
     keys["ctrl+shift+alt+e"] = ["desktop.close_current", {}]  # cerrar este escritorio (sus ventanas pasan al anterior)
     keys["ctrl+alt+shift+q"] = ["app.release", {}]  # salida de emergencia
+    keys["ctrl+alt+q"] = ["app.release", {}]  # cerrar Kyora a mano (solo con el Alt izquierdo: AltGr+Q escribe @)
     return keys
 
 
 # Atajos que llegaron después de la primera versión: el config.json de quien ya usa Kyora guarda sus atajos enteros y no los
 # tomaría de los de fábrica, así que se le ofrecen UNA vez (si la combinación está libre) y se anota en `hotkeys_offered`.
-NEW_HOTKEYS = {"chat": {"ctrl+shift+c": ["search.open_mode", {"mode": "chat"}]}}
+NEW_HOTKEYS = {"chat": {"ctrl+shift+c": ["search.open_mode", {"mode": "chat"}]},
+               "hud": {"ctrl+shift+h": ["hud.toggle", {}]},
+               "quit": {"ctrl+alt+q": ["app.release", {}]}}
+SECOND_COMBOS = ("quit",)  # estos se añaden aunque su acción ya tenga otro atajo (solo si la combinación está libre)
 
 DEFAULTS = {
     "config_version": CONFIG_VERSION,
     "focus_follows_mouse": True,
     "hide_taskbar": True,
     "disable_snap": True,  # apaga mientras Kyora está abierta el acoplado y acomodo de ventanas de Windows
-    "light_mode": True,  # equipos justos de RAM: sin deslizamiento al cambiar de escritorio ni borde luminoso en las ventanas
-    "animate_windows": True,  # la pantalla se desliza al cambiar de escritorio (False: cambia de golpe)
+    "light_mode": True,  # equipos justos de RAM: sin holograma al cambiar de escritorio ni borde luminoso en las ventanas
+    "animate_windows": True,  # holograma al cambiar de escritorio (False: cambia de golpe)
     "ignore_processes": [
         "TextInputHost.exe",
         "SearchHost.exe",
@@ -111,7 +116,8 @@ def _offer_new_hotkeys(config, user):
     hotkeys = config["hotkeys"]
     for name in pending:
         for combo, spec in NEW_HOTKEYS[name].items():
-            taken = combo in hotkeys or any(v == spec or list(v) == spec for v in hotkeys.values())
+            taken = combo in hotkeys or (name not in SECOND_COMBOS
+                                         and any(v == spec or list(v) == spec for v in hotkeys.values()))
             if not taken:
                 hotkeys[combo] = copy.deepcopy(spec)
         offered.add(name)

@@ -1,7 +1,7 @@
 """Diálogos del explorador: renombrar, confirmar y "ya existe un archivo con ese nombre".
 
 Son pequeñas tarjetas sin marco dentro del explorador (con su borde de acento), modales para que el teclado vaya
-a ellas. Mientras están abiertas el explorador no se cierra al perder el foco (ver EdgePopout._owns_focus).
+a ellas. Mientras están abiertas el explorador no se cierra al perder el foco (ver SearchPopout._check_blur).
 """
 import os
 

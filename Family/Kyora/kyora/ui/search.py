@@ -1,9 +1,9 @@
-"""El buscador (Win): sale del borde de arriba de la pantalla, en el mismo sitio y con la misma forma que el panel
-superior, con el campo para escribir arriba y las opciones bajando debajo.
+"""El buscador: una ventana emergente centrada en la cuadrícula de la pantalla (como las demás, ver popcard.py), con
+su título, el campo para escribir arriba y las opciones bajando debajo. Su tamaño es el de lo que enseña.
 
-Es una ventana transparente de tamaño fijo, pegada al borde superior de la pantalla. Lo que se anima es la forma
-que se pinta dentro: crece hacia abajo al abrirse y vuelve a crecer a medida que aparecen resultados. Nunca cambia de
-tamaño una ventana, así que el movimiento es fluido y nada se desenfoca.
+Es una ventana transparente de tamaño fijo. Lo que se anima es la tarjeta que se pinta dentro: aparece y crece hacia
+abajo y hacia los lados a medida que hay más que enseñar. Nunca cambia de tamaño una ventana, así que el movimiento es
+fluido y nada se desenfoca.
 
 Sin prefijo busca ventanas, apps, carpetas y archivos. Prefijos que acotan la búsqueda: "<" solo aplicaciones,
 "/" solo carpetas y "@" solo archivos. Además:
@@ -17,31 +17,30 @@ Sin prefijo busca ventanas, apps, carpetas y archivos. Prefijos que acotan la b�
   había.
 """
 import logging
-import math
 import os
 import time
 
-from PySide6.QtCore import QEasingCurve, QEvent, QRectF, Qt, QTimer
-from PySide6.QtGui import QColor, QPainter
+from PySide6.QtCore import QEasingCurve, QEvent, QPointF, QRectF, Qt, QTimer
+from PySide6.QtGui import QPainter
 from PySide6.QtWidgets import QApplication, QGraphicsOpacityEffect, QLayout, QLineEdit, QWidget
 
 from kyora.core.animation import lerp
 from kyora.system.win32 import force_foreground
+from kyora.ui import hud
 from kyora.ui.anim import Tween
 from kyora.ui.bar import font
 from kyora.search.folders import human_size
 from kyora.ui.chat import ChatBoard, modal_open
 from kyora.ui.explorer.preview import PreviewPane, kind_of
 from kyora.ui.explorer.style import stylesheet
+from kyora.ui.hologram import Hologram
 from kyora.ui.kanban import KanbanBoard
 from kyora.ui.notes import NotesBoard
-from kyora.ui.relief import frame_gradient, paint_soft_shadow
+from kyora.ui.popcard import CLOSE_SIDE, CloseButton
 from kyora.ui.search_list import MAX_H as LIST_H
 from kyora.ui.search_list import ResultList
 from kyora.ui.search_tree import MAX_H as TREE_H
 from kyora.ui.search_tree import TreeList
-from kyora.ui.sectionbar import ROW_H, StatusRow
-from kyora.ui.shapes import hanging_paths
 from kyora.ui.task_detail import TaskDetail
 from kyora.ui.wallpapers import HEIGHT as CAROUSEL_H
 from kyora.ui.wallpapers import WallpaperCarousel
@@ -53,26 +52,35 @@ INPUT_H = 30
 PLACEHOLDERS = {"": "Buscar  ·  < apps  ·  / carpetas  ·  @ archivos", "task": "Escribe aquí para crear una tarea nueva y pulsa Enter",
                 "notes": "Notas", "chat": "Chat"}
 GAP = 6  # entre el campo y la lista de opciones
-PILL_BAND = ROW_H + GAP  # lo que ocupa arriba la píldora de secciones
-SECTION_OF = {"list": "search", "tree": "search", "wallpapers": "search", "kanban": "task", "task": "task",
-              "notes": "notes", "chat": "chat"}  # qué sección de la píldora está abierta según lo que se ve
 QUERY_DELAY_MS = 30
 BLUR_CHECK_MS = 200
 LIST_MS = 170  # lo que tarda la lista en crecer o encogerse cuando cambian los resultados
 SLOW_QUERY_MS = 50  # una búsqueda más lenta que esto se anota en kyora.log
-WIDE = 1000  # ancho del buscador en el Kanban y en las notas
+WIDE = 1024  # ancho del buscador en el Kanban y en las notas (los anchos van de 64 en 64: caen en la cuadrícula)
 WIDE_MS = 220  # lo que tarda en ensancharse o volver
 BOARD_H = 560  # alto del Kanban y de las notas
 TASK_H = 470  # alto del detalle de una tarea
-TASK_W = 940  # y su ancho: subtareas a la izquierda, descripción a la derecha
+TASK_W = 960  # y su ancho: subtareas a la izquierda, descripción a la derecha
 WIDE_MODES = ("kanban", "notes")
-CHAT_W = 700  # el chat es más estrecho que el Kanban: una columna de burbujas
-CHAT_SIDE_W = 316  # lo que se suma al ancho cuando el chat abre a la derecha su árbol de archivos
+CHAT_W = 640  # el chat es más estrecho que el Kanban: una columna de burbujas
+CHAT_SIDE_W = 320  # lo que se suma al ancho cuando el chat abre a la derecha su árbol de archivos
 PV_SHARE = 0.42  # con la vista previa abierta, la lista ocupa esta parte del ancho y la vista previa el resto
 PV_GAP = 10
 PV_H = 340  # alto mínimo de la vista previa (un PDF o una imagen necesitan sitio)
 PV_OPEN_DELAY = 0.7  # segundos tras previsualizar en los que otro clic en el mismo archivo aún no lo abre
 PV_FOCUS_GRACE = 1.5  # segundos tras previsualizar en los que perder el foco no cierra el buscador (lo recupera)
+
+
+TITLES = {  # el título y el subtítulo de la tarjeta según lo que enseña
+    "list": ("Buscar", "Ventanas, apps, carpetas y archivos"),
+    "tree": ("Archivos", "Enter abre · Ctrl+Enter lo envía al chat"),
+    "kanban": ("Tareas", "Tablero"),
+    "task": ("Tarea", "Esc vuelve al tablero"),
+    "notes": ("Notas", "Se guardan solas"),
+    "chat": ("Chat", "Tus dispositivos"),
+    "wallpapers": ("Fondos", "← → probar · Enter dejarlo · Esc volver"),
+}
+MODE_TITLES = {"task": "kanban", "notes": "notes", "chat": "chat"}  # con qué título nace según cómo se abrió
 
 
 class SearchPopout(QWidget):
@@ -92,6 +100,7 @@ class SearchPopout(QWidget):
         self._wall_original = None  # el fondo que había al abrir el carrusel (Esc vuelve a él)
         self._wall_applied = None  # el último que se puso desde el carrusel
         self._mode_word = ""  # cómo se abrió: "", "task" (Ctrl+Shift+T) o "notes" (Ctrl+Shift+N)
+        self._title_mode = "list"  # el título de la tarjeta (ver TITLES)
         self.mode = "list"  # qué se ve encima del campo: list, tree, task, kanban, notes o wallpapers
         self._bandf = 1.0  # 1 = el campo se ve encima del contenido; 0 = el detalle de una tarea lo ha reemplazado
         self._armed = None  # la opción de ">config" que espera el segundo Enter
@@ -102,25 +111,20 @@ class SearchPopout(QWidget):
         self._pv_at = 0.0  # cuándo se empezó a previsualizar
 
         t = theme
-        shadow = math.ceil(t.dock_shadow_size) + 4
-        self._margin = shadow + t.dock_tab
+        self.map = screen_map
+        self._head = t.card_head
         self._pad = t.search_padding
         self._max_list = LIST_H
-        body_max = 2 * self._pad + PILL_BAND + INPUT_H + GAP + max(self._max_list, CAROUSEL_H, TREE_H, BOARD_H, TASK_H)
+        body_max = (self._head + self._pad + INPUT_H + GAP
+                    + max(self._max_list, CAROUSEL_H, TREE_H, BOARD_H, TASK_H))
         g = screen_map.geometry
-        self._wide = max(min(WIDE, g.width() - 2 * self._margin - 40), t.search_width)  # nunca más que la pantalla
-        self._width = self._width_to = float(t.search_width)  # ancho de la pieza (más en el Kanban y en ">notes")
-        width = self._wide + 2 * self._margin  # la ventana ya es de las anchas: lo que se anima es lo pintado
-        height = body_max + shadow  # sitio para la sombra de abajo
-        self._screen_height = g.height()
-        self.setGeometry(round(g.x() + (g.width() - width) / 2), g.y(), width, height)  # cuelga del borde de arriba
-        self.on_section = lambda name: None  # lo pone la interfaz: abre la sección que se pulsó en la píldora
-        self.pill = StatusRow(t)  # las secciones de arriba: no desaparece al entrar en una (la abierta se destaca)
-        self.pill.setParent(self)
-        self.pill.run.connect(self._section)
-        self.pill.resized.connect(self._place_pill)
-        self.pill.go.connect(lambda _: self._section("music"))
-        self.pill.hide()
+        room = (g.width() - 40) // (2 * t.grid_step) * 2 * t.grid_step  # nunca más ancho que la pantalla
+        self._wide = max(min(WIDE, room), t.search_width)
+        self._width = self._width_to = float(t.search_width)  # ancho de la tarjeta (más en el Kanban y las notas)
+        # la ventana ya es de las anchas y de las altas: lo que se anima es lo pintado. Su borde de arriba queda donde
+        # la tarjeta más alta saldría centrada, así la lista crece hacia abajo sin moverse de sitio
+        self.setGeometry(hud.popup_rect(g, self._wide, body_max, t))
+        self._home = self.pos()
         self.edit = QLineEdit(self)
         self.edit.setPlaceholderText(PLACEHOLDERS[""])
         self.edit.setFont(font(t, 13))
@@ -159,6 +163,9 @@ class SearchPopout(QWidget):
         self.chat.setParent(self)
         self.chat.hide()
         self.chat.side_changed.connect(lambda: self.mode == "chat" and self._show("chat", BOARD_H))  # el árbol cambia el ancho
+        self.close_button = CloseButton(t, self)
+        self.close_button.clicked.connect(lambda: self._close(True))
+        self.close_button.hide()
         self._fade = QGraphicsOpacityEffect(self.edit)
         self.edit.setGraphicsEffect(self._fade)
         self._fade.setOpacity(0.0)
@@ -170,6 +177,7 @@ class SearchPopout(QWidget):
         self._rows = Tween(self, self._set_list_h)
         self._widen = Tween(self, self._set_width)
         self._band_anim = Tween(self, self._set_band)
+        self.holo = Hologram(self, area=self._card_rect, seed=5)  # aparece y se va con el holograma
         self._focus_select = False
         self._query_timer = QTimer(self)
         self._query_timer.setSingleShot(True)
@@ -178,23 +186,10 @@ class SearchPopout(QWidget):
 
     # ---------- colocación: el campo arriba y la lista bajando debajo ----------
 
-    def _section(self, name):
-        """Se pulsó una sección de la píldora. La abierta no hace nada (dentro de una tarea, vuelve al tablero)."""
-        if name == SECTION_OF.get(self.mode):
-            if self.mode == "task":
-                self._detail_back()
-            return
-        self.on_section(name)
-
-    def _place_pill(self):
-        """La píldora, centrada arriba (cambia de ancho cuando una sección se expande)."""
-        inner_w = round(self._width - 2 * self._pad)  # el mismo ancho y sitio que el campo de escritura
-        self.pill.setGeometry(round((self.width() - inner_w) / 2), self._pad, inner_w, ROW_H)
-        self.pill.set_fill(inner_w)
-
     def _layout(self):
-        self._place_pill()
-        input_y = self._pad + PILL_BAND
+        input_y = self._head
+        self.close_button.move(round((self.width() + self._width) / 2) - CLOSE_SIDE - 12, 12)
+        self.close_button.setVisible(self.opened and self._progress > 0.5)
         inner_w = round(self._width - 2 * self._pad)
         inner_x = round((self.width() - inner_w) / 2)  # centrado: crece hacia los dos lados
         self.edit.setGeometry(inner_x, input_y, inner_w, INPUT_H)
@@ -220,7 +215,6 @@ class SearchPopout(QWidget):
         """El campo aparece cuando la pieza ya ha crecido lo bastante para contenerlo, y se apaga al abrir una tarea."""
         self._fade.setOpacity(min(max((self._progress - 0.5) / 0.5, 0.0), 1.0) * self._bandf)
         self.edit.setVisible(self._bandf > 0.02 and self.opened)
-        self.pill.setVisible(self.opened and self._progress > 0.5)
 
     def _areas(self):
         return {"list": self.list, "tree": self.tree, "task": self.detail, "kanban": self.kanban,
@@ -235,10 +229,11 @@ class SearchPopout(QWidget):
             self.notes.leave()
         if self.mode == "task" and mode != "task":
             self.detail.flush()
-        self.mode = mode
+        if self.opened and self._group(mode) != self._group(self.mode) and not self.holo.running():
+            self.holo.enter(self._home, start=0.35)  # otra pantalla dentro del buscador: un parpadeo corto
+        self.mode = self._title_mode = mode
         if mode not in ("list", "tree"):
             self._hide_preview()
-        self.pill.set_active(SECTION_OF.get(mode, "search"))
         target = 0.0 if mode in ("task", "chat") else 1.0  # el detalle de una tarea y el chat no llevan campo encima
         if target != self._bandf:
             self._band_anim.start(self._bandf, target, LIST_MS, QEasingCurve.OutQuint)
@@ -251,6 +246,11 @@ class SearchPopout(QWidget):
         if width != self._width_to:
             self._width_to = width
             self._widen.start(self._width, width, WIDE_MS, QEasingCurve.OutQuint)
+
+    @staticmethod
+    def _group(mode):
+        """Los modos que se ven como una misma pantalla (la lista y el árbol cambian al escribir)."""
+        return "list" if mode in ("list", "tree") else mode
 
     # ---------- vista previa de un archivo ----------
 
@@ -324,7 +324,7 @@ class SearchPopout(QWidget):
 
     def _body_height(self):
         """Alto de la pieza que sobresale del marco, en este instante."""
-        base = (2 * self._pad + PILL_BAND + INPUT_H * self._bandf) * self._progress
+        base = (self._pad + INPUT_H * self._bandf) * self._progress
         return base + (self._list_h + GAP * self._bandf if self._list_h > 0.5 else 0)
 
     # ---------- abrir y cerrar ----------
@@ -334,6 +334,7 @@ class SearchPopout(QWidget):
         self._mode_word = mode
         self._hide_preview()
         self.edit.setPlaceholderText(PLACEHOLDERS.get(mode, PLACEHOLDERS[""]))
+        self._title_mode = MODE_TITLES.get(mode, "list")
         if self.opened:  # ya abierto: cambia de modo sin cerrarse
             self.edit.clear()
             self._run_query()
@@ -341,7 +342,6 @@ class SearchPopout(QWidget):
         self.opened = True
         self._wall_original = self._wall_applied = None
         self.mode = "list"
-        self.pill.set_active("search")
         self._band_anim.stop()
         self._bandf = 1.0
         self._widen.stop()
@@ -351,6 +351,8 @@ class SearchPopout(QWidget):
         self.list.selected = 0
         self.edit.show()
         self._fade.setOpacity(0.0)
+        self.setWindowOpacity(0.0)
+        self.holo.enter(self._home)
         QTimer.singleShot(0, self._run_query)  # primero se ve el buscador; la primera consulta llega justo después
         # la animación arranca antes que nada que dependa de Windows: si el foco falla, el buscador se ve igual
         self._anim.start(self._progress, 1.0, int(self.theme.open_ms * (1 - self._progress)), QEasingCurve.OutCubic)
@@ -367,12 +369,14 @@ class SearchPopout(QWidget):
         if not self.opened:
             return
         self.opened = False
+        self.close_button.hide()
         self._hide_preview()
         self._query_timer.stop()
         self._band_anim.stop()
         self.carousel.stop()
         self.detail.flush()
         self.notes.leave()
+        self.holo.leave(ms=self.theme.close_ms)
         self._rows.start(self._list_h, 0.0, self.theme.close_ms, QEasingCurve.InCubic)
         self._anim.start(self._progress, 0.0, int(self.theme.close_ms * self._progress), QEasingCurve.InCubic)
 
@@ -635,26 +639,33 @@ class SearchPopout(QWidget):
         t = theme
         self.edit.setStyleSheet(
             f"QLineEdit {{ background: {_css(t.field)}; color: {t.ink}; border: 1px solid {_css(t.line)};"
-            f" border-radius: 8px; padding: 0 10px; selection-background-color: {_css(t.gold_soft)}; }}"
+            f" border-radius: 0px; padding: 0 10px; selection-background-color: {_css(t.gold_soft)}; }}"
             f"QLineEdit:focus {{ border-color: {_css(t.gold_line)}; }}"
         )
         if hasattr(self, "preview"):
             self.preview.setStyleSheet(stylesheet(t, flat_style=True))
 
+    def _card_rect(self):
+        """La tarjeta que se ve ahora, en coordenadas de la ventana (vacía si no se ve)."""
+        e = min(max(self._progress, 0.0), 1.0)
+        width = self._width * lerp(self.theme.search_start_width, 1.0, e)
+        body = self._body_height()
+        if e <= 0 or body <= 0:
+            return QRectF()
+        start = round((self.width() - width) / 2)
+        return QRectF(start, 0, self.width() - 2 * start, self._head + body)
+
     def paintEvent(self, _):
         t = self.theme
-        e = min(max(self._progress, 0.0), 1.0)
-        width = self._width * lerp(t.search_start_width, 1.0, e)
-        body = self._body_height()
-        if body <= 0:  # escondido: solo quedaría la franja del marco, que ya pinta el marco de debajo
+        piece = self._card_rect()
+        if piece.isEmpty():
             return
-        # la misma pieza suelta del panel superior: cuelga del borde de arriba con las esquinas de abajo redondeadas
-        start = (self.width() - width) / 2
-        fill, outline = hanging_paths(start, start + width, body, t.dock_corner, joint=t.dock_tab)
+        g = self.map.geometry
+        home = self._home
+        origin = hud.grid_origin(g.width(), t) - QPointF(home.x() - g.x(), home.y() - g.y())
+        title, subtitle = TITLES[self._title_mode]
         p = QPainter(self)
-        p.setRenderHint(QPainter.Antialiasing)
-        p.fillPath(fill, frame_gradient(t, self._screen_height, self.y(), self.x()))
-        paint_soft_shadow(p, fill, QRectF(self.rect()), t, contour=outline)
+        hud.paint_card(p, piece, t, title, subtitle, origin)
 
 
 
@@ -681,7 +692,4 @@ def foreground_owner():
         return 0, "desconocido", False
 
 
-def _css(color):
-    """#aarrggbb (QColor) -> rgba() de las hojas de estilo de Qt."""
-    c = QColor(color)
-    return f"rgba({c.red()}, {c.green()}, {c.blue()}, {c.alpha()})"
+_css = hud.css  # las páginas de los paneles la toman de aquí

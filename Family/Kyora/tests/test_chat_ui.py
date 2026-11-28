@@ -6,7 +6,7 @@ from PySide6.QtCore import QEvent, QMimeData, QPointF, Qt, QUrl
 from PySide6.QtGui import QImage, QKeyEvent, QMouseEvent
 from PySide6.QtWidgets import QApplication
 
-from kyora.ui import chat, search, sectionbar, topdock
+from kyora.ui import chat, search
 from kyora.ui.theme import THEME
 from kyora.ui.win import ScreenMap
 
@@ -317,14 +317,14 @@ def test_the_board_paints_in_every_state_without_errors():
 
 # ---------- su sitio en el buscador ----------
 
-def test_chat_is_a_section_of_the_pill_and_of_the_top_panel():
-    assert "chat" in sectionbar.StatusRow(THEME).chips and "chat" in topdock.ACTIONS
-    assert topdock.ACTIONS["chat"] == ("search.open_mode", {"mode": "chat"})
-    row = sectionbar.StatusRow(THEME)
-    seen = []
-    row.run.connect(seen.append)
-    row.chat.click()
-    assert seen == ["chat"]
+def test_chat_counts_what_arrives_closed():
+    widget, _ = board()
+    widget.hide()
+    counted = []
+    widget.incoming.connect(lambda: counted.append(1))
+    widget.on_event({"kind": "message", "incoming": True, "message": msg(9, "hola", device="movil")})
+    widget.on_event({"kind": "error", "error": "fallo"})                          # un error avisa, pero no es un mensaje
+    assert counted == [1]
 
 
 def test_the_search_popout_opens_the_chat_without_the_text_field():
@@ -336,12 +336,11 @@ def test_the_search_popout_opens_the_chat_without_the_text_field():
                                  launch=lambda *a, **k: None, close=lambda refocus: picked.append(refocus), call=core)
     popout.open("chat")
     app.processEvents()
-    assert popout.mode == "chat" and popout.pill.chips["chat"].active and not popout.pill.chips["task"].active
+    assert popout.mode == "chat" and not hasattr(popout, "pill")                # sin la fila de secciones
     assert [m["body"] for m in popout.chat.view.messages] == ["hola"]
     popout._band_anim.stop()
     popout._set_band(0.0)
     assert popout._bandf == 0.0 and not popout.edit.isVisible()
-    popout._section("chat")                                                     # la sección abierta no hace nada
     popout.chat.escape()
     assert picked == [True]
 

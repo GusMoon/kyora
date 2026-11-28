@@ -4,7 +4,7 @@ minimizada).
 Una pila vertical de tarjetas redondeadas, centrada y sin hueco entre ellas, con el nombre de cada app encima. La
 ventana que se va a reemplazar sale pequeña arriba del todo; la elegida es la más grande y queda en el centro y las demás
 se estrechan cuanto más lejos están. Con ↑/↓ (o la rueda) la pila se desliza; Enter pone la elegida en el sitio de la
-enfocada (que pasa al panel izquierdo), Supr la cierra y Esc sale. Todo opaco: una placa sólida, sin transparencias ni
+enfocada (que pasa al escritorio de Kyora), Supr la cierra y Esc sale. Todo opaco: una placa sólida, sin transparencias ni
 negros (si una captura sale vacía, la tarjeta lleva el icono de la app).
 """
 import logging
@@ -24,6 +24,7 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import QWidget
 
 from kyora.system.win32 import force_foreground
+from kyora.ui import hud
 from kyora.ui.anim import Tween
 from kyora.ui.bar import font
 from kyora.ui.icons import app_icon
@@ -209,7 +210,7 @@ class WaitingStack(QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         p.setRenderHint(QPainter.SmoothPixmapTransform)
-        p.fillRect(self.rect(), QColor(t.plate_top))  # una placa sólida
+        hud.paint_backdrop(p, QRectF(self.rect()), t)  # una placa sólida, con la cuadrícula
         p.setFont(font(t))
         p.setPen(QColor(t.dim))
         p.drawText(QRectF(self.rect()).adjusted(0, 0, 0, -14), Qt.AlignHCenter | Qt.AlignBottom,

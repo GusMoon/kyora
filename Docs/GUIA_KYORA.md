@@ -1,6 +1,6 @@
 # Guía de Kyora
 
-Kyora es tu entorno de ventanas para Windows 11. Sin marco: las ventanas se reparten solas en un **mosaico** de hasta 3 (las demás esperan a la izquierda) Tiene escritorios propios, un buscador y dos paneles que salen de los bordes (arriba: los accesos a Buscar, Tareas, Notas, Música y Fondos; abajo a la derecha: lo que suena en una cápsula, hora, clima, wifi, Bluetooth, batería, RAM y ajustes; a la izquierda: las ventanas en espera). Está hecha solo en Python (PySide6 y pywin32).
+Kyora es tu entorno de ventanas para Windows 11. Sin marco: las ventanas se reparten solas en un **mosaico** de hasta 3 (las demás esperan). Tiene escritorios propios, un escritorio con un reactor en lugar del de Windows y un buscador. Está hecha solo en Python (PySide6 y pywin32).
 
 ## 1. Uso diario
 
@@ -28,22 +28,24 @@ La lista completa está en **`COMANDOS.md`**.
 | `Ctrl+Shift+R` | Reemplazar la ventana con foco por otra que no se ve |
 | `Ctrl+Shift+W` | Fondos de pantalla (los colores de Kyora los siguen) |
 | `Ctrl+Shift+E` | Nuevo escritorio |
-| `Ctrl+Shift+RePág/AvPág` | Escritorio anterior / siguiente (la pantalla se desliza) |
+| `Ctrl+Shift+RePág/AvPág` | Escritorio anterior / siguiente (con el efecto holograma) |
+| `Ctrl+Alt+Q` | Cerrar Kyora (con el `Alt` izquierdo; `AltGr+Q` sigue escribiendo `@`) |
 | `Ctrl+Shift+X` | Apagar, reiniciar o suspender (con el fondo desenfocado) |
 | `Ctrl+Shift+Q` | Cerrar la ventana con foco |
 | `Ctrl+Shift+Alt+X` | Cerrar todas las ventanas de todos los escritorios |
 | `Ctrl+Shift+1/2/3` | Dejar 1, 2 o 3 ventanas en el mosaico |
 | `Ctrl+Shift+Alt+E` | Cerrar este escritorio |
 | `Ctrl+Shift+M` | Música: listas de YouTube y descarga en MP3 |
+| `Ctrl+Shift+H` | El escritorio de Kyora al frente (otra vez, atrás) |
 | `Ctrl+Alt+Shift+Q` | Salida de emergencia |
 
 El icono de ajustes de la barra de arriba muestra todos los atajos (por sección o por tecla) y los ejecutables.
 
-**Paneles:** arriba (cursor en el borde superior) los accesos a Buscar, Tareas, Notas, el chat, la música (también `Ctrl+Shift+M`) y los fondos; abajo a la derecha (cursor en esa esquina) la hora y la fecha con su calendario, el clima, el wifi, el Bluetooth, la batería, la RAM y los ajustes; a la izquierda (cursor en el borde izquierdo) el número del escritorio y las ventanas que no se ven. **El móvil:** la carpeta `mobile\` es una app Flutter (Android) con el mismo chat, para ver en el teléfono lo que mandas desde la PC (ver `Family\Kyra\README.md`). **Diseño:** todo sigue la rúbrica de `DISEÑO.md`. **Buscador (`Ctrl+Shift+Espacio`):** ventanas, páginas web (las que añades en Configuración › Atajos › Páginas web, con el navegador que eliges en Configuración › Predeterminados), apps, carpetas y archivos; `/ y @` (archivos en árbol), `/carpeta` y `@archivo`; `Ctrl+Shift+T` (tareas como pasos; `Enter` abre una ahí mismo y `Esc` vuelve; `Ctrl+N` nueva, `Ctrl+Enter` terminar, `Ctrl+Supr` dos veces borrar, `Ctrl+K` el tablero Kanban) y `Ctrl+Shift+N` (notas con formato, guardadas en Markdown), con el buscador más ancho en el Kanban y las notas. Tareas y notas se manejan todas desde el buscador, sin ventanas aparte ni diálogos; `Ctrl+Shift+W` (fondo y colores); `Win+C` (desconectar, reiniciar o actualizar Kyora…) y `Win+C` (los atajos). **Música (`Ctrl+Shift+M`):** muestra las listas de tu cuenta de YouTube (con las cookies de tu navegador: pon `"music": {"browser": "firefox"}` en `config.json` si Chrome no funciona; por defecto `chrome`). `Enter` (o clic) abre una lista o **reproduce** la canción en streaming, sin bajarla (la barra del pie tiene pausa, siguiente y tiempo; `Espacio` pausa y al acabar sigue con la siguiente); `D` (o la flecha de la fila) la baja; `Descargar` baja todas las que faltan, `Detener` corta, y volver a pulsar `Descargar` (`Reintentar`) solo baja las que no se pudieron. Si Chrome o Edge fallan al leer las cookies (error de DPAPI), exporta un `cookies.txt` con una extensión del navegador (formato Netscape) y guárdalo como `%APPDATA%\Kyora\cookies.txt` (o pon su ruta en `music.cookies_file`): si existe, se usa en vez del navegador. Los MP3 van directo a tu carpeta Música. Necesita FFmpeg: si falta, la página ofrece instalarlo con winget. El foco con el ratón ya no tiene atajo (se cambia con `focus_follows_mouse` en `config.json`). El clima sale de donde estés (por tu IP); si prefieres una ciudad fija, ponla en `%APPDATA%\Kyora\config.json`: `"weather": {"city": "Tu ciudad"}` y reinicia Kyora.
+**El escritorio de Kyora** está siempre puesto detrás de las ventanas, en lugar del escritorio de Windows (`Ctrl+Shift+H` lo trae al frente; `Esc` lo devuelve): tu fondo oscurecido y un reactor con la hora, la fecha y el clima en el centro, las apps de cada escritorio, las pestañas de los escritorios y los porcentajes del equipo. Las ventanas de Kyora salen centradas, una a la vez y con el efecto holograma; Wi‑Fi, Bluetooth, Configuración y Calendario se abren escribiendo su nombre en el buscador. **Para cerrar Kyora:** `Ctrl+Alt+Q` (con el `Alt` izquierdo). **El móvil:** la carpeta `mobile\` es una app Flutter (Android) con el mismo chat, para ver en el teléfono lo que mandas desde la PC (ver `Family\Kyra\README.md`). **Diseño:** todo sigue la rúbrica de `DISEÑO.md`. **Buscador (`Ctrl+Shift+Espacio`):** ventanas, páginas web (las que añades en Configuración › Atajos › Páginas web, con el navegador que eliges en Configuración › Predeterminados), apps, carpetas y archivos; `/ y @` (archivos en árbol), `/carpeta` y `@archivo`; `Ctrl+Shift+T` (tareas como pasos; `Enter` abre una ahí mismo y `Esc` vuelve; `Ctrl+N` nueva, `Ctrl+Enter` terminar, `Ctrl+Supr` dos veces borrar, `Ctrl+K` el tablero Kanban) y `Ctrl+Shift+N` (notas con formato, guardadas en Markdown), con el buscador más ancho en el Kanban y las notas. Tareas y notas se manejan todas desde el buscador, sin ventanas aparte ni diálogos; `Ctrl+Shift+W` (fondo y colores); `Win+C` (desconectar, reiniciar o actualizar Kyora…) y `Win+C` (los atajos). **Música (`Ctrl+Shift+M`):** muestra las listas de tu cuenta de YouTube (con las cookies de tu navegador: pon `"music": {"browser": "firefox"}` en `config.json` si Chrome no funciona; por defecto `chrome`). `Enter` (o clic) abre una lista o **reproduce** la canción en streaming, sin bajarla (la barra del pie tiene pausa, siguiente y tiempo; `Espacio` pausa y al acabar sigue con la siguiente); `D` (o la flecha de la fila) la baja; `Descargar` baja todas las que faltan, `Detener` corta, y volver a pulsar `Descargar` (`Reintentar`) solo baja las que no se pudieron. Si Chrome o Edge fallan al leer las cookies (error de DPAPI), exporta un `cookies.txt` con una extensión del navegador (formato Netscape) y guárdalo como `%APPDATA%\Kyora\cookies.txt` (o pon su ruta en `music.cookies_file`): si existe, se usa en vez del navegador. Los MP3 van directo a tu carpeta Música. Necesita FFmpeg: si falta, la página ofrece instalarlo con winget. El foco con el ratón ya no tiene atajo (se cambia con `focus_follows_mouse` en `config.json`). El clima sale de donde estés (por tu IP); si prefieres una ciudad fija, ponla en `%APPDATA%\Kyora\config.json`: `"weather": {"city": "Tu ciudad"}` y reinicia Kyora.
 
 ## 3. Cómo se ve y cómo se ajusta
 
-- **Todo el diseño** está en `Family\Kyora\kyora\ui\theme.py`: colores, márgenes del mosaico, borde y sombra de los paneles, contorno de la ventana activa, ancho y zona del panel superior (`top_width`, `top_zone`), zona del panel izquierdo (`left_zone`) y tiempos de las animaciones. Edita el valor, guarda y reinicia Kyora.
+- **Todo el diseño** está en `Family\Kyora\kyora\ui\theme.py`: colores, márgenes del mosaico, la cuadrícula (`grid_cell`, `grid_line`, `grid_dot`), las ventanas emergentes (`card_alpha`, `card_edge`), contorno de la ventana activa y tiempos de las animaciones. Edita el valor, guarda y reinicia Kyora.
   - `window_gap`: separación entre ventanas del mosaico (6).
   - `animate_windows` (`true`): las ventanas se deslizan a su hueco al abrirse o repartirse (`false`: aparecen de golpe).
 - `window_margin_single`, `window_margin_multi`: margen entre el mosaico y el borde de la pantalla (12, con una ventana o con varias).
@@ -52,7 +54,7 @@ El icono de ajustes de la barra de arriba muestra todos los atajos (por sección
   - `focus_glow`, `focus_glow_alpha`: intensidad de la luz del contorno, que se enciende cerca del cursor.
 - **Ventanas:** Kyora no toca su aspecto: esquinas, borde y sombra son los de Windows. Solo las coloca en el mosaico.
 - **Los colores** salen de tu fondo de pantalla: el acento (borde de la ventana activa, selección, anillos) es su color vivo más presente; los paneles, siempre oscuros, llevan su tono; el texto y los iconos, claros con un toque del acento. Se calculan al arrancar y cada vez que cambias el fondo con `Ctrl+Shift+W` (o `Ctrl+Shift+W` en el buscador); si lo cambias desde Windows, reinicia Kyora.
-- **Escritorios:** cada uno guarda sus ventanas. `Ctrl+Shift+E` crea uno, `Ctrl+Shift+RePág/AvPág` se mueve entre ellos (la pantalla se desliza) y `Ctrl+Shift+Alt+E` cierra el actual. El panel izquierdo muestra su número.
+- **Escritorios:** cada uno guarda sus ventanas. `Ctrl+Shift+E` crea uno, `Ctrl+Shift+RePág/AvPág` se mueve entre ellos (con el efecto holograma) y `Ctrl+Shift+Alt+E` cierra el actual. Una ventanita enseña los números.
 
 ## 4. Que Kyora arranque al encender el equipo
 
@@ -88,7 +90,7 @@ py -3.14 -m venv .venv
 | Una ventana no se mueve | Si es de un programa ejecutado como administrador, Windows no deja a Kyora moverla (ejecuta Kyora también como administrador si lo necesitas) |
 | Una aplicación no cabe en su hueco | En el mosaico, algunas (Calculadora, Fotos) imponen un tamaño mínimo: Kyora lo detecta y mueve la división para darle sitio. Si ni así cabe, reparte el espacio lo mejor que puede |
 | La tecla Windows abre el menú | El gancho de teclado no se instaló (Kyora lo avisa al arrancar). Reinicia Kyora |
-| Una ventana desapareció | Si quedó fuera de la pantalla, está en el panel izquierdo (cursor en el borde izquierdo): un clic la trae. Si algo falla, `Scripts\Kyora\rescate_kyora.bat` |
+| Una ventana desapareció | Si quedó fuera de la pantalla, está en el aro de apps del escritorio de Kyora (`Ctrl+Shift+H`): un clic la trae. Si algo falla, `Scripts\Kyora\rescate_kyora.bat` |
 | Los atajos no responden | Otra aplicación puede estar usando el mismo atajo; Kyora avisa cuáles fallaron. Cámbialos en `config.json` |
 
 ## 7. Qué hay en la carpeta

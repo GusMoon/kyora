@@ -10,7 +10,7 @@ from PySide6.QtGui import QColor, QGuiApplication, QPainter
 from PySide6.QtWidgets import QWidget
 
 from kyora.system.win32 import force_foreground
-from kyora.ui import backdrop
+from kyora.ui import backdrop, hud
 from kyora.ui.anim import Tween
 from kyora.ui.bar import font
 from kyora.ui.panels import POWER_OPTIONS, PowerTiles
@@ -18,6 +18,7 @@ from kyora.ui.win import hwnd_of, make_tool_window
 
 FADE_MS = 170
 VEIL = 120  # opacidad (0-255) del velo oscuro sobre lo desenfocado
+GRID_OVER = 0.45  # y la de la cuadrícula por encima: se adivina lo que hay detrás
 BLUR_CHECK_MS = 200
 TILES_W, TILES_H = 640, 210
 
@@ -120,8 +121,9 @@ class PowerScreen(QWidget):
         if self._blur is not None:
             p.drawImage(QRectF(self.rect()), self._blur)
             p.fillRect(self.rect(), QColor(0, 0, 0, VEIL))
+            hud.paint_backdrop(p, QRectF(self.rect()), self.theme, opacity=GRID_OVER)  # la cuadrícula sobre lo desenfocado
         else:
-            p.fillRect(self.rect(), QColor(self.theme.frame_dark))
+            hud.paint_backdrop(p, QRectF(self.rect()), self.theme)
         t = self.theme
         p.setPen(QColor(t.dim))
         p.setFont(font(t, 15))

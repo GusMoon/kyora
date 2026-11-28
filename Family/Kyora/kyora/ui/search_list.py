@@ -7,6 +7,7 @@ from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import QWidget
 
+from kyora.ui import glyphs
 from kyora.ui.bar import font
 from kyora.ui.explorer import file_icons
 from kyora.ui.icons import app_icon
@@ -16,8 +17,12 @@ HEAD_H = 22
 PAD = 6
 ICON = 20
 MAX_H = 320
-SECTIONS = {"window": "Ventanas", "web": "Páginas", "app": "Aplicaciones", "complete": "Comandos", "config": "Opciones de Kyora",
+SECTIONS = {"page": "Kyora", "window": "Ventanas", "web": "Páginas", "app": "Aplicaciones", "complete": "Comandos", "config": "Opciones de Kyora",
             "command": "Atajos"}
+
+
+PAGE_GLYPHS = {"wifi": lambda p, box: glyphs.wifi(p, box, True), "bluetooth": glyphs.bluetooth,
+               "config": glyphs.gear, "clock": glyphs.calendar}
 
 
 def section_of(r):
@@ -30,7 +35,7 @@ def section_of(r):
 def kind_label(r):
     if r["kind"] == "path":
         return "Unidad" if r.get("drive") else ("Carpeta" if r.get("is_dir") else "Archivo")
-    return {"window": "Ventana", "web": "Página", "command": "Atajo", "complete": "Comando", "config": "Kyora"}.get(r["kind"], "App")
+    return {"page": "Kyora", "window": "Ventana", "web": "Página", "command": "Atajo", "complete": "Comando", "config": "Kyora"}.get(r["kind"], "App")
 
 
 class ResultList(QWidget):
@@ -174,10 +179,15 @@ class ResultList(QWidget):
             p.setBrush(QColor(255, 255, 255, 18))
             p.drawRoundedRect(row.adjusted(0, 1, 0, -1), 7, 7)
         textless = r["kind"] in ("command", "complete", "config")  # sin icono: atajos, comandos y opciones
+        glyph = PAGE_GLYPHS.get(r["id"]) if r["kind"] == "page" else None
         x = row.left() + 9
         if not textless:
             badge = QRectF(x, row.center().y() - ICON / 2, ICON, ICON)
-            if r["kind"] == "path":  # carpetas y archivos: los iconos propios de Kyora
+            if glyph is not None:  # las páginas de Kyora, con su dibujo
+                p.setPen(glyphs.pen(QColor(t.accent_text), 1.4))
+                p.setBrush(Qt.NoBrush)
+                glyph(p, badge.adjusted(2, 2, -2, -2))
+            elif r["kind"] == "path":  # carpetas y archivos: los iconos propios de Kyora
                 icons = file_icons.shared()
                 (icons.folder() if r.get("is_dir") else icons.file()).paint(p, badge.toRect())
             else:
