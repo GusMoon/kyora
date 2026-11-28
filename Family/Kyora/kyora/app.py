@@ -59,7 +59,6 @@ from kyora.system.events import EVENT_MOVESIZEEND, EVENT_MOVESIZESTART, EventHoo
 from kyora.system.hotkeys import Hotkeys, split_bindings
 from kyora.system.keys import KeyHookProcess
 from kyora.system.win32 import Taskbar, Win32System, make_dpi_aware
-from kyora.tasks.service import TaskService
 from kyora.wm.manager import RESIZE_THRESHOLD, WindowManager
 
 log = logging.getLogger("kyora")
@@ -145,7 +144,7 @@ class Kyora:
         self.winkey = None
         self.wifi = dict(wifi.OFF)
         self.search_open = False
-        self._search_mode = ""  # "", "task" o "notes": cómo se abrió el buscador
+        self._search_mode = ""  # "", "notes" o "chat": cómo se abrió el buscador
         self.devices = {}  # CPU, RAM, disco, volumen y brillo: lo que muestra la barra
         self._device_jobs = queue.Queue()  # cambios de volumen y brillo: los hace el hilo de dispositivos (COM)
         self._history = stats.History()  # CPU y RAM de los últimos minutos, para la gráfica de Sistema
@@ -166,7 +165,6 @@ class Kyora:
             config_module.data_dir(), lambda event: self._emit("directory_event", event),
             shell.known_folder, shell.recycle, shell.open_with,
         )
-        self.tasks = TaskService(config_module.data_dir())
         self.notes = NotesService(shell.known_folder("documents"), shell.recycle)
         # «Descargar» ya no guarda en la carpeta Música: baja a una carpeta temporal y lo manda a quien elijas
         self.music = MusicService(
@@ -233,7 +231,6 @@ class Kyora:
         r.register("system.sleep", self.sleep)
         r.register("app.restart", self.restart)
         self.directory.register(r)
-        self.tasks.register(r)
         self.notes.register(r)
         self.music.register(r)
         self.chat.register(r)
@@ -483,7 +480,7 @@ class Kyora:
     # ---------- búsqueda ----------
 
     def open_search(self, mode=""):
-        """Abre el buscador; con `mode` ("task" o "notes", de Ctrl+Shift+T y Ctrl+Shift+N) se abre directamente en ese modo."""
+        """Abre el buscador; con `mode` ("notes" o "chat", de Ctrl+Shift+N y Ctrl+Shift+C) se abre directamente en ese modo."""
         with self._ui_lock:
             if self.search_open and mode == self._search_mode:
                 return
@@ -565,12 +562,12 @@ class Kyora:
         self._request_push()
 
     def search_query(self, text="", mode=""):
-        """Lo que enseña el buscador para `text`: en los modos de Ctrl+Shift+T y Ctrl+Shift+N ("task", "notes"), las tareas o las
-        notas; si no, solo apps ("<"), solo carpetas ("/"), solo archivos ("@") o, sin prefijo, ventanas, apps,
+        """Lo que enseña el buscador para `text`: en los modos de Ctrl+Shift+N y Ctrl+Shift+C ("notes", "chat"), las notas o
+        el chat; si no, solo apps ("<"), solo carpetas ("/"), solo archivos ("@") o, sin prefijo, ventanas, apps,
         carpetas y archivos juntos."""
         text = (text or "").strip()
-        if mode in ("task", "notes", "chat"):
-            return self._kyora_command(mode, text)
+        if mode in ("notes", "chat"):
+            return self._kyora_command(mode)
         if text.startswith("<"):  # solo aplicaciones
             rest = text[1:].strip()
             return {"results": self._app_rows(rest, SEARCH_RESULTS * 2) if rest else [],
@@ -634,13 +631,9 @@ class Kyora:
                 self._windows_cache = (now, windows)
         return windows
 
-    def _kyora_command(self, word, rest):
-        """Los modos del buscador de Ctrl+Shift+T ("task": el tablero Kanban) y Ctrl+Shift+N ("notes")."""
-        if word == "task":  # el tablero Kanban; lo escrito solo sirve para crear una tarea nueva (lo resuelve la interfaz)
-            return {"mode": "tasks", "results": [], "indexing": False}
-        if word == "chat":  # el chat con tus otros dispositivos (Supabase)
-            return {"mode": "chat", "results": [], "indexing": False}
-        return {"mode": "notes", "results": [], "indexing": False}  # se abren en el mismo buscador, más ancho
+    def _kyora_command(self, word):
+        """Los modos del buscador de Ctrl+Shift+N ("notes") y Ctrl+Shift+C ("chat"): se abren ahí mismo, más anchos."""
+        return {"mode": "chat" if word == "chat" else "notes", "results": [], "indexing": False}
 
     @staticmethod
     def _path_row(entry):
@@ -718,9 +711,6 @@ class Kyora:
             _, _, action, payload = KYORA_OPTIONS[int(id)]
             self.close_search(refocus=False)
             self.invoke_async(action, **payload)
-        # las tareas se manejan dentro del buscador: nada de esto lo cierra
-        elif kind == "task_new":  # devuelve el id: el buscador enseña la tarea nueva
-            return self.tasks.create(id)
         else:
             raise ActionError("bad_kind", f"Tipo de resultado desconocido: {kind}")
 

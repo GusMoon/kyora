@@ -7,10 +7,8 @@ fluido y nada se desenfoca.
 
 Sin prefijo busca ventanas, apps, carpetas y archivos. Prefijos que acotan la búsqueda: "<" solo aplicaciones,
 "/" solo carpetas y "@" solo archivos. Además:
-- Las tareas (Ctrl+Shift+T) abren directo el tablero Kanban, más ancho; el campo de arriba solo sirve para escribir una
-  tarea nueva (Enter la crea) y, si está vacío, las flechas recorren el tablero. Al abrir una tarea el campo se va y el
-  detalle ocupa su sitio (subtareas a la izquierda, descripción a la derecha); Esc vuelve al tablero. Las notas
-  (Ctrl+Shift+N) también van aquí, más anchas. Sin ventanas aparte ni diálogos (borrar es pulsar dos veces).
+- Las notas (Ctrl+Shift+N) y el chat (Ctrl+Shift+C) van aquí mismo, más anchos. Sin ventanas aparte ni diálogos
+  (borrar es pulsar dos veces).
 - "/texto" busca carpetas y "@texto" solo archivos, en todo tu usuario y tus unidades. Enter en una carpeta la abre
   como árbol; Ctrl+Enter, en el Explorador de Windows.
 - En el carrusel de ">wallpaper", ←/→ prueban el fondo (y los colores de Kyora), Enter lo deja y Esc vuelve al que
@@ -34,14 +32,12 @@ from kyora.ui.chat import ChatBoard, modal_open
 from kyora.ui.explorer.preview import PreviewPane, kind_of
 from kyora.ui.explorer.style import stylesheet
 from kyora.ui.hologram import Hologram
-from kyora.ui.kanban import KanbanBoard
 from kyora.ui.notes import NotesBoard
 from kyora.ui.popcard import CLOSE_SIDE, CloseButton
 from kyora.ui.search_list import MAX_H as LIST_H
 from kyora.ui.search_list import ResultList
 from kyora.ui.search_tree import MAX_H as TREE_H
 from kyora.ui.search_tree import TreeList
-from kyora.ui.task_detail import TaskDetail
 from kyora.ui.wallpapers import HEIGHT as CAROUSEL_H
 from kyora.ui.wallpapers import WallpaperCarousel
 from kyora.ui.win import hwnd_of, make_tool_window
@@ -49,20 +45,17 @@ from kyora.ui.win import hwnd_of, make_tool_window
 log = logging.getLogger("kyora.ui")
 
 INPUT_H = 30
-PLACEHOLDERS = {"": "Buscar  ·  < apps  ·  / carpetas  ·  @ archivos", "task": "Escribe aquí para crear una tarea nueva y pulsa Enter",
-                "notes": "Notas", "chat": "Chat"}
+PLACEHOLDERS = {"": "Buscar  ·  < apps  ·  / carpetas  ·  @ archivos", "notes": "Notas", "chat": "Chat"}
 GAP = 6  # entre el campo y la lista de opciones
 QUERY_DELAY_MS = 30
 BLUR_CHECK_MS = 200
 LIST_MS = 170  # lo que tarda la lista en crecer o encogerse cuando cambian los resultados
 SLOW_QUERY_MS = 50  # una búsqueda más lenta que esto se anota en kyora.log
-WIDE = 1024  # ancho del buscador en el Kanban y en las notas (los anchos van de 64 en 64: caen en la cuadrícula)
+WIDE = 1024  # ancho del buscador en las notas (los anchos van de 64 en 64: caen en la cuadrícula)
 WIDE_MS = 220  # lo que tarda en ensancharse o volver
-BOARD_H = 560  # alto del Kanban y de las notas
-TASK_H = 470  # alto del detalle de una tarea
-TASK_W = 960  # y su ancho: subtareas a la izquierda, descripción a la derecha
-WIDE_MODES = ("kanban", "notes")
-CHAT_W = 640  # el chat es más estrecho que el Kanban: una columna de burbujas
+BOARD_H = 560  # alto de las notas y del chat
+WIDE_MODES = ("notes",)
+CHAT_W = 640  # el chat es más estrecho que las notas: una columna de burbujas
 CHAT_SIDE_W = 320  # lo que se suma al ancho cuando el chat abre a la derecha su árbol de archivos
 PV_SHARE = 0.42  # con la vista previa abierta, la lista ocupa esta parte del ancho y la vista previa el resto
 PV_GAP = 10
@@ -74,35 +67,31 @@ PV_FOCUS_GRACE = 1.5  # segundos tras previsualizar en los que perder el foco no
 TITLES = {  # el título y el subtítulo de la tarjeta según lo que enseña
     "list": ("Buscar", "Ventanas, apps, carpetas y archivos"),
     "tree": ("Archivos", "Enter abre · Ctrl+Enter lo envía al chat"),
-    "kanban": ("Tareas", "Tablero"),
-    "task": ("Tarea", "Esc vuelve al tablero"),
     "notes": ("Notas", "Se guardan solas"),
     "chat": ("Chat", "Tus dispositivos"),
     "wallpapers": ("Fondos", "← → probar · Enter dejarlo · Esc volver"),
 }
-MODE_TITLES = {"task": "kanban", "notes": "notes", "chat": "chat"}  # con qué título nace según cómo se abrió
+MODE_TITLES = {"notes": "notes", "chat": "chat"}  # con qué título nace según cómo se abrió
 
 
 class SearchPopout(QWidget):
     def __init__(self, theme, screen_map, query, launch, close, set_wallpaper=lambda path: None,
-                 children=lambda path: [], act=lambda kind, id: None, call=None, roots=lambda: ([], ())):
-        """`query(texto)` devuelve {results, indexing} (o un modo: "tree", "tasks", "notes", "wallpapers");
+                 children=lambda path: [], call=None, roots=lambda: ([], ())):
+        """`query(texto)` devuelve {results, indexing} (o un modo: "tree", "notes", "chat", "wallpapers");
         `launch(resultado, ctrl)` lo abre; `close(refocus)` pide cerrar; `set_wallpaper(ruta)` pone un fondo (el
-        carrusel); `children(ruta)` da lo que hay en una carpeta (el árbol); `act(tipo, id)` hace algo al momento sin
-        cerrar el buscador (crear, terminar o borrar una tarea) y devuelve {ok, data}; `call(acción, **datos)` es el
-        núcleo, para el detalle de la tarea, el Kanban y las notas."""
+        carrusel); `children(ruta)` da lo que hay en una carpeta (el árbol); `call(acción, **datos)` es el núcleo, para
+        las notas y el chat."""
         super().__init__()
         make_tool_window(self)
         self.setWindowTitle("KyoraSearch")
         self.theme = theme
         self._query, self._launch, self._close, self._set_wallpaper = query, launch, close, set_wallpaper
-        self._act = act
         self._wall_original = None  # el fondo que había al abrir el carrusel (Esc vuelve a él)
         self._wall_applied = None  # el último que se puso desde el carrusel
-        self._mode_word = ""  # cómo se abrió: "", "task" (Ctrl+Shift+T) o "notes" (Ctrl+Shift+N)
+        self._mode_word = ""  # cómo se abrió: "", "notes" (Ctrl+Shift+N) o "chat" (Ctrl+Shift+C)
         self._title_mode = "list"  # el título de la tarjeta (ver TITLES)
-        self.mode = "list"  # qué se ve encima del campo: list, tree, task, kanban, notes o wallpapers
-        self._bandf = 1.0  # 1 = el campo se ve encima del contenido; 0 = el detalle de una tarea lo ha reemplazado
+        self.mode = "list"  # qué se ve encima del campo: list, tree, notes, chat o wallpapers
+        self._bandf = 1.0  # 1 = el campo se ve encima del contenido; 0 = el chat lo ha reemplazado
         self._armed = None  # la opción de ">config" que espera el segundo Enter
         self.opened = False
         self._progress = 0.0  # 0 = escondido en el marco, 1 = abierto
@@ -116,11 +105,11 @@ class SearchPopout(QWidget):
         self._pad = t.search_padding
         self._max_list = LIST_H
         body_max = (self._head + self._pad + INPUT_H + GAP
-                    + max(self._max_list, CAROUSEL_H, TREE_H, BOARD_H, TASK_H))
+                    + max(self._max_list, CAROUSEL_H, TREE_H, BOARD_H))
         g = screen_map.geometry
         room = (g.width() - 40) // (2 * t.grid_step) * 2 * t.grid_step  # nunca más ancho que la pantalla
         self._wide = max(min(WIDE, room), t.search_width)
-        self._width = self._width_to = float(t.search_width)  # ancho de la tarjeta (más en el Kanban y las notas)
+        self._width = self._width_to = float(t.search_width)  # ancho de la tarjeta (más en las notas y el chat)
         # la ventana ya es de las anchas y de las altas: lo que se anima es lo pintado. Su borde de arriba queda donde
         # la tarjeta más alta saldría centrada, así la lista crece hacia abajo sin moverse de sitio
         self.setGeometry(hud.popup_rect(g, self._wide, body_max, t))
@@ -146,16 +135,6 @@ class SearchPopout(QWidget):
         self.preview.hide()
         call = call or (lambda action, **payload: {"ok": False, "error": {"message": "Sin núcleo"}})
         self._core = call
-        self.detail = TaskDetail(t, call)  # el detalle de una tarea, aquí mismo
-        self.detail.setParent(self)
-        self.detail.hide()
-        self.detail.back.connect(self._detail_back)
-        self.detail.deleted.connect(self._detail_back)
-        self.detail.created.connect(lambda task_id: self._show_detail(task_id, select=True))
-        self.kanban = KanbanBoard(t, call)
-        self.kanban.setParent(self)
-        self.kanban.hide()
-        self.kanban.open_task.connect(self._show_detail)
         self.notes = NotesBoard(t, call, escape=lambda: self._close(True))
         self.notes.setParent(self)
         self.notes.hide()
@@ -205,20 +184,19 @@ class SearchPopout(QWidget):
         self.preview.setVisible(h > 0 and pv)
 
     def _set_band(self, value):
-        """El campo se va (al abrir una tarea) o vuelve (al salir de ella): el contenido sube o baja con él."""
+        """El campo se va (al abrir el chat) o vuelve (al salir de él): el contenido sube o baja con él."""
         self._bandf = float(value)
         self._apply_fade()
         self._layout()
         self.update()
 
     def _apply_fade(self):
-        """El campo aparece cuando la pieza ya ha crecido lo bastante para contenerlo, y se apaga al abrir una tarea."""
+        """El campo aparece cuando la pieza ya ha crecido lo bastante para contenerlo, y se apaga al abrir el chat."""
         self._fade.setOpacity(min(max((self._progress - 0.5) / 0.5, 0.0), 1.0) * self._bandf)
         self.edit.setVisible(self._bandf > 0.02 and self.opened)
 
     def _areas(self):
-        return {"list": self.list, "tree": self.tree, "task": self.detail, "kanban": self.kanban,
-                "notes": self.notes, "chat": self.chat, "wallpapers": self.carousel}
+        return {"list": self.list, "tree": self.tree, "notes": self.notes, "chat": self.chat, "wallpapers": self.carousel}
 
     def _show(self, mode, height):
         """Cambia lo que se ve y lleva el área al alto (y al ancho) que necesita."""
@@ -227,20 +205,18 @@ class SearchPopout(QWidget):
             self._wall_original = None
         if self.mode == "notes" and mode != "notes":  # se sale de las notas: se guarda lo escrito
             self.notes.leave()
-        if self.mode == "task" and mode != "task":
-            self.detail.flush()
         if self.opened and self._group(mode) != self._group(self.mode) and not self.holo.running():
             self.holo.enter(self._home, start=0.35)  # otra pantalla dentro del buscador: un parpadeo corto
         self.mode = self._title_mode = mode
         if mode not in ("list", "tree"):
             self._hide_preview()
-        target = 0.0 if mode in ("task", "chat") else 1.0  # el detalle de una tarea y el chat no llevan campo encima
+        target = 0.0 if mode == "chat" else 1.0  # el chat no lleva campo encima
         if target != self._bandf:
             self._band_anim.start(self._bandf, target, LIST_MS, QEasingCurve.OutQuint)
         self._layout()
         self._rows.start(self._list_h, self._fit_h(height), LIST_MS, QEasingCurve.OutQuint)
         chat_w = CHAT_W + (CHAT_SIDE_W if self.chat.tree_open else 0)  # con el árbol de archivos abierto, más ancho
-        width = {"task": min(TASK_W, self._wide), "chat": min(chat_w, self._wide)}.get(mode, self.theme.search_width)
+        width = min(chat_w, self._wide) if mode == "chat" else self.theme.search_width
         if mode in WIDE_MODES or self._previewing():
             width = self._wide
         if width != self._width_to:
@@ -330,7 +306,7 @@ class SearchPopout(QWidget):
     # ---------- abrir y cerrar ----------
 
     def open(self, mode=""):
-        """`mode`: "" (el buscador), "task" (Ctrl+Shift+T: abre directo el Kanban) o "notes" (Ctrl+Shift+N)."""
+        """`mode`: "" (el buscador), "notes" (Ctrl+Shift+N) o "chat" (Ctrl+Shift+C)."""
         self._mode_word = mode
         self._hide_preview()
         self.edit.setPlaceholderText(PLACEHOLDERS.get(mode, PLACEHOLDERS[""]))
@@ -374,7 +350,6 @@ class SearchPopout(QWidget):
         self._query_timer.stop()
         self._band_anim.stop()
         self.carousel.stop()
-        self.detail.flush()
         self.notes.leave()
         self.holo.leave(ms=self.theme.close_ms)
         self._rows.start(self._list_h, 0.0, self.theme.close_ms, QEasingCurve.InCubic)
@@ -424,11 +399,6 @@ class SearchPopout(QWidget):
                 self.tree.set_roots(reply["roots"], expanded=reply.get("expanded", ()))
             self._show("tree", self.tree.wanted_height())
             return
-        if mode == "tasks":  # las tareas: directo el tablero Kanban (el campo solo sirve para crear una nueva)
-            if self.mode != "kanban":
-                self.kanban.reload()
-                self._show("kanban", BOARD_H)
-            return
         if mode == "notes":
             if self.mode != "notes":  # al entrar: la pila, lista para escribir
                 self._show("notes", BOARD_H)
@@ -464,30 +434,6 @@ class SearchPopout(QWidget):
             self._show("tree", self.tree.wanted_height())
         else:
             self._launch(result, files)
-
-    def _create_task(self):
-        """Enter en el campo del tablero con algo escrito: crea esa tarea y la abre para completarla."""
-        name = self.edit.text().strip()
-        if not name:
-            return
-        reply = self._act("task_new", name)
-        if reply and reply.get("ok"):
-            self.edit.clear()
-            self._show_detail(reply["data"], select=False)
-
-    def _show_detail(self, task_id, select=False):
-        """Abrir una tarea (clic, Enter, o recién creada): sustituye al campo, con las subtareas a un lado y la descripción
-        al otro."""
-        if self.detail.show_task(int(task_id)):
-            self._focus_select = select
-            self._show("task", TASK_H)
-            self.detail.focus_name(select)
-
-    def _detail_back(self):
-        """Esc en el detalle (o la tarea se borró): de vuelta al tablero, con lo que haya cambiado, y el campo otra vez."""
-        self.kanban.reload()
-        self._show("kanban", BOARD_H)
-        self.edit.setFocus()
 
     def _type(self, text):
         self.edit.setText(text)
@@ -548,15 +494,10 @@ class SearchPopout(QWidget):
             if key == Qt.Key_Escape:
                 self._close(True)
                 return True
-        if obj is self.edit and event.type() == QEvent.KeyPress and self.mode == "kanban" and self._kanban_key(event):
-            return True
-        if obj is self.edit and event.type() == QEvent.KeyPress and self.mode in ("task", "kanban", "notes", "chat"):
+        if obj is self.edit and event.type() == QEvent.KeyPress and self.mode in ("notes", "chat"):
             key = event.key()
             if key == Qt.Key_Escape:
-                if self.mode == "task":
-                    self.detail.go_back()
-                else:
-                    self._close(True)
+                self._close(True)
                 return True
             if key in (Qt.Key_Up, Qt.Key_Down, Qt.Key_Return, Qt.Key_Enter):  # la lista de opciones no se ve
                 return True
@@ -580,28 +521,6 @@ class SearchPopout(QWidget):
                 return True
         return super().eventFilter(obj, event)
 
-    def _kanban_key(self, event):
-        """Los comandos del tablero de tareas (solo valen aquí): flechas para elegir (←/→ solo con el campo vacío, para no
-        quitarle el cursor al que escribe), Enter abre la elegida (o crea la tarea si hay algo escrito), Ctrl+←/→ la
-        pasan de estado, Ctrl+Enter la termina o reabre y Ctrl+Supr la borra (dos veces)."""
-        key, ctrl = event.key(), bool(event.modifiers() & Qt.ControlModifier)
-        empty = not self.edit.text()
-        if ctrl and key in (Qt.Key_Left, Qt.Key_Right):
-            self.kanban.shift_status(-1 if key == Qt.Key_Left else 1)
-        elif ctrl and key in (Qt.Key_Return, Qt.Key_Enter):
-            self.kanban.toggle_done()
-        elif ctrl and key == Qt.Key_Delete:
-            self.kanban.arm_delete()
-        elif key in (Qt.Key_Up, Qt.Key_Down):
-            self.kanban.move_sel(0, -1 if key == Qt.Key_Up else 1)
-        elif key in (Qt.Key_Left, Qt.Key_Right) and empty:
-            self.kanban.move_sel(-1 if key == Qt.Key_Left else 1, 0)
-        elif key in (Qt.Key_Return, Qt.Key_Enter):
-            self._create_task() if not empty else self.kanban.open_selected()
-        else:
-            return False
-        return True
-
     def changeEvent(self, event):
         # Si el usuario pasa a otra ventana, la búsqueda se cierra sin quitarle el foco.
         if event.type() == QEvent.ActivationChange and self.opened and not self.isActiveWindow():
@@ -609,7 +528,7 @@ class SearchPopout(QWidget):
         super().changeEvent(event)
 
     def _check_blur(self):
-        if QApplication.activePopupWidget() is not None or modal_open():  # el menú de la fecha; el diálogo de archivos
+        if QApplication.activePopupWidget() is not None or modal_open():  # un menú abierto; el diálogo de archivos
             return
         if self.opened and not self.isActiveWindow():
             owner, who, hidden_own = foreground_owner()

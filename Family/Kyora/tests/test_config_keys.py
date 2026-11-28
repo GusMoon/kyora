@@ -8,7 +8,6 @@ def test_default_shortcuts():
     arrows = ("left", "right", "up", "down")
     expected = {
         "ctrl+shift+space": ["search.toggle", {}],
-        "ctrl+shift+t": ["search.open_mode", {"mode": "task"}],
         "ctrl+shift+n": ["search.open_mode", {"mode": "notes"}],
         "ctrl+shift+f": ["wm.focus_next", {}],
         "ctrl+shift+r": ["switcher.toggle", {}],

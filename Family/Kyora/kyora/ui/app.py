@@ -36,7 +36,7 @@ class UiBridge(QObject):
     """Señales del núcleo a la interfaz. Se pueden emitir desde cualquier hilo: Qt las entrega en el suyo."""
 
     state_changed = Signal(object)
-    search_open = Signal(str)  # con el modo: "", "task" o "notes"
+    search_open = Signal(str)  # con el modo: "", "notes" o "chat"
     search_close = Signal()
     toast = Signal(str)
     drop_rect = Signal(object)
@@ -156,7 +156,6 @@ def build_ui(kyora, app, theme=THEME):
         set_wallpaper=lambda path: kyora.invoke_async("wallpaper.set", path=path),
         children=children,
         roots=roots,
-        act=lambda kind, id: call("search.launch", kind=kind, id=id),
         call=call,
     )
     switcher = WaitingStack(

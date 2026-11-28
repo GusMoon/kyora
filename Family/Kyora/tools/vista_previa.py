@@ -104,26 +104,6 @@ BLUETOOTH = {"on": True, "available": True,
              "devices": [{"name": "Audífonos", "connected": True}, {"name": "Mouse inalámbrico", "connected": False}]}
 
 
-def task(i, name, status, **extra):
-    return {"id": i, "name": name, "status": status, "due": None, "description": "", "subtasks": 0,
-            "subtasks_done": 0, "tags": [], **extra}
-
-
-TAGS = [{"id": 1, "name": "Kyora", "color": "#5b8def"}, {"id": 2, "name": "Casa", "color": "#58c47e"}]
-TASKS = {
-    "pending": [task(1, "Rediseñar la interfaz de Kyora", "pending", subtasks=5, subtasks_done=2, tags=TAGS[:1],
-                     due="2026-12-01 18:00"), task(2, "Revisar la limpieza de Supabase", "pending")],
-    "doing": [task(3, "Probar el panel rápido", "doing", subtasks=3, subtasks_done=1, tags=TAGS)],
-    "review": [task(4, "Capturas para revisar", "review")],
-    "done": [task(5, "Crear el archivo .env", "done", subtasks=2, subtasks_done=2)],
-}
-DETAIL = {"id": 1, "name": "Rediseñar la interfaz de Kyora", "status": "doing", "due": "2026-12-01 18:00",
-          "description": "Estilo sci-fi limpio, con cuadrícula y puntitos en el fondo.\nLos colores siguen al fondo.",
-          "created": "2026-11-26T10:00", "tags": TAGS,
-          "children": [{"id": 11, "name": "Fondo de cuadrícula", "status": "done", "description": "", "children": []},
-                       {"id": 12, "name": "Medidores circulares", "status": "done", "description": "", "children": []},
-                       {"id": 13, "name": "Letra nueva", "status": "pending", "description": "15 y 12 px",
-                        "children": []}]}
 NOTES = [{"id": "n1", "title": "Ideas para el panel", "markdown": True, "created": "2026-11-20 09:23",
           "text": "## Panel rápido\n\nReloj de esfera y **medidores**.\n\n- CPU\n- RAM\n- Disco\n\n> Solo datos reales."},
          {"id": "n2", "title": "Compras", "markdown": True, "created": "2026-11-19 19:00", "text": "Café y fruta."}]
@@ -147,7 +127,6 @@ MESSAGES = [message(1, "¿Ya quedó el archivo de configuración?", "movil"),
 
 def call(action, **payload):
     data = {
-        "tasks.list": TASKS.get(payload.get("status"), []), "tasks.get": DETAIL, "tags.list": TAGS,
         "notes.list": [dict(n) for n in NOTES],
         "chat.history": {"messages": MESSAGES, "state": "online", "detail": "", "device": "pc", "missing": []},
     }.get(action)
@@ -317,10 +296,6 @@ def search(screen):
 
     show("wallpapers", HEIGHT, "buscador_fondos")
     popout.carousel.stop()
-    popout.kanban.reload()
-    show("kanban", search_module.BOARD_H, "tareas_kanban")
-    popout.detail.show_task(1)
-    show("task", search_module.TASK_H, "tareas_detalle")
     popout._show("notes", search_module.BOARD_H)
     popout.notes.open()
     show("notes", search_module.BOARD_H, "notas")

@@ -1,14 +1,12 @@
 import os
 import threading
 import types
-from datetime import datetime
 
 import pytest
 
 from kyora import app as kyora_app
 from kyora.config import DEFAULTS
 from kyora.search import files_index, folders
-from kyora.tasks.service import TaskService
 
 
 @pytest.fixture
@@ -80,7 +78,6 @@ def _kyora(tmp_path):
     k.index = types.SimpleNamespace(search=lambda text, limit: [], ready=ready)
     k.files = files_index.FileIndex(lambda: [str(tmp_path)])
     k.files.rebuild()
-    k.tasks = TaskService(":memory:", now=lambda: datetime(2026, 10, 22, 12, 0))
     return k
 
 
@@ -96,7 +93,7 @@ def test_search_query_no_longer_has_greater_than_commands(home, monkeypatch):
     assert k.config_data()["executables"][-1]["rows"][-1]["keys"] != "Desconectar Kyora"  # no queda al final: un Enter despistado
 
 
-def test_search_query_folders_files_and_tasks(home, monkeypatch):
+def test_search_query_folders_files_and_notes(home, monkeypatch):
     tmp, known = home
     monkeypatch.setattr(kyora_app.shell, "known_folder", known)
     k = _kyora(tmp)
@@ -105,11 +102,7 @@ def test_search_query_folders_files_and_tasks(home, monkeypatch):
     assert folders_found[0]["detail"].endswith("Documents")
     files_found = k.search_query("@inform")["results"]
     assert [r["name"] for r in files_found] == ["informe final.txt"] and files_found[0]["detail"].startswith("1 B")
-    assert k.search_query("", "task")["mode"] == "tasks"                 # las tareas abren directo el Kanban
     assert k.search_query("", "notes")["mode"] == "notes"
-    new_id = k.search_launch("task_new", "Comprar pan")  # sin cerrar el buscador: devuelve el id
-    assert k.tasks.store.get(new_id)["name"] == "Comprar pan"
-    assert k.tasks.store.get(new_id)["status"] == "pending"
     children = k.files_children(known("documents"))
     assert [c["name"] for c in children][:2] == ["node_modules", "Proyecto"]
 

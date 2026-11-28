@@ -7,7 +7,6 @@ COMMANDS_WORD = "commands"  # en el buscador se escribe con ">" delante: >comman
 # los comandos de ">" en el buscador: (palabra, qué hace)
 KYORA_COMMANDS = (
     ("tree", "Todos tus archivos en árbol (/carpeta y @archivo buscan directamente)"),
-    ("task", "Tus tareas, directo en el tablero Kanban"),
     ("notes", "Tus notas, aquí mismo, con formato (Ctrl+N nueva, Ctrl+RePág/AvPág pasar)"),
     ("wallpaper", "Cambiar el fondo de pantalla (y los colores de Kyora)"),
     ("config", "Opciones de Kyora: desconectar, reiniciar, actualizar…"),
@@ -57,7 +56,7 @@ ACTION_TEXT = {
     "wm.rotate": "Girar la ventana grande: arriba, derecha, abajo, izquierda",
     "wm.show_count": "Ver 1, 2 o 3 ventanas",
     "search.toggle": "Buscador de apps, archivos y carpetas",
-    "search.open_mode": "Tus tareas (T, directo en el tablero Kanban), tus notas (N) y el chat con tus dispositivos (C), aquí mismo",
+    "search.open_mode": "Tus notas (N) y el chat con tus dispositivos (C), aquí mismo",
     "music.panel": "Música: tus listas de YouTube y su descarga en MP3 (carpeta Música)",
     "hud.toggle": "El escritorio de Kyora al frente (equipo, música, clima, red y ventanas en espera); otra vez, atrás",
     "app.release": "Cerrar Kyora (salida de emergencia): devuelve las ventanas y la barra a Windows",
@@ -68,9 +67,9 @@ ACTION_TEXT = {
 }
 
 
-SECTIONS = ("Navegación", "Ventanas", "Escritorios", "Sistema", "Tareas")
+SECTIONS = ("Navegación", "Ventanas", "Escritorios", "Sistema", "Notas y chat")
 ACTION_SECTION = {
-    "search.toggle": "Navegación", "search.open_mode": "Tareas", "wm.focus_next": "Navegación", "wm.focus": "Navegación",
+    "search.toggle": "Navegación", "search.open_mode": "Notas y chat", "wm.focus_next": "Navegación", "wm.focus": "Navegación",
     "wm.move": "Ventanas", "wm.arrange": "Ventanas", "wm.close": "Ventanas",
     "wm.close_all": "Ventanas", "switcher.toggle": "Ventanas", "wm.rotate": "Ventanas", "wm.show_count": "Ventanas",
     "wm.float_toggle": "Ventanas", "wm.zoom_toggle": "Ventanas", "wm.park": "Ventanas", "wm.solo": "Ventanas",
@@ -83,20 +82,9 @@ ACTION_SECTION = {
 PANEL_ROWS = (
     {"keys": "<texto · /texto · @texto", "text": "Buscador: solo aplicaciones · solo carpetas · solo archivos",
      "section": "Navegación"},
-    {"keys": "↑↓←→ · Enter (en el tablero)", "text": "Tareas: elegir una tarjeta · abrirla (con algo escrito arriba, Enter crea una tarea nueva)",
-     "section": "Tareas"},
-    {"keys": "Ctrl+←/→ · Ctrl+Enter · Ctrl+Supr ×2 (en el tablero)",
-     "text": "Tareas: pasar de estado · terminar o reabrir · borrar (dos veces)", "section": "Tareas"},
-    {"keys": "Arrastrar · clic · rueda (en el tablero)", "text": "Tareas: cambiar el estado · abrirla · desplazar la columna",
-     "section": "Tareas"},
-    {"keys": "Esc · Ctrl+N (en una tarea)", "text": "Tarea abierta: volver al tablero · tarea nueva", "section": "Tareas"},
-    {"keys": "Ctrl+Shift+S · Ctrl+↑/↓ · Alt+↑/↓", "text": "Tarea abierta: nueva subtarea · deslizar la lista · mover la subtarea",
-     "section": "Tareas"},
-    {"keys": "Ctrl+Enter · Ctrl+Supr ×2 (en una tarea)", "text": "Tarea abierta: terminar o reabrir · borrarla (dos veces)",
-     "section": "Tareas"},
-    {"keys": "Ctrl+N · Ctrl+Supr ×2 (en las notas)", "text": "Notas: nueva · borrar (dos veces)", "section": "Tareas"},
-    {"keys": "Ctrl+B · Ctrl+I · Ctrl+K (en las notas)", "text": "Notas: negrita · cursiva · enlace", "section": "Tareas"},
-    {"keys": "Ctrl+RePág / Ctrl+AvPág (en las notas)", "text": "Notas: anterior / siguiente", "section": "Tareas"},
+    {"keys": "Ctrl+N · Ctrl+Supr ×2 (en las notas)", "text": "Notas: nueva · borrar (dos veces)", "section": "Notas y chat"},
+    {"keys": "Ctrl+B · Ctrl+I · Ctrl+K (en las notas)", "text": "Notas: negrita · cursiva · enlace", "section": "Notas y chat"},
+    {"keys": "Ctrl+RePág / Ctrl+AvPág (en las notas)", "text": "Notas: anterior / siguiente", "section": "Notas y chat"},
 )
 
 
@@ -112,7 +100,7 @@ def _key(part):
 
 def command_rows(hotkeys):
     """[{keys, text, section, combos, editable}] de los atajos globales, en el orden de la configuración, y después los
-    del buscador y del panel de tarea. `combos` son los atajos de `config.json` que forman la fila (se editan juntos)."""
+    del buscador. `combos` son los atajos de `config.json` que forman la fila (se editan juntos)."""
     groups = {}  # (acción, modificadores, teclas antes de la última) -> [(última tecla, combinación)], en orden
     for combo, spec in hotkeys.items():
         action = spec[0] if isinstance(spec, (list, tuple)) and spec else str(spec)
@@ -157,14 +145,14 @@ SECTION_INFO = {
     "Ventanas": "Acomodar el mosaico: orientación, mover, cerrar y reemplazar ventanas.",
     "Escritorios": "Crear, cerrar y cambiar de escritorio (las ventanas nuevas aparecen como un holograma).",
     "Sistema": "Fondos de pantalla, música, energía, el foco con el ratón y la salida de emergencia.",
-    "Tareas": "Tus tareas y notas, y los atajos que valen dentro del buscador.",
+    "Notas y chat": "Tus notas y el chat, y los atajos que valen dentro del buscador.",
 }
 # los atajos agrupados por su tecla principal (con qué empiezan), en este orden
 KEY_GROUPS = (
     ("Ctrl+Shift", "Control y Mayús a la vez: los atajos principales de Kyora (la tecla Windows está bloqueada)."),
     ("Ctrl+Shift+Alt", "Control, Mayús y Alt: orientación de la ventana, cerrar todo, cerrar escritorio y la salida de emergencia."),
     ("Ctrl+Alt", "Control y el Alt izquierdo: cerrar Kyora. Con AltGr no se dispara (AltGr+Q sigue escribiendo @)."),
-    ("Ctrl", "Atajos con Control: los de dentro de las tareas y las notas."),
+    ("Ctrl", "Atajos con Control: los de dentro de las notas."),
     ("Alt", "Combinaciones de dos teclas con Alt (Alt+F+flecha...): para quien las configure en config.json."),
     ("Otras", "Teclas sueltas y prefijos que se escriben en el buscador."),
 )
@@ -225,7 +213,7 @@ def config_data(hotkeys):
 
 def key_tokens(keys):
     """Parte el texto de unas teclas en piezas para pintarlas como teclas: [("cap", "Ctrl"), ("cap", "Shift"), ("cap", "T")].
-    Los " · " entre combinaciones salen como ("sep", "·") y lo que va entre paréntesis como ("note", "(en las tareas)")."""
+    Los " · " entre combinaciones salen como ("sep", "·") y lo que va entre paréntesis como ("note", "(en las notas)")."""
     tokens = []
     for n, segment in enumerate(keys.split(" · ")):
         if n:

@@ -19,7 +19,6 @@ def _default_hotkeys():
     apps). Se pueden cambiar o añadir más en config.json (las acciones están en app.py)."""
     keys = {
         "ctrl+shift+space": ["search.toggle", {}],  # el buscador del borde de arriba
-        "ctrl+shift+t": ["search.open_mode", {"mode": "task"}],  # tus tareas, directo en el Kanban
         "ctrl+shift+n": ["search.open_mode", {"mode": "notes"}],  # tus notas
         "ctrl+shift+c": ["search.open_mode", {"mode": "chat"}],  # el chat con tus otros dispositivos (Supabase)
         "ctrl+shift+f": ["wm.focus_next", {}],  # el foco pasa a la siguiente ventana del mosaico
@@ -74,6 +73,15 @@ DEFAULTS = {
     "chat": {"max_mb": 50, "history": 50},  # el chat con Supabase (credenciales en Server/supabase/.env): límite por archivo y mensajes que se cargan
     "weather": {"city": ""},  # tu ciudad (por ejemplo "Madrid"): el clima de la barra sale de Open-Meteo
 }
+
+
+def _retired(spec):
+    """¿Es un atajo de algo que Kyora ya no tiene (las tareas)? Un config.json antiguo puede traerlo."""
+    if not isinstance(spec, (list, tuple)) or not spec:
+        return False
+    if str(spec[0]).startswith(("tasks.", "tags.")):
+        return True
+    return spec[0] == "search.open_mode" and len(spec) > 1 and (spec[1] or {}).get("mode") == "task"
 
 
 def default_hotkeys():
@@ -143,7 +151,7 @@ def load():
             hotkeys = user.pop("hotkeys", None)
             config.update(user)
             if isinstance(hotkeys, dict):
-                config["hotkeys"] = hotkeys
+                config["hotkeys"] = hotkeys = {c: s for c, s in hotkeys.items() if not _retired(s)}
                 _offer_new_hotkeys(config, user)
             return config
         path.replace(path.with_name("config.old.json"))
