@@ -78,18 +78,16 @@ void main() {
     expect(created.verified, isFalse);
     expect(created.codePending, isTrue);
 
-    // El visitante entra solo con su nombre y contraseña, pero sin verificar no puede abrir el chat privado.
+    // El visitante entra solo con su nombre y contraseña; todavía sin verificar.
     await guest.signIn(username, password);
     final me = await guest.myProfile();
     expect(me!.role, Role.intern);
     expect(me.verified, isFalse);
-    await expectLater(guest.openThread(admin.userId!), throwsA(isA<ChatException>()));
 
     // Un código malo no sirve; el bueno, sí.
     await expectLater(guest.claimAccount(issued.code == '000000' ? '000001' : '000000'), throwsA(isA<ChatException>()));
     await guest.claimAccount(issued.code);
     expect((await guest.myProfile())!.verified, isTrue);
-    expect((await guest.directory()).map((p) => p.id), contains(admin.userId));
 
     // No puede crear cuentas ni ver a los demás.
     await expectLater(guestClient.rpc('list_presence'), throwsA(anything));

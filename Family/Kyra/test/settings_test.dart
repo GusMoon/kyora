@@ -270,7 +270,7 @@ void main() {
       expect(find.text('Administrador'), findsOneWidget);
     });
 
-    testWidgets('el administrador llega a Configuración desde el menú y, al cerrar sesión desde allí, vuelve al modo visitante', (tester) async {
+    testWidgets('el administrador llega a Configuración desde el menú y, al cerrar sesión desde allí, vuelve al acceso', (tester) async {
       final account = FakeAccount(uid: 'u2', profile: const Profile(id: 'u2', username: 'ana', role: Role.admin));
       await openGate(tester, account);
       await goToSection(tester, 'settings');
@@ -281,9 +281,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(account.signedIn, isFalse);
       expect(find.byType(SettingsPage), findsNothing);
-      expect(find.byKey(const Key('login-button')), findsNothing); // ya no se pide el acceso: la app sigue abierta
-      expect(find.byKey(const Key('home-time')), findsNothing); // sin sesión: solo Música y Chat
-      expect(find.byKey(const Key('nav-music')), findsOneWidget);
+      expect(find.byKey(const Key('login-button')), findsOneWidget); // sin sesión solo queda el acceso
+      expect(find.byKey(const Key('home-time')), findsNothing);
     });
   });
 }

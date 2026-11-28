@@ -294,7 +294,7 @@ void main() {
       account.expire();
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
       await tester.pumpAndSettle();
-      account.profile = const Profile(id: 'otro', username: 'luis', role: Role.intern);
+      account.profile = const Profile(id: 'otro', username: 'luis', role: Role.admin);
       account.restore('otro');
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
       await tester.pumpAndSettle();
@@ -313,10 +313,9 @@ void main() {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
       await tester.pumpAndSettle();
       expect(account.signedIn, isFalse);
-      expect(find.byKey(const Key('login-button')), findsNothing); // la app sigue abierta, ya sin sesión
-      expect(find.byKey(const Key('home-time')), findsNothing); // sin sesión vuelve al modo visitante (Música y Chat)
-      expect(find.byKey(const Key('nav-music')), findsOneWidget);
-      expect(engines.first.disposed, isTrue); // lo que sonaba se paró (el modo visitante abre un reproductor nuevo, vacío)
+      expect(find.byKey(const Key('login-button')), findsOneWidget); // sin sesión solo queda el acceso
+      expect(find.byKey(const Key('home-time')), findsNothing);
+      expect(engines.single.disposed, isTrue); // lo que sonaba se paró
     });
 
     testWidgets('tras cerrar sesión y entrar de nuevo la música empieza de cero', (tester) async {

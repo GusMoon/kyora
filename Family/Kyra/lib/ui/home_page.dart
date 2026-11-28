@@ -3,20 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../data/gesture_settings.dart';
-import '../state/clock_controller.dart';
-import 'widgets/home_clock_panel.dart';
 import '../data/favorites_store.dart';
 import '../models/track.dart';
 import '../state/dock_controller.dart';
-import '../state/event_controller.dart';
-import '../state/habit_controller.dart';
 import '../state/player_controller.dart';
-import '../state/reminder_controller.dart';
 import '../state/system_controller.dart';
-import '../state/task_controller.dart';
 import '../state/weather_controller.dart';
 import '../theme.dart';
-import 'agenda_view.dart';
 import 'section_host.dart';
 import 'cyber/cyber_cell.dart';
 import 'cyber/cyber_flow.dart';
@@ -33,9 +26,8 @@ import 'widgets/weather_detail.dart';
 /// el estado del sistema (batería, memoria, almacenamiento) y los accesos rápidos (Wi-Fi y datos). El menú circular se abre con un zoom de dos
 /// dedos, como en cualquier sección (`SectionHost`).
 ///
-/// **Tocar la hora o el clima** disuelve el tablero (y el reproductor) con el efecto de holograma de las secciones y enseña esa información
-/// **a pantalla completa, sin marco**, directamente sobre el fondo: la agenda (tareas, hábitos, recordatorios y el calendario del mes) o el
-/// detalle del clima. Al cerrarla (el botón de arriba o «atrás») el tablero se materializa otra vez.
+/// **Tocar el clima** disuelve el tablero (y el reproductor) con el efecto de holograma de las secciones y enseña su detalle **a pantalla
+/// completa, sin marco**, directamente sobre el fondo. Al cerrarlo (el botón de arriba o «atrás») el tablero se materializa otra vez.
 class HomePage extends StatefulWidget {
   const HomePage({
     super.key,
@@ -48,12 +40,6 @@ class HomePage extends StatefulWidget {
     this.albumRequest,
     this.albumOf,
     this.now,
-    this.tasks,
-    this.reminders,
-    this.habits,
-    this.events,
-    this.alarms,
-    this.stopwatch,
     this.gestures,
   });
 
@@ -83,16 +69,6 @@ class HomePage extends StatefulWidget {
   /// El reloj (en las pruebas, uno fijo).
   final DateTime Function()? now;
 
-  /// Lo que muestra la agenda a pantalla completa. Sin nada de esto la hora no se puede tocar.
-  final Future<TaskController>? tasks;
-  final Future<ReminderController>? reminders;
-  final Future<HabitController>? habits;
-  final Future<EventController>? events;
-
-  /// El reloj: si hay un cronómetro en marcha o una alarma próxima, sale un panel debajo del tablero (`HomeClockPanel`). Sin esto no sale.
-  final AlarmController? alarms;
-  final StopwatchController? stopwatch;
-
   /// Los ajustes de los gestos: con «tocar dos veces para apagar», **dos toques sobre el fondo** del tablero (no sobre un bloque) apagan la
   /// pantalla (`system.lockScreen`). Sin esto, o sin [system], los dos toques no hacen nada.
   final GestureSettings? gestures;
@@ -101,8 +77,8 @@ class HomePage extends StatefulWidget {
   State<HomePage> createState() => _HomePageState();
 }
 
-/// Lo que ocupa la pantalla: el tablero de siempre o una de las dos vistas a pantalla completa.
-enum _Focus { none, agenda, weather }
+/// Lo que ocupa la pantalla: el tablero de siempre o el detalle del clima a pantalla completa.
+enum _Focus { none, weather }
 
 class _HomePageState extends State<HomePage> with WidgetsBindingObserver, TickerProviderStateMixin {
   late DateTime _today = _clock();
@@ -123,8 +99,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver, Ticker
   late final AnimationController _out = AnimationController(vsync: this, duration: SectionMotion.exitTime);
   late final AnimationController _in = AnimationController(vsync: this, duration: SectionMotion.total);
   late final Animation<double> _outTime = _out.drive(Tween(begin: 0.0, end: SectionMotion.exitTime.inMilliseconds / SectionMotion.total.inMilliseconds));
-
-  bool get _hasAgenda => widget.tasks != null || widget.reminders != null || widget.habits != null || widget.events != null;
 
   /// Pasa a [to]: lo que hay se rompe y desaparece y, a continuación, se materializa lo nuevo.
   Future<void> _go(_Focus to) async {
@@ -199,11 +173,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver, Ticker
       unawaited(widget.weather?.refresh());
       unawaited(widget.dock?.refresh());
       unawaited(widget.system?.refresh());
-      // lo que cambió en otros dispositivos (el calendario) mientras la app estaba en segundo plano
-      unawaited(widget.tasks?.then((c) => c.sync()));
-      unawaited(widget.habits?.then((c) => c.sync()));
-      unawaited(widget.reminders?.then((c) => c.sync()));
-      unawaited(widget.events?.then((c) => c.sync()));
     }
   }
 
@@ -249,14 +218,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver, Ticker
       weather: widget.weather,
       system: widget.system,
       onNeedCity: widget.onOpenSettings,
-      onOpenTime: _hasAgenda ? () => unawaited(_go(_Focus.agenda)) : null,
-      // mantener pulsada la hora un instante abre el reloj (si la app tiene esa sección)
-      onHoldTime: widget.alarms != null || widget.stopwatch != null ? () => SectionHost.goTo(context, 'clock') : null,
       onOpenWeather: widget.weather == null ? null : () => unawaited(_go(_Focus.weather)),
     );
-    final clock = widget.alarms != null && widget.stopwatch != null
-        ? HomeClockPanel(alarms: widget.alarms!, stopwatch: widget.stopwatch!, now: widget.now, onOpen: () => SectionHost.goTo(context, 'clock'))
-        : null;
     final player = widget.player == null ? null : HomePlayer(player: widget.player!, favorites: widget.favorites, onOpenMusic: _openAlbumOfCurrent);
     return DoubleTapListener(
       key: const Key('home-double-tap'),
@@ -275,7 +238,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver, Ticker
                       key: const Key('home-grid'),
                       children: [
                         ...grid.blocks(),
-                        if (clock != null) GridBlock(minCols: CyberGrid.defaultColumns, order: 4, child: clock),
                         if (player != null) GridBlock(minCols: CyberGrid.defaultColumns, order: 4, child: player),
                       ],
                     ),
@@ -287,7 +249,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver, Ticker
                   child: Column(
                     children: [
                       CellOccupant(child: grid),
-                      if (clock != null) CellOccupant(child: clock),
                       if (player != null) ...[
                         SizedBox(height: HomeGrid.spacing),
                         CellOccupant(child: player),
@@ -340,15 +301,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver, Ticker
     );
   }
 
-  /// El calendario: la lista de pendientes a pantalla completa, sin barra de arriba (ni la hora, ni botones). «Atrás» lo atiende la lista (que
-  /// llama a `_close`).
-  Widget _agenda() {
-    return SafeArea(
-      bottom: false,
-      child: AgendaView(key: const Key('home-agenda'), tasks: widget.tasks, reminders: widget.reminders, habits: widget.habits, events: widget.events, now: widget.now, onClose: _close),
-    );
-  }
-
   Widget _weather(WeatherController weather) {
     return PopScope(
       canPop: false,
@@ -388,7 +340,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver, Ticker
             children: [
               switch (_focus) {
                 _Focus.none => _board(),
-                _Focus.agenda => _agenda(),
                 _Focus.weather => widget.weather == null ? _board() : _weather(widget.weather!),
               },
             ],

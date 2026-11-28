@@ -14,7 +14,6 @@ import '../state/music_controller.dart';
 import '../state/server_controller.dart';
 import '../state/system_controller.dart';
 import '../state/users_controller.dart';
-import '../state/voice_controller.dart';
 import '../state/vault_controller.dart';
 import '../state/wallpaper_controller.dart';
 import '../state/weather_controller.dart';
@@ -24,7 +23,6 @@ import 'cyber/cyber_grid.dart';
 import 'cyber/cyber_settings.dart';
 import 'settings_mosaic.dart';
 import 'settings_rows.dart';
-import 'voice_settings.dart';
 import 'users_panel.dart';
 import 'widgets/quick_apps.dart';
 import 'widgets/pixel_glyph.dart';
@@ -54,7 +52,6 @@ class SettingsPage extends StatefulWidget {
     this.server,
     this.users,
     this.vault,
-    this.voice,
     this.gestures,
     this.system,
     this.initialTile,
@@ -99,9 +96,6 @@ class SettingsPage extends StatefulWidget {
   /// El Vault (la carpeta de la Nube que se ve en la sección Nube → Local). Sin esto no sale la ficha «Vault».
   final VaultController? vault;
 
-  /// La voz que lee los mensajes con la pantalla apagada (solo KyraAdmin). Sin esto no sale la ficha «Voz».
-  final VoiceController? voice;
-
   /// Los ajustes de los gestos (tocar dos veces para apagar). Sin esto no sale la ficha «Gestos».
   final GestureSettings? gestures;
 
@@ -111,7 +105,7 @@ class SettingsPage extends StatefulWidget {
   /// Una ficha que se abre ya expandida (por ejemplo, la del fondo desde el menú de funciones).
   final String? initialTile;
 
-  /// Las fichas que son **una pantalla entera** (Nube, Contraseñas, Mejoras): tocarlas la abre encima, con su transición; «atrás» vuelve
+  /// Las fichas que son **una pantalla entera** (Nube, Contraseñas): tocarlas la abre encima, con su transición; «atrás» vuelve
   /// aquí.
   final List<SettingsLink> links;
 
@@ -146,7 +140,6 @@ class _SettingsPageState extends State<SettingsPage> {
       _musicEntry(music),
       if (widget.server != null) _serverEntry(widget.server!),
       if (widget.vault != null) _vaultEntry(widget.vault!),
-      if (widget.voice != null) _voiceEntry(widget.voice!),
       if (widget.gestures != null) _gesturesEntry(widget.gestures!),
       if (widget.users != null && widget.role == Role.admin) _usersEntry(widget.users!),
       for (final link in widget.links) _linkEntry(link),
@@ -348,8 +341,8 @@ class _SettingsPageState extends State<SettingsPage> {
         signedIn
             ? 'Con quién has entrado.'
             : expired
-                ? 'La sesión caducó. Kyra sigue funcionando; entra de nuevo para el chat, la música de la PC y sincronizar.'
-                : 'Kyra funciona sin sesión. Entra para el chat, la música de la PC y sincronizar tus tareas.',
+                ? 'La sesión caducó. Entra de nuevo para el chat y la música de la PC.'
+                : 'Entra para el chat y la música de la PC.',
       ),
       if (signedIn) ...[
         SettingsRow(
@@ -435,22 +428,6 @@ class _SettingsPageState extends State<SettingsPage> {
           ],
         ),
       ),
-    ]),
-  );
-
-  MosaicEntry _voiceEntry(VoiceController voice) => MosaicEntry(
-    id: 'voice',
-    title: 'Voz',
-    icon: Icons.record_voice_over_outlined,
-    colSpan: 2,
-    rowSpan: 1,
-    summary: (context, height) => ListenableBuilder(
-      listenable: voice,
-      builder: (context, _) => _status(context, voice.enabled ? 'ACTIVA · ${voice.packages.length} APPS' : 'APAGADA', on: voice.enabled),
-    ),
-    detail: (context) => _rows([
-      _hint(context, 'Di «Kira» y pide lo que quieras: abrir apps y páginas, buscar, crear o cambiar cosas del calendario, poner música… Kyra también lee tus avisos (pausando lo que suena) y te avisa de la batería.'),
-      VoiceRows(voice: voice, dock: widget.dock),
     ]),
   );
 
@@ -603,7 +580,7 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 }
 
-/// Una ficha de Configuración que abre **una pantalla entera** (Nube, Contraseñas, Mejoras) en lugar de expandirse.
+/// Una ficha de Configuración que abre **una pantalla entera** (Nube, Contraseñas) en lugar de expandirse.
 @immutable
 class SettingsLink {
   const SettingsLink({required this.id, required this.title, required this.icon, required this.builder});

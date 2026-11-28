@@ -2,18 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_chat/data/habit_store.dart';
-import 'package:kyora_chat/data/reminder_store.dart';
-import 'package:kyora_chat/data/task_store.dart';
 import 'package:kyora_chat/data/weather_store.dart';
 import 'package:kyora_chat/models/profile.dart';
-import 'package:kyora_chat/state/habit_controller.dart';
 import 'package:kyora_chat/state/music_controller.dart';
-import 'package:kyora_chat/state/reminder_controller.dart';
-import 'package:kyora_chat/state/task_controller.dart';
 import 'package:kyora_chat/state/weather_controller.dart';
 import 'package:kyora_chat/theme.dart';
-import 'package:kyora_chat/ui/agenda_view.dart';
 import 'package:kyora_chat/ui/home_page.dart';
 import 'package:kyora_chat/ui/music_page.dart';
 import 'package:kyora_chat/ui/settings_page.dart';
@@ -23,10 +16,7 @@ import 'package:kyora_chat/ui/widgets/glass_card.dart';
 import 'package:kyora_chat/ui/widgets/tech_shapes.dart';
 import 'package:kyora_chat/ui/widgets/cut_border.dart';
 
-import 'habit_test.dart' show FakeHabitBackend;
 import 'music_test.dart' show FakeMusicBackend, FakeSaver, MemoryMusicStore;
-import 'reminders_test.dart' show FakeScheduler;
-import 'task_controller_test.dart' show FakeTaskBackend;
 import 'weather_test.dart' show FakeWeather;
 
 /// La guardia del estilo: dentro de la pantalla, **sin cristal ni desenfoque** (salvo el velo del espacio focal: el menú circular y los paneles), **sin sombras ni esquinas redondeadas en las cajas**, **solo las dos
@@ -60,21 +50,15 @@ void expectStyle(WidgetTester tester, {String? reason}) {
 }
 
 void main() {
-  late TaskController tasks;
-  late ReminderController reminders;
   late WeatherController weather;
   late MusicController music;
 
   setUp(() {
-    tasks = TaskController(MemoryTaskStore(), FakeTaskBackend(), retry: const Duration(hours: 1));
-    reminders = ReminderController(MemoryReminderStore(), FakeScheduler(), now: () => DateTime(2026, 11, 3, 9, 30).toUtc());
     weather = WeatherController(FakeWeather(), MemoryWeatherStore());
     music = MusicController(FakeMusicBackend(), MemoryMusicStore(since: DateTime.utc(2026, 10, 1)), FakeSaver());
   });
 
   tearDown(() {
-    tasks.dispose();
-    reminders.dispose();
     weather.dispose();
     music.dispose();
   });
@@ -87,32 +71,11 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('Inicio: el encabezado y los hábitos', (tester) async {
-    await tester.runAsync(() async {
-      await tasks.start();
-      await reminders.start();
-    });
-    final habits = HabitController(MemoryHabitStore(), FakeHabitBackend(), now: () => DateTime(2026, 11, 3, 9).toUtc(), newId: () => 'h1', retry: const Duration(hours: 1));
-    addTearDown(habits.dispose);
-    await tester.runAsync(() async {
-      await habits.start();
-      await habits.add('Leer', remindAt: 9 * 60);
-    });
+  testWidgets('Inicio', (tester) async {
     final now = DateTime(2026, 11, 3, 9, 30);
     await tester.runAsync(() => weather.setCity('Lima'));
     await show(tester, HomePage(onOpenSettings: () {}, weather: weather, now: () => now));
     expectStyle(tester, reason: 'en Inicio');
-  });
-
-  testWidgets('Calendario', (tester) async {
-    await tester.runAsync(() async {
-      await tasks.start();
-      await reminders.start();
-      await reminders.add('Llamar', DateTime(2026, 11, 3, 8).toUtc());
-    });
-    await show(tester, AgendaView(tasks: Future.value(tasks), reminders: Future.value(reminders), now: () => DateTime(2026, 11, 3, 9)));
-    await tester.pump();
-    expectStyle(tester);
   });
 
   testWidgets('Música', (tester) async {

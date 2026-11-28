@@ -6,8 +6,6 @@
     <!-- Inicio: saber si hay datos móviles en uso. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30"/>
-    <!-- Contactos: leer los del teléfono para llamar o abrir su chat de WhatsApp (la app lo pide al abrir la sección). -->
-    <uses-permission android:name="android.permission.READ_CONTACTS"/>
     <!-- Solo Android 9 y anteriores escriben directo en Musica/Descargas; de Android 10 en adelante se usa MediaStore (sin permiso). -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/>
     <!-- El reproductor sigue sonando con la pantalla apagada y deja sus controles en la notificacion (just_audio_background). -->
@@ -19,15 +17,10 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
     <!-- Que la música siga sonando con la app en segundo plano: Ajustes ofrece excluir la app de la optimizacion de bateria. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
-    <!-- Recordatorios: avisos a la hora exacta (la app pide el permiso al crear el primero) y que sigan tras reiniciar el teléfono. -->
+    <!-- Avisos: la música en segundo plano y cuando el servidor se está llenando. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
-    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
-    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
-    <uses-permission android:name="android.permission.VIBRATE"/>
     <application
         android:label="${appLabel}"
-        android:name=".KyraApp"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round">
         <activity
@@ -98,16 +91,6 @@
                 <action android:name="android.intent.action.MEDIA_BUTTON"/>
             </intent-filter>
         </receiver>
-        <!-- Los avisos de los recordatorios (flutter_local_notifications): saltan a su hora y se vuelven a programar al reiniciar. -->
-        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"/>
-        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
-            <intent-filter>
-                <action android:name="android.intent.action.BOOT_COMPLETED"/>
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
-                <action android:name="android.intent.action.QUICKBOOT_POWERON"/>
-                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>
-            </intent-filter>
-        </receiver>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data
@@ -120,13 +103,6 @@
 
          In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
     <queries>
-        <!-- Los comandos de voz: el reconocimiento de voz del teléfono (SpeechRecognizer). -->
-        <intent>
-            <action android:name="android.speech.RecognitionService"/>
-        </intent>
-        <!-- Abrir el chat de WhatsApp de un contacto. -->
-        <package android:name="com.whatsapp"/>
-        <package android:name="com.whatsapp.w4b"/>
         <!-- Abrir en el navegador los archivos del chat (url_launcher). -->
         <intent>
             <action android:name="android.intent.action.VIEW"/>

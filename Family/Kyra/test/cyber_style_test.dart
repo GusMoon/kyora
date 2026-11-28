@@ -2,11 +2,9 @@ import 'dart:ui' show PictureRecorder;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_chat/data/clock_store.dart';
 import 'package:kyora_chat/data/system_info.dart';
 import 'package:kyora_chat/data/weather_store.dart';
 import 'package:kyora_chat/data/wallpaper_store.dart';
-import 'package:kyora_chat/state/clock_controller.dart';
 import 'package:kyora_chat/state/player_controller.dart';
 import 'package:kyora_chat/state/system_controller.dart';
 import 'package:kyora_chat/state/wallpaper_controller.dart';
@@ -23,11 +21,9 @@ import 'package:kyora_chat/ui/hud/hud_frame.dart';
 import 'package:kyora_chat/ui/home_page.dart';
 import 'package:kyora_chat/ui/widgets/app_backdrop.dart';
 import 'package:kyora_chat/ui/widgets/cyber_panel.dart';
-import 'package:kyora_chat/ui/widgets/home_clock_panel.dart';
 import 'package:kyora_chat/ui/widgets/home_player.dart';
 import 'package:kyora_chat/ui/widgets/section_motion.dart';
 
-import 'clock_test.dart' show FakeAlarmScheduler;
 import 'fake_engine.dart';
 import 'music_test.dart' show FakeMusicBackend;
 import 'weather_test.dart' show FakeWeather;
@@ -267,33 +263,6 @@ void main() {
   });
 
   group('lo que va debajo del tablero', () {
-    testWidgets('el reloj ocupa una fila de cuadros, con alarma y cronómetro a la vez, sin desbordarse en una pantalla estrecha', (tester) async {
-      final store = MemoryClockStore();
-      final now = DateTime(2026, 11, 5, 10, 30);
-      final alarms = AlarmController(store, FakeAlarmScheduler(), now: () => now);
-      final sw = StopwatchController(store, now: () => now);
-      addTearDown(alarms.dispose);
-      addTearDown(sw.dispose);
-      await tester.runAsync(() async {
-        await alarms.start();
-        await sw.start();
-        await alarms.add(hour: 12, minute: 15, label: 'Comer con la familia', days: 127);
-        await sw.toggle();
-      });
-      tester.view.physicalSize = const Size(360, 740);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      await tester.pumpWidget(MaterialApp(
-        theme: buildTheme(),
-        home: Scaffold(body: Padding(padding: const EdgeInsets.all(16), child: Column(children: [HomeClockPanel(alarms: alarms, stopwatch: sw, now: () => now)]))),
-      ));
-      await tester.pump();
-      const cell = (360 - 32) / 4;
-      expect(tester.getSize(find.byKey(const Key('home-clock'))).height, closeTo(cell, 0.01));
-      expect(tester.widget<Text>(find.byKey(const Key('home-clock-alarm-time'))).data, '12:15');
-      await tester.pumpWidget(const SizedBox()); // para el temporizador del cronómetro
-    });
-
     testWidgets('Inicio entero: el tablero y el reproductor se acomodan solos en los cuadros del fondo, uno tras otro', (tester) async {
       final now = DateTime(2026, 11, 5, 10, 30);
       final backend = FakeMusicBackend()..add('a', title: 'Queen - Bohemian Rhapsody');

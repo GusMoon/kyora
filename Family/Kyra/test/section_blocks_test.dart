@@ -4,8 +4,6 @@ import 'package:kyora_chat/data/dock_store.dart';
 import 'package:kyora_chat/data/favorites_store.dart';
 import 'package:kyora_chat/data/installed_apps.dart';
 import 'package:kyora_chat/data/music_store.dart';
-import 'package:kyora_chat/data/reminder_store.dart';
-import 'package:kyora_chat/data/task_store.dart';
 import 'package:kyora_chat/data/weather_store.dart';
 import 'package:kyora_chat/models/track.dart';
 import 'package:kyora_chat/state/chat_controller.dart';
@@ -13,22 +11,17 @@ import 'package:kyora_chat/state/dock_controller.dart';
 import 'package:kyora_chat/state/local_music_controller.dart';
 import 'package:kyora_chat/state/music_controller.dart';
 import 'package:kyora_chat/state/player_controller.dart';
-import 'package:kyora_chat/state/reminder_controller.dart';
-import 'package:kyora_chat/state/task_controller.dart';
 import 'package:kyora_chat/state/weather_controller.dart';
 import 'package:kyora_chat/theme.dart';
 import 'package:kyora_chat/ui/chat_page.dart';
 import 'package:kyora_chat/ui/home_page.dart';
 import 'package:kyora_chat/ui/music_page.dart';
-import 'package:kyora_chat/ui/agenda_view.dart';
 import 'package:kyora_chat/ui/widgets/composer.dart';
 import 'package:kyora_chat/ui/widgets/section_motion.dart';
 
 import 'fake_backend.dart';
 import 'fake_engine.dart';
 import 'music_test.dart' show FakeMusicBackend, FakeSaver, MemoryMusicStore;
-import 'reminders_test.dart' show FakeScheduler;
-import 'task_controller_test.dart' show FakeTaskBackend;
 import 'weather_test.dart' show FakeWeather;
 
 /// Cada bloque de cada sección sale y entra por el borde más cercano: lo de arriba por arriba, lo de abajo por abajo, lo del medio por los
@@ -48,16 +41,13 @@ void main() {
   Widget moving(Widget page, {required bool yes}) => SectionMotion(animation: const AlwaysStoppedAnimation(1), leaving: false, moving: yes, child: page);
 
   group('Inicio', () {
-    late TaskController tasks;
     late WeatherController weather;
 
     setUp(() {
-      tasks = TaskController(MemoryTaskStore(), FakeTaskBackend(), retry: const Duration(hours: 1));
       weather = WeatherController(FakeWeather(), MemoryWeatherStore());
     });
 
     tearDown(() {
-      tasks.dispose();
       weather.dispose();
     });
 
@@ -146,16 +136,4 @@ void main() {
     expect(tester.getBottomLeft(find.byType(Composer)).dy, greaterThan(tester.getBottomLeft(find.byKey(const Key('chat-empty'))).dy));
   });
 
-  testWidgets('Calendario: cada bloque de la lista es un bloque que llega en su turno; sin nada, el aviso por abajo', (tester) async {
-    final reminders = ReminderController(MemoryReminderStore(), FakeScheduler(), now: () => DateTime(2026, 11, 5, 9).toUtc());
-    addTearDown(reminders.dispose);
-    await tester.runAsync(reminders.start);
-    await show(tester, AgendaView(reminders: Future.value(reminders), now: () => DateTime(2026, 11, 5, 9)));
-    await tester.pump();
-    expect(edgeOf(tester, find.byKey(const Key('cal-empty'))), MotionEdge.bottom);
-    await tester.runAsync(() => reminders.add('Llamar', DateTime(2026, 11, 5, 15).toUtc()));
-    await tester.pump();
-    expect(find.byKey(const Key('cal-section-day-2026-11-05')), findsOneWidget);
-    expect(tester.widget<FlyIn>(find.byKey(const Key('cal-section-day-2026-11-05'))).order, 0);
-  });
 }

@@ -1,8 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../hud/hud_meters.dart';
 import '../../data/system_info.dart';
@@ -23,10 +21,10 @@ import 'weather_detail.dart';
 /// El tablero de Inicio: la hora, el clima, el estado del sistema (batería, memoria y almacenamiento) y los accesos rápidos (Wi-Fi, datos y Bluetooth).
 /// Cada panel aparece en su turno.
 ///
-/// **Tocar la hora** ([onOpenTime]) o **el clima** ([onOpenWeather]) no agranda la tesela: la pantalla de Inicio (`HomePage`) abre esa
-/// información a pantalla completa, sin marco, directamente sobre el fondo.
+/// **Tocar el clima** ([onOpenWeather]) no agranda la tesela: la pantalla de Inicio (`HomePage`) abre su detalle a pantalla completa, sin
+/// marco, directamente sobre el fondo.
 class HomeGrid extends StatelessWidget {
-  const HomeGrid({super.key, required this.now, this.weather, this.system, this.onNeedCity, this.onOpenTime, this.onHoldTime, this.onOpenWeather});
+  const HomeGrid({super.key, required this.now, this.weather, this.system, this.onNeedCity, this.onOpenWeather});
 
   final DateTime now;
 
@@ -38,15 +36,6 @@ class HomeGrid extends StatelessWidget {
 
   /// Se toca el clima cuando falta la ciudad (abre la configuración).
   final VoidCallback? onNeedCity;
-
-  /// Se toca la hora: abre la agenda a pantalla completa. Sin esto la hora no se toca.
-  final VoidCallback? onOpenTime;
-
-  /// Se **mantiene pulsada** la hora un instante ([holdTime]): abre el reloj. Sin esto la hora no responde a mantenerla.
-  final VoidCallback? onHoldTime;
-
-  /// Lo poco que hay que mantener pulsada la hora para abrir el reloj (casi inmediato).
-  static const holdTime = Duration(milliseconds: 120);
 
   /// Se toca el clima ya cargado: abre el detalle a pantalla completa. Sin esto se abre el detalle en un panel flotante.
   final VoidCallback? onOpenWeather;
@@ -79,7 +68,7 @@ class HomeGrid extends StatelessWidget {
           child: Stack(
             clipBehavior: Clip.none,
             children: [
-              panel(Rect.fromLTWH(0, 0, cw, rowHeight), 0, MotionEdge.left, _TimeTile(now: now, onTap: onOpenTime, onHold: onHoldTime)),
+              panel(Rect.fromLTWH(0, 0, cw, rowHeight), 0, MotionEdge.left, _TimeTile(now: now)),
               panel(Rect.fromLTWH(cw + gap, 0, cw, rowHeight), 1, MotionEdge.right, _WeatherTile(controller: weather, onNeedCity: onNeedCity, onOpen: onOpenWeather)),
               panel(Rect.fromLTWH(0, rowHeight + gap, cw, rowHeight), 2, MotionEdge.left, _SystemTile(controller: system)),
               panel(Rect.fromLTWH(cw + gap, rowHeight + gap, cw, rowHeight), 3, MotionEdge.right, _QuickTile(controller: system)),
@@ -108,7 +97,7 @@ class HomeGrid extends StatelessWidget {
     GridBlock small(int order, Widget child) => GridBlock(minCols: 1, maxCols: 1, order: order, child: FlyIn(edge: MotionEdge.right, order: order, child: child));
     final system = this.system;
     return [
-      big(0, MotionEdge.left, _TimeTile(now: now, onTap: onOpenTime, onHold: onHoldTime)),
+      big(0, MotionEdge.left, _TimeTile(now: now)),
       small(1, _GaugeTile(kind: _Gauge.battery, controller: system)),
       small(1, _QuickCell(kind: _Quick.wifi, controller: system)),
       small(2, _GaugeTile(kind: _Gauge.ram, controller: system)),
@@ -140,23 +129,19 @@ class _TileHeader extends StatelessWidget {
   }
 }
 
-/// La hora (con su fecha). Con [onTap] se puede tocar: abre la agenda a pantalla completa.
+/// La hora (con su fecha).
 class _TimeTile extends StatelessWidget {
-  const _TimeTile({required this.now, this.onTap, this.onHold});
+  const _TimeTile({required this.now});
 
   final DateTime now;
-  final VoidCallback? onTap;
-
-  /// Mantenerla pulsada (un instante, [HomeGrid.holdTime]): abre el reloj.
-  final VoidCallback? onHold;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final body = Padding(
+    return Padding(
       padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
       child: GridTileBody(
-        header: _TileHeader('SYS::TIME', glyph: onTap == null ? null : PixelGlyphs.calendar),
+        header: const _TileHeader('SYS::TIME'),
         children: [
           FittedBox(
             fit: BoxFit.scaleDown,
@@ -169,30 +154,6 @@ class _TimeTile extends StatelessWidget {
           const SizedBox(height: 8),
           HudBar(key: const Key('home-day-bar'), value: (now.hour * 60 + now.minute) / 1440, segments: 24, height: 6),
         ],
-      ),
-    );
-    if (onTap == null && onHold == null) return body;
-    final hold = onHold;
-    return Semantics(
-      button: true,
-      label: 'Abrir la agenda: tareas, hábitos y recordatorios',
-      onLongPressHint: hold == null ? null : 'abrir el reloj',
-      child: RawGestureDetector(
-        key: const Key('home-time-tile'),
-        behavior: HitTestBehavior.opaque,
-        gestures: {
-          if (onTap != null) TapGestureRecognizer: GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(TapGestureRecognizer.new, (r) => r.onTap = onTap),
-          // casi inmediato: basta un instante, no el medio segundo de siempre
-          if (hold != null)
-            LongPressGestureRecognizer: GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
-              () => LongPressGestureRecognizer(duration: HomeGrid.holdTime),
-              (r) => r.onLongPress = () {
-                unawaited(HapticFeedback.selectionClick());
-                hold();
-              },
-            ),
-        },
-        child: body,
       ),
     );
   }

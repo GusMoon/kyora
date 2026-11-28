@@ -2,20 +2,15 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../data/installed_apps.dart';
 import '../data/nav_hint_store.dart';
-import '../data/speech_input.dart';
 import '../state/dock_controller.dart';
 import '../theme.dart';
-import '../voice/voice_assistant.dart';
-import '../voice/voice_commands.dart';
 import 'nav/app_sphere.dart';
 import 'nav/app_list.dart';
 import 'nav/function_mosaic.dart';
 import 'nav/function_ring.dart';
-import 'nav/voice_command.dart';
 import 'widgets/app_section.dart';
 import 'widgets/cut_border.dart';
 import 'widgets/focus_space.dart';
@@ -33,7 +28,6 @@ import 'widgets/tile_morph.dart';
 /// * **Hacer zoom** (dos dedos que se separan) abre las **apps del teléfono**: con CyberKyora, la **lista al estilo Niagara** con el riel
 ///   A–Z (`AppList`); si no, la esfera (`AppSphere`).
 /// * **La esquina de abajo a la derecha** (un botón invisible, `QuickAppsCorner`) abre las **8 apps rápidas** (`QuickAppsPanel`).
-/// * **Mantener dos dedos quietos** abre el **comando de voz** (`VoiceCommandPanel`: «abre WhatsApp»). También al oír «Kyra».
 ///
 /// Todo se mueve con **un solo efecto, el de Merida** (`SectionMotion`, `FlyIn`): al abrir una de las dos, el contenido se rompe con el
 /// glitch de holograma y aparece lo abierto; al elegir una sección, la ficha elegida **crece** (`TileMorph`, 480 ms) hasta llenar la pantalla
@@ -51,10 +45,6 @@ class SectionHost extends StatefulWidget {
     this.hint,
     this.canExit,
     this.dock,
-    this.speech,
-    this.voiceServices,
-    this.voiceCommands,
-    this.openSettings,
   });
 
   final List<AppSection> sections;
@@ -75,16 +65,6 @@ class SectionHost extends StatefulWidget {
   /// Las apps del teléfono para la esfera (las elegidas y todas). Sin esto el zoom no hace nada.
   final DockController? dock;
 
-  /// El reconocimiento de voz para los comandos de voz (y el aviso de «Kyra»). Sin esto, mantener dos dedos no hace nada.
-  final SpeechInput? speech;
-
-  /// Lo de la cuenta que puede usar el asistente de voz (la agenda, la música, el teléfono) y lo que está encendido. Sin esto, solo abre apps.
-  final VoiceServices? voiceServices;
-  final VoiceCommands? voiceCommands;
-
-  /// Abre la Configuración (en una ficha) desde la voz: «abre la configuración de voz».
-  final void Function(BuildContext context, String? tile)? openSettings;
-
   /// La clave de la pantalla del aparato (para las pruebas: ahí se hacen los gestos).
   static const screenKey = Key('device-screen');
 
@@ -94,18 +74,12 @@ class SectionHost extends StatefulWidget {
     state?._goToId(id);
   }
 
-  /// Abre el comando de voz (desde cualquier pantalla de dentro del `SectionHost`).
-  static void listen(BuildContext context) => context.findAncestorStateOfType<_SectionHostState>()?._listenFromAnywhere();
-
-  /// Abre la lista de todas las apps con [query] ya escrito en el buscador (p. ej. «busca la app …» por voz).
-  static void showApps(BuildContext context, {String query = ''}) => context.findAncestorStateOfType<_SectionHostState>()?._showApps(query);
-
   @override
   State<SectionHost> createState() => _SectionHostState();
 }
 
 /// Lo que se ve encima del fondo: nada (el contenido), el anillo de funciones o la esfera de apps.
-enum _Nav { none, functions, apps, voice }
+enum _Nav { none, functions, apps }
 
 class _SectionHostState extends State<SectionHost> with TickerProviderStateMixin {
   /// El cambio de sección (`SectionMotion.total`): lo que se va y lo que llega.
@@ -147,9 +121,6 @@ class _SectionHostState extends State<SectionHost> with TickerProviderStateMixin
   /// Las 8 apps rápidas están abiertas (flotan sobre el contenido, sin ocultarlo).
   bool _quick = false;
 
-  /// Lo que viene escrito en el buscador de la lista de apps al abrirla.
-  String _appsQuery = '';
-
   late bool _showHint = widget.hint != null && !widget.hint!.seen;
 
   /// El navegador de dentro de la pantalla y si tiene alguna página abierta encima de las secciones.
@@ -172,13 +143,9 @@ class _SectionHostState extends State<SectionHost> with TickerProviderStateMixin
     for (final a in widget.actions) MosaicEntry(RadialEntry(id: a.id, icon: a.icon, label: a.label, glyph: a.glyph), small: a.small),
   ];
 
-  StreamSubscription<void>? _wakes;
-
   @override
   void initState() {
     super.initState();
-    // al oír «Kyra», el comando de voz
-    _wakes = widget.speech?.wakes.listen((_) => _listenFromAnywhere());
     _anim = AnimationController(vsync: this, duration: SectionMotion.total, value: 1)..addStatusListener(_onStatus);
     _hide = AnimationController(vsync: this, duration: SectionMotion.total, value: 1);
     _overlay = AnimationController(vsync: this, duration: SectionMotion.routeIn, reverseDuration: SectionMotion.routeOut);
@@ -192,7 +159,6 @@ class _SectionHostState extends State<SectionHost> with TickerProviderStateMixin
 
   @override
   void dispose() {
-    unawaited(_wakes?.cancel());
     _anim.dispose();
     _hide.dispose();
     _overlay.dispose();
@@ -323,11 +289,6 @@ class _SectionHostState extends State<SectionHost> with TickerProviderStateMixin
   /// Cierra lo abierto: se rompe y, cuando acaba, vuelve el contenido con el glitch de entrada ([_finishClose]).
   Future<void> _closeNav() async {
     if (_nav == _Nav.none || _navClosing) return;
-    // el comando de voz no tiene salida propia: se quita y vuelve el contenido
-    if (_nav == _Nav.voice) {
-      _finishClose();
-      return;
-    }
     setState(() => _navClosing = true);
     // el anillo y la esfera (sin estilo Cyber) tienen su propia salida: avisan con `onClosed`
     if (!cyberStyle) return;
@@ -364,19 +325,7 @@ class _SectionHostState extends State<SectionHost> with TickerProviderStateMixin
 
   void _zoom(Offset at) {
     if (widget.dock == null) return;
-    _appsQuery = '';
     _openNav(_Nav.apps, at);
-  }
-
-  /// La lista de apps desde donde sea (un comando de voz): se cierra lo que hubiera encima y se abre con [query] en el buscador.
-  void _showApps(String query) {
-    if (!mounted || widget.dock == null) return;
-    if (_nav != _Nav.none) _finishClose(show: false);
-    _navigator.currentState?.popUntil((route) => route.isFirst);
-    _covered = false;
-    _quick = false;
-    _appsQuery = query;
-    _openNav(_Nav.apps, MediaQuery.sizeOf(context).center(Offset.zero));
   }
 
   void _openQuick() {
@@ -394,21 +343,6 @@ class _SectionHostState extends State<SectionHost> with TickerProviderStateMixin
     final dock = widget.dock;
     if (dock == null) return;
     unawaited(showQuickSlotChooser(context, dock, app));
-  }
-
-  void _hold(Offset at) {
-    if (widget.speech == null || widget.dock == null || !_commands.active) return;
-    _openNav(_Nav.voice, at);
-  }
-
-  /// El comando de voz desde donde sea («Kyra»): se cierra lo que hubiera abierto encima y se abre.
-  void _listenFromAnywhere() {
-    if (!mounted || widget.speech == null || widget.dock == null || _morph.isAnimating || !_commands.active) return;
-    if (_nav == _Nav.voice) return;
-    if (_nav != _Nav.none) _finishClose(show: false);
-    _navigator.currentState?.popUntil((route) => route.isFirst);
-    _covered = false;
-    _openNav(_Nav.voice, MediaQuery.sizeOf(context).center(Offset.zero));
   }
 
   /// La función de [id]: ir a la sección o hacer la acción. [tile] es el cuadro del mosaico que se tocó (en coordenadas de pantalla): la
@@ -500,67 +434,6 @@ class _SectionHostState extends State<SectionHost> with TickerProviderStateMixin
     if (from != null) unawaited(_morph.forward(from: 0));
   }
 
-  // ---- el asistente de voz ----
-
-  late final VoiceCommands _commands = widget.voiceCommands ?? VoiceCommands.memory();
-
-  KyraAssistant _assistant() => KyraAssistant(
-    commands: _commands,
-    services: widget.voiceServices ?? const VoiceServices(),
-    ui: VoiceUi(
-      apps: () => widget.dock?.alphabetical ?? const [],
-      launch: (package) async => await widget.dock?.launch(package) ?? false,
-      showApps: _showApps,
-      sections: () => [
-        for (final s in widget.sections) (id: s.id, label: s.label),
-      ],
-      openSection: _voiceSection,
-      openSettings: (tile) {
-        final open = widget.openSettings;
-        if (open == null) return;
-        _voiceCovered((context) => open(context, tile));
-      },
-      openUrl: (url) async {
-        try {
-          return await launchUrl(url, mode: LaunchMode.externalApplication);
-        } catch (_) {
-          return false;
-        }
-      },
-    ),
-  );
-
-  /// La voz abre una sección: se quita el panel y se cambia (o vuelve el contenido, si ya estaba en ella).
-  void _voiceSection(String id) {
-    final index = widget.sections.indexWhere((s) => s.id == id);
-    if (index < 0) return;
-    if (_nav != _Nav.none) _finishClose(show: index == _index);
-    _go(index);
-  }
-
-  /// La voz abre una pantalla encima (la Configuración): se quita el panel sin enseñar el contenido, que vuelve al cerrar esa pantalla.
-  void _voiceCovered(void Function(BuildContext context) run) {
-    if (_nav == _Nav.none) {
-      run(_navigator.currentContext ?? context);
-      return;
-    }
-    _overlay.value = 0;
-    _hideRun++;
-    setState(() {
-      _nav = _Nav.none;
-      _navClosing = false;
-      _awaitingCover = true;
-      _hideActive = true;
-      _hideLeaving = true;
-      _contentHidden = true;
-    });
-    final ctx = _navigator.currentContext ?? context;
-    if (ctx.mounted) run(ctx);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _awaitingCover && !(_navigator.currentState?.canPop() ?? false)) _reveal();
-    });
-  }
-
   void _pickApp(InstalledApp app) {
     unawaited(widget.dock?.launch(app.package));
     unawaited(_closeNav());
@@ -625,7 +498,6 @@ class _SectionHostState extends State<SectionHost> with TickerProviderStateMixin
               enabled: _canOpen,
               onPinch: _pinch,
               onZoom: _zoom,
-              onHold: widget.speech == null ? null : _hold,
               child: Stack(
                 fit: StackFit.expand,
                 children: [
@@ -700,7 +572,7 @@ class _SectionHostState extends State<SectionHost> with TickerProviderStateMixin
                               ? HologramReveal(
                                   animation: _overlayShown,
                                   edge: MotionEdge.right,
-                                  child: AppList(apps: dock.alphabetical, initialQuery: _appsQuery, onOpen: _pickApp, onPin: _pinApp, onClose: () => unawaited(_closeNav())),
+                                  child: AppList(apps: dock.alphabetical, onOpen: _pickApp, onPin: _pinApp, onClose: () => unawaited(_closeNav())),
                                 )
                               : AppSphere(
                                   groups: appGroups(dock.slots, dock.alphabetical),
@@ -726,18 +598,6 @@ class _SectionHostState extends State<SectionHost> with TickerProviderStateMixin
                           unawaited(showQuickAppPicker(context, dock, i));
                         },
                         onClose: () => setState(() => _quick = false),
-                      ),
-                    ),
-                  if (_nav == _Nav.voice && widget.speech != null && dock != null)
-                    Positioned.fill(
-                      child: VoiceCommandPanel(
-                        speech: widget.speech!,
-                        assistant: _assistant(),
-                        speak: _commands.spoken,
-                        // solo si sigue abierto el panel de voz (lo que pidió pudo abrir ya otra cosa, como la lista de apps)
-                        onClose: () {
-                          if (_nav == _Nav.voice) unawaited(_closeNav());
-                        },
                       ),
                     ),
                 ],

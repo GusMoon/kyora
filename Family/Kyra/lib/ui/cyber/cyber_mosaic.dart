@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter/painting.dart';
 
 import 'cyber_grid.dart';

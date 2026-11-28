@@ -1,22 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_chat/data/clock_store.dart';
 import 'package:kyora_chat/models/profile.dart';
-import 'package:kyora_chat/state/clock_controller.dart';
 import 'package:kyora_chat/state/music_controller.dart';
 import 'package:kyora_chat/theme.dart';
 import 'package:kyora_chat/ui/cyber/cyber_cell.dart';
 import 'package:kyora_chat/ui/cyber/cyber_grid.dart';
-import 'package:kyora_chat/ui/home_page.dart';
-import 'package:kyora_chat/ui/section_host.dart';
 import 'package:kyora_chat/ui/settings_page.dart';
 import 'package:kyora_chat/ui/widgets/app_backdrop.dart';
-import 'package:kyora_chat/ui/widgets/app_section.dart';
 import 'package:kyora_chat/ui/widgets/cyber_panel.dart';
 import 'package:kyora_chat/ui/widgets/flat_form.dart';
 import 'package:kyora_chat/ui/widgets/section_motion.dart';
 
-import 'clock_test.dart' show FakeAlarmScheduler;
 import 'music_test.dart' show FakeMusicBackend, FakeSaver, MemoryMusicStore;
 
 /// **CyberKyora** (ronda 2): la transición única de Merida en subsecciones y pestañas, Configuración en la retícula, mismo tono en todas
@@ -225,38 +219,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('pw-page')), findsNothing);
       expect(find.byKey(const Key('settings-page')), findsOneWidget);
-    });
-  });
-
-  group('mantener pulsada la hora abre el reloj', () {
-    testWidgets('basta un instante (≈120 ms); un toque no lo abre', (tester) async {
-      screen(tester, const Size(400, 850));
-      final store = MemoryClockStore();
-      final alarms = AlarmController(store, FakeAlarmScheduler());
-      final sw = StopwatchController(store);
-      addTearDown(alarms.dispose);
-      addTearDown(sw.dispose);
-      await tester.pumpWidget(MaterialApp(
-        theme: buildTheme(),
-        builder: (context, child) => AppBackdrop(child: child!),
-        home: SectionHost(
-          sections: [
-            AppSection(id: 'home', icon: Icons.home_outlined, label: 'Inicio', builder: (_) => HomePage(alarms: alarms, stopwatch: sw, now: () => DateTime(2026, 11, 9, 9, 30))),
-            // el Reloj no está en el menú de funciones: solo se llega a él con la hora
-            AppSection(id: 'clock', icon: Icons.alarm_outlined, label: 'Reloj', inMenu: false, builder: (_) => const Center(child: Text('RELOJ', key: Key('clock-section')))),
-          ],
-        ),
-      ));
-      await tester.pumpAndSettle();
-      final tile = find.byKey(const Key('home-time-tile'));
-      await tester.tap(tile);
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('clock-section')), findsNothing);
-      final gesture = await tester.startGesture(tester.getCenter(tile));
-      await tester.pump(const Duration(milliseconds: 130));
-      await gesture.up();
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('clock-section')), findsOneWidget);
     });
   });
 

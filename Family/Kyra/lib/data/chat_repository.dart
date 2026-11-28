@@ -4,34 +4,23 @@ import 'dart:typed_data';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config.dart';
-import '../models/event.dart';
-import '../models/finance.dart';
-import '../models/habit.dart';
-import '../models/improvement.dart';
 import '../models/message.dart';
 import '../models/presence.dart';
 import '../models/profile.dart';
-import '../models/reminder.dart';
-import '../models/task.dart';
 import '../models/track.dart';
 import 'account_backend.dart';
 import 'admin_backend.dart';
 import 'chat_backend.dart';
-import 'direct_backend.dart';
 import 'cloud_files.dart';
 import 'server_stats.dart';
-import 'habit_backend.dart';
-import 'improvement_backend.dart';
 import 'music_backend.dart';
 import 'password_vault.dart';
-import 'sync_rows.dart';
-import 'task_backend.dart';
 
 /// El chat sobre Supabase: el mismo contrato que usa la PC (Server/supabase/endpoints.md). Sesión con correo y contraseña,
 /// funciones RPC para enviar y leer, Storage para los archivos y Realtime para lo que llega al instante. También sirve la
-/// música (las canciones que la PC manda con «Descargar»: `music_tracks` y sus MP3 en el mismo bucket) y las cuentas:
-/// el administrador (tú) y los pasantes, que se registran solos. Y las tareas (`tasks`, `tags`, `task_tags`).
-class ChatRepository implements ChatBackend, MusicBackend, AccountBackend, AdminBackend, DirectBackend, TaskBackend, HabitBackend, LiveBackend, ServerBackend, CloudBackend {
+/// música (las canciones que la PC manda con «Descargar»: `music_tracks` y sus MP3 en el mismo bucket), las cuentas, la nube y la bóveda
+/// de contraseñas.
+class ChatRepository implements ChatBackend, MusicBackend, AccountBackend, AdminBackend, ServerBackend, CloudBackend {
   ChatRepository(this._client);
 
   final SupabaseClient _client;
@@ -119,108 +108,6 @@ class ChatRepository implements ChatBackend, MusicBackend, AccountBackend, Admin
   Future<void> removeAccount(String userId) async {
     await _adminCall({'action': 'remove', 'user_id': userId});
   }
-
-  // ---------- chat privado 1 a 1 (§19) ----------
-
-  List<Map<String, dynamic>> _rows(Object? data) => [for (final item in (data as List<dynamic>? ?? const [])) Map<String, dynamic>.from(item as Map)];
-
-  @override
-  Future<List<ChatUser>> directory() async => [for (final r in _rows(await _guard(() => _client.rpc('dm_directory')))) ChatUser.fromJson(r)];
-
-  @override
-  Future<DirectThread> openThread(String userId) async {
-    final data = await _guard(() => _client.rpc('dm_open_thread', params: {'p_user': userId}));
-    return DirectThread.fromJson(Map<String, dynamic>.from(data as Map));
-  }
-
-  @override
-  Future<List<DirectThread>> listThreads() async => [for (final r in _rows(await _guard(() => _client.rpc('dm_list_threads')))) DirectThread.fromJson(r)];
-
-  @override
-  Future<List<DirectMessage>> listDirectMessages(String threadId, {DateTime? before, DateTime? after, int limit = 100}) async {
-    final data = await _guard(() => _client.rpc('dm_list_messages', params: {
-          'p_thread': threadId,
-          'p_before': before?.toUtc().toIso8601String(),
-          'p_after': after?.toUtc().toIso8601String(),
-          'p_limit': limit,
-        }));
-    return [for (final r in _rows(data)) DirectMessage.fromJson(r)];
-  }
-
-  @override
-  Future<DirectMessage> sendDirect({required String id, required String threadId, required String body, required DateTime sentAt, required String device}) async {
-    final data = await _guard(() => _client.rpc('dm_send', params: {
-          'p_id': id,
-          'p_thread': threadId,
-          'p_body': body,
-          'p_sent_at': sentAt.toUtc().toIso8601String(),
-          'p_device': device,
-        }));
-    return DirectMessage.fromJson(Map<String, dynamic>.from(data as Map));
-  }
-
-  @override
-  Future<void> hideMessage(String id) async => _guard(() => _client.rpc('dm_hide_message', params: {'p_id': id}));
-
-  @override
-  Future<void> clearThread(String threadId) async => _guard(() => _client.rpc('dm_clear_thread', params: {'p_thread': threadId}));
-
-  @override
-  Future<void> markRead(String threadId) async => _guard(() => _client.rpc('dm_mark_read', params: {'p_thread': threadId}));
-
-  @override
-  Stream<DirectSignal> directSignals() {
-    late final StreamController<DirectSignal> controller;
-    RealtimeChannel? channel;
-    controller = StreamController<DirectSignal>(
-      onListen: () {
-        final created = _client.channel('kyra-dm-${DateTime.now().microsecondsSinceEpoch}');
-        created.onPostgresChanges(
-          event: PostgresChangeEvent.all,
-          schema: 'public',
-          table: 'dm_messages',
-          callback: (payload) {
-            final row = payload.eventType == PostgresChangeEvent.delete ? payload.oldRecord : payload.newRecord;
-            controller.add(DirectSignal(
-              payload.eventType == PostgresChangeEvent.delete ? SignalKind.deleted : SignalKind.changed,
-              messageId: row['id'] as String?,
-              threadId: row['thread_id'] as String?,
-              senderId: row['sender_id'] as String?,
-              body: payload.eventType == PostgresChangeEvent.insert ? row['body'] as String? : null,
-            ));
-          },
-        );
-        created.subscribe((status, error) {
-          if (controller.isClosed) return;
-          if (status == RealtimeSubscribeStatus.subscribed) {
-            controller.add(const DirectSignal(SignalKind.connected));
-          } else if (status == RealtimeSubscribeStatus.channelError || status == RealtimeSubscribeStatus.timedOut || status == RealtimeSubscribeStatus.closed) {
-            controller.add(const DirectSignal(SignalKind.disconnected));
-          }
-        });
-        channel = created;
-      },
-      onCancel: () async {
-        final current = channel;
-        channel = null;
-        if (current != null) await _client.removeChannel(current);
-      },
-    );
-    return controller.stream;
-  }
-
-  @override
-  Future<List<AdminThread>> adminThreads() async => [for (final r in _rows(await _guard(() => _client.rpc('dm_admin_threads')))) AdminThread.fromJson(r)];
-
-  @override
-  Future<List<DirectMessage>> adminMessages(String threadId) async =>
-      [for (final r in _rows(await _guard(() => _client.rpc('dm_admin_messages', params: {'p_thread': threadId})))) DirectMessage.fromJson(r)];
-
-  @override
-  Future<void> adminDeleteMessage(String id) async => _guard(() => _client.rpc('dm_admin_delete_message', params: {'p_id': id}));
-
-  @override
-  Future<void> adminDeleteThread(String threadId) async => _guard(() => _client.rpc('dm_admin_delete_thread', params: {'p_thread': threadId}));
 
   // ---------- mensajes ----------
 
@@ -341,10 +228,9 @@ class ChatRepository implements ChatBackend, MusicBackend, AccountBackend, Admin
     return controller.stream;
   }
 
-  // ---------- tareas ----------
+  // ---------- subir filas ----------
 
   static const _pushChunk = 200;
-  static const _pullPage = 500;
 
   /// Sube filas por tandas: repetir una subida no duplica nada (`upsert` por su clave).
   Future<void> _upsert(String table, List<Map<String, Object?>> rows, String onConflict) async {
@@ -354,55 +240,7 @@ class ChatRepository implements ChatBackend, MusicBackend, AccountBackend, Admin
     }
   }
 
-  /// Las filas de una tabla que cambiaron después de `since` (`synced_at`), por páginas.
-  Future<List<Map<String, Object?>>> _readSince(String table, String? since) async {
-    final all = <Map<String, Object?>>[];
-    var cursor = since;
-    while (true) {
-      final base = _client.from(table).select();
-      final rows = await _guard(() => (cursor == null ? base : base.gt('synced_at', cursor)).order('synced_at', ascending: true).limit(_pullPage));
-      all.addAll([for (final r in rows) Map<String, Object?>.from(r)]);
-      if (rows.length < _pullPage) return all;
-      cursor = DateTime.parse(rows.last['synced_at'] as String).toUtc().toIso8601String();
-    }
-  }
-
-  @override
-  Future<void> push(TaskData changes) async {
-    // las subtareas después de sus tareas (la clave ajena las pide ya guardadas)
-    final tasks = [...changes.tasks]..sort((a, b) => (a.parentId == null ? 0 : 1).compareTo(b.parentId == null ? 0 : 1));
-    await _upsert('tags', [for (final t in changes.tags) t.toJson()], 'id');
-    await _upsert('tasks', [for (final t in tasks) t.toJson()], 'id');
-    await _upsert('task_tags', [for (final l in changes.links) l.toJson()], 'task_id,tag_id');
-  }
-
-  @override
-  Future<TaskData> pull({String? tasksSince, String? tagsSince, String? linksSince}) async {
-    return TaskData(
-      tags: [for (final r in await _readSince('tags', tagsSince)) Tag.fromJson(r)],
-      tasks: [for (final r in await _readSince('tasks', tasksSince)) TaskItem.fromJson(r)],
-      links: [for (final r in await _readSince('task_tags', linksSince)) TaskTag.fromJson(r)],
-    );
-  }
-
-  // ---------- hábitos ----------
-
-  @override
-  Future<void> pushHabits(HabitData changes) async {
-    // las marcas después de sus hábitos (la clave ajena los pide ya guardados)
-    await _upsert('habits', [for (final h in changes.habits) h.toJson()], 'id');
-    await _upsert('habit_checks', [for (final c in changes.checks) c.toJson()], 'habit_id,day');
-  }
-
-  @override
-  Future<HabitData> pullHabits({String? habitsSince, String? checksSince}) async {
-    return HabitData(
-      habits: [for (final r in await _readSince('habits', habitsSince)) Habit.fromJson(r)],
-      checks: [for (final r in await _readSince('habit_checks', checksSince)) HabitCheck.fromJson(r)],
-    );
-  }
-
-  // ---------- el servidor y la nube (lo mismo que ve Merida) ----------
+  // ---------- el servidor y la nube ----------
 
   @override
   Future<ServerStats> serverStats() async => parseStats(await _guard(() => _client.rpc('server_stats')));
@@ -479,53 +317,12 @@ class ChatRepository implements ChatBackend, MusicBackend, AccountBackend, Admin
     return const CloudDeleteResult();
   }
 
-  // ---------- recordatorios y eventos (las mismas tablas que la web) ----------
+  // ---------- contraseñas ----------
 
-  /// Los recordatorios (`reminders`) en Supabase.
-  RowBackend<Reminder> get reminderBackend => _SupabaseRows<Reminder>(this, 'reminders', Reminder.fromJson, (r) => r.toJson());
-
-  /// Los eventos del calendario (`events`) en Supabase.
-  RowBackend<CalendarEvent> get eventBackend => _SupabaseRows<CalendarEvent>(this, 'events', CalendarEvent.fromJson, (e) => e.toJson());
-
-  /// Las categorías de las finanzas (`finance_categories`) en Supabase.
-  RowBackend<FinanceCategory> get financeCategoryBackend =>
-      _SupabaseRows<FinanceCategory>(this, 'finance_categories', FinanceCategory.fromJson, (c) => c.toJson());
-
-  /// Los movimientos de las finanzas (`finance_entries`) en Supabase.
-  RowBackend<FinanceEntry> get financeEntryBackend => _SupabaseRows<FinanceEntry>(this, 'finance_entries', FinanceEntry.fromJson, (e) => e.toJson());
-
-  /// La bóveda de contraseñas (`vault_meta` y `vault_entries`) en Supabase: la misma que usa Merida.
+  /// La bóveda de contraseñas (`vault_meta` y `vault_entries`) en Supabase.
   PasswordBackend get passwordBackend => _SupabasePasswords(this);
 
-  /// Las mejoras pendientes (`feature_requests`) en Supabase: las mismas que usa Merida.
-  ImprovementBackend get improvementBackend => _SupabaseImprovements(this);
-
   // ---------- tiempo real ----------
-
-  /// Emite cada vez que cambia algo en esas tablas (y al conectarse), para ponerse al día sin esperar al siguiente reintento.
-  @override
-  Stream<void> changes(List<String> tables) {
-    late final StreamController<void> controller;
-    RealtimeChannel? channel;
-    controller = StreamController<void>(
-      onListen: () {
-        final created = _client.channel('kyora-agenda-${DateTime.now().microsecondsSinceEpoch}');
-        for (final table in tables) {
-          created.onPostgresChanges(event: PostgresChangeEvent.all, schema: 'public', table: table, callback: (_) => controller.add(null));
-        }
-        created.subscribe((status, error) {
-          if (!controller.isClosed && status == RealtimeSubscribeStatus.subscribed) controller.add(null);
-        });
-        channel = created;
-      },
-      onCancel: () async {
-        final current = channel;
-        channel = null;
-        if (current != null) await _client.removeChannel(current);
-      },
-    );
-    return controller.stream;
-  }
 
   @override
   Stream<BackendSignal> signals(String conversationId) {
@@ -585,22 +382,6 @@ class ChatRepository implements ChatBackend, MusicBackend, AccountBackend, Admin
   }
 }
 
-/// Una tabla de filas sincronizadas (recordatorios, eventos) sobre el mismo repositorio: sube por tandas con `upsert` y baja por `synced_at`.
-class _SupabaseRows<T extends SyncRow> implements RowBackend<T> {
-  _SupabaseRows(this._repo, this._table, this._read, this._write);
-
-  final ChatRepository _repo;
-  final String _table;
-  final T Function(Map<String, Object?> json) _read;
-  final Map<String, Object?> Function(T row) _write;
-
-  @override
-  Future<void> push(List<T> rows) => _repo._upsert(_table, [for (final r in rows) _write(r)], 'id');
-
-  @override
-  Future<List<T>> pull(String? since) async => [for (final r in await _repo._readSince(_table, since)) _read(r)];
-}
-
 ChatException explainAuth(AuthException e) {
   final code = e.code ?? '';
   final text = e.message.toLowerCase();
@@ -639,15 +420,6 @@ ChatException explainPostgrest(PostgrestException e) {
   if (missingFunction) {
     return ChatException('Falta crear la base de datos: ejecuta Server/supabase/schema.sql en Supabase.', code: code);
   }
-  if ((code == 'PGRST205' || code == '42P01') && RegExp(r'\b(tasks|tags|task_tags)\b').hasMatch(text)) {
-    return ChatException('Falta la parte de tareas: vuelve a ejecutar Server/supabase/schema.sql en Supabase.', code: code);
-  }
-  if ((code == 'PGRST205' || code == '42P01') && text.contains('finance_')) {
-    return ChatException('Falta la parte de finanzas: vuelve a ejecutar Server/supabase/schema.sql en Supabase.', code: code);
-  }
-  if ((code == 'PGRST205' || code == '42P01') && text.contains('feature_requests')) {
-    return ChatException('Falta la parte de mejoras: vuelve a ejecutar Server/supabase/schema.sql en Supabase.', code: code);
-  }
   if ((code == 'PGRST205' || code == '42P01') && text.contains('vault_')) {
     return ChatException('Falta la parte de contraseñas: vuelve a ejecutar Server/supabase/schema.sql en Supabase.', code: code);
   }
@@ -660,14 +432,8 @@ ChatException explainPostgrest(PostgrestException e) {
   if (text.contains('code_invalid')) return ChatException('Ese código no es correcto.', code: 'code_invalid');
   if (text.contains('code_expired')) return ChatException('El código caducó: pídele otro al administrador.', code: 'code_expired');
   if (text.contains('code_locked')) return ChatException('Demasiados intentos con el código: pídele otro al administrador.', code: 'code_locked');
-  if (text.contains('dm_') && (code == 'PGRST202' || code == '42883')) {
-    return ChatException('Falta el chat privado en el servidor: vuelve a ejecutar Server/supabase/schema.sql en Supabase.', code: code);
-  }
-  if (text.contains('not_verified')) return ChatException('Tu cuenta aún no está verificada: escribe tu código de 6 dígitos en Ajustes.', code: 'not_verified');
-  if (text.contains('not_participant')) return ChatException('Esa conversación no es tuya.', code: 'not_participant');
   if (text.contains('user_not_found')) return ChatException('Esa persona ya no está disponible.', code: 'user_not_found');
   if (text.contains('admin_only')) return ChatException('Solo el administrador puede hacer eso.', code: 'admin_only');
-  if (text.contains('not_family_member')) return ChatException('Tu cuenta aún no está verificada: escribe tu código de 6 dígitos en Ajustes.', code: 'not_verified');
   if (text.contains('empty_message')) return ChatException('El mensaje está vacío.', code: code);
   if (text.contains('message_id_taken')) return ChatException('Ese mensaje ya existe en otra cuenta.', code: code);
   if (text.contains('unknown_track')) return ChatException('Esa canción ya no está en Supabase.', code: code);
@@ -716,29 +482,6 @@ class _SupabasePasswords implements PasswordBackend {
   Future<void> deleteRow(String id, DateTime at) async {
     final iso = at.toUtc().toIso8601String();
     await _repo._guard(() => _repo._client.from('vault_entries').update({'deleted_at': iso, 'updated_at': iso}).eq('id', id));
-  }
-}
-
-/// Las mejoras pendientes sobre el mismo repositorio: leer, anotar (`upsert` por su id) y terminar (borrar de verdad).
-class _SupabaseImprovements implements ImprovementBackend {
-  _SupabaseImprovements(this._repo);
-
-  final ChatRepository _repo;
-
-  @override
-  Future<List<Improvement>> list() async {
-    final rows = await _repo._guard(
-      () => _repo._client.from('feature_requests').select('id,section,functions,description,created_at').order('created_at', ascending: false).limit(500),
-    );
-    return [for (final r in rows) Improvement.fromJson(Map<String, Object?>.from(r))];
-  }
-
-  @override
-  Future<void> add(Improvement item) => _repo._upsert('feature_requests', [item.toJson()], 'id');
-
-  @override
-  Future<void> finish(String id) async {
-    await _repo._guard(() => _repo._client.from('feature_requests').delete().eq('id', id));
   }
 }
 

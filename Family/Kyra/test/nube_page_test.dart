@@ -17,7 +17,7 @@ import 'auth_gate_test.dart' show FakeAccount;
 import 'fake_backend.dart';
 import 'fake_nube.dart';
 import 'music_test.dart' show FakeMusicBackend, MemoryMusicStore, FakeSaver;
-import 'reminders_test.dart' show FakeScheduler;
+import 'fake_notifier.dart';
 
 /// La sección Nube: las pestañas, lo que dice sin sesión, los archivos del servidor y lo que ocupa tu proyecto de Supabase.
 void main() {
@@ -25,7 +25,7 @@ void main() {
   late FakeServerBackend serverBackend;
   late FakeCloudBackend cloudBackend;
   late MemoryServerStore serverStore;
-  late FakeScheduler scheduler;
+  late FakeNotifier notifier;
   late ServerController server;
   late CloudController cloud;
   late VaultController vault;
@@ -40,8 +40,8 @@ void main() {
       cloudFile('3', 'cancion.mp3', mime: 'audio/mpeg', size: 5 * mb, source: CloudSource.music, from: 'para ti', at: DateTime.utc(2026, 11, 10, 12)),
     ]);
     serverStore = MemoryServerStore();
-    scheduler = FakeScheduler();
-    server = ServerController(serverBackend, serverStore, scheduler: scheduler, now: () => now, every: const Duration(hours: 5));
+    notifier = FakeNotifier();
+    server = ServerController(serverBackend, serverStore, notifier: notifier, now: () => now, every: const Duration(hours: 5));
     cloud = CloudController(cloudBackend);
     vault = VaultController(FakeVaultSource(), MemoryVaultStore());
     chat = FakeBackend();
@@ -291,15 +291,15 @@ void main() {
 
     testWidgets('lo notifica una vez, con el texto de la advertencia', (tester) async {
       await open(tester, signedIn());
-      expect(scheduler.shown.length, 1);
-      expect(scheduler.shown.values.single.$2, contains('84 %'));
+      expect(notifier.shown.length, 1);
+      expect(notifier.shown.values.single.$2, contains('84 %'));
     });
 
     testWidgets('por debajo del 80 % no hay advertencia y las barras van del color normal', (tester) async {
       serverBackend.stats = statsOf(100, 100);
       await open(tester, signedIn());
       expect(find.byKey(const Key('srv-warn')), findsNothing);
-      expect(scheduler.shown, isEmpty);
+      expect(notifier.shown, isEmpty);
       expect(tester.widget<ColoredBox>(find.byKey(const Key('srv-bar-db'))).color, KyoraColors.classic().accent);
     });
 

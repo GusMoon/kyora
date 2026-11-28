@@ -59,7 +59,7 @@ class ZoomTracker {
 }
 
 /// Mira, sin quitarle los toques a nadie (solo escucha), los gestos de navegación de **dos dedos** sobre [child]: juntarlos ([onPinch]: las
-/// funciones), separarlos ([onZoom]: las apps) y **dejarlos quietos** un momento ([onHold]: los comandos de voz). Cada gesto avisa una sola
+/// funciones), separarlos ([onZoom]: las apps) y **dejarlos quietos** un momento ([onHold]). Cada gesto avisa una sola
 /// vez por toque; con tres dedos o más no se mira nada. Con [enabled] en `false` no hace nada.
 class NavGestureDetector extends StatefulWidget {
   const NavGestureDetector({super.key, required this.child, this.onPinch, this.onZoom, this.onHold, this.enabled = true});

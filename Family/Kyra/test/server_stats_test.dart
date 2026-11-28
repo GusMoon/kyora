@@ -11,7 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import 'fake_nube.dart';
-import 'reminders_test.dart' show FakeScheduler;
+import 'fake_notifier.dart';
 
 /// Lo mismo que prueba Merida (`tests/server.test.ts`): los límites del plan gratuito, el 80 %, el formato, el aviso de una vez al día y la
 /// lectura de lo que devuelve `server_stats()`.
@@ -149,15 +149,15 @@ void main() {
   group('el controlador del servidor', () {
     late FakeServerBackend backend;
     late MemoryServerStore store;
-    late FakeScheduler scheduler;
+    late FakeNotifier notifier;
     var now = DateTime.utc(2026, 11, 13, 10);
 
-    ServerController make() => ServerController(backend, store, scheduler: scheduler, now: () => now, every: const Duration(hours: 5));
+    ServerController make() => ServerController(backend, store, notifier: notifier, now: () => now, every: const Duration(hours: 5));
 
     setUp(() {
       backend = FakeServerBackend(statsOf(420, 300));
       store = MemoryServerStore();
-      scheduler = FakeScheduler();
+      notifier = FakeNotifier();
       now = DateTime.utc(2026, 11, 13, 10);
     });
 
@@ -176,17 +176,17 @@ void main() {
       final c = make();
       addTearDown(c.dispose);
       await c.measure();
-      expect(scheduler.shown.length, 1);
-      final (title, body) = scheduler.shown.values.single;
+      expect(notifier.shown.length, 1);
+      final (title, body) = notifier.shown.values.single;
       expect(title, contains('llenando'));
       expect(body, contains('84 %'));
       await c.measure();
-      expect(scheduler.shown.length, 1);
-      expect(scheduler.permissionAsks, 1); // el permiso se pide una vez, antes del primer aviso
-      scheduler.shown.clear();
+      expect(notifier.shown.length, 1);
+      expect(notifier.permissionAsks, 1); // el permiso se pide una vez, antes del primer aviso
+      notifier.shown.clear();
       now = now.add(const Duration(hours: 25));
       await c.measure();
-      expect(scheduler.shown.length, 1);
+      expect(notifier.shown.length, 1);
     });
 
     test('cada límite avisa por separado, con su propio número de notificación', () async {
@@ -194,7 +194,7 @@ void main() {
       final c = make();
       addTearDown(c.dispose);
       await c.measure();
-      expect(scheduler.shown.keys.toSet(), {ServerController.notifIdBase, ServerController.notifIdBase + 1});
+      expect(notifier.shown.keys.toSet(), {ServerController.notifIdBase, ServerController.notifIdBase + 1});
     });
 
     test('por debajo del 80 % no avisa; y si baja y vuelve a subir, avisa otra vez', () async {
@@ -202,29 +202,29 @@ void main() {
       final c = make();
       addTearDown(c.dispose);
       await c.measure();
-      expect(scheduler.shown, isEmpty);
+      expect(notifier.shown, isEmpty);
       expect(c.warnings, isEmpty);
       backend.stats = statsOf(450, 100);
       await c.measure();
-      expect(scheduler.shown.length, 1);
+      expect(notifier.shown.length, 1);
       backend.stats = statsOf(100, 100); // se liberó espacio: el aviso se olvida
       await c.measure();
       expect(await store.loadWarned(), isEmpty);
-      scheduler.shown.clear();
+      notifier.shown.clear();
       backend.stats = statsOf(450, 100);
       await c.measure();
-      expect(scheduler.shown.length, 1); // sin esperar a que pase el día
+      expect(notifier.shown.length, 1); // sin esperar a que pase el día
     });
 
     test('lo avisado se recuerda aunque se reabra la app', () async {
       final a = make();
       await a.measure();
       a.dispose();
-      scheduler.shown.clear();
+      notifier.shown.clear();
       final b = make();
       addTearDown(b.dispose);
       await b.measure();
-      expect(scheduler.shown, isEmpty);
+      expect(notifier.shown, isEmpty);
     });
 
     test('cambiar los límites se guarda y vuelve a comprobar: con otro plan ya no está cerca', () async {
@@ -267,7 +267,7 @@ void main() {
     });
 
     test('sin notificaciones el aviso sigue saliendo dentro de la app', () async {
-      scheduler.failSchedule = true;
+      notifier.failShow = true;
       final c = make();
       addTearDown(c.dispose);
       await c.measure();
@@ -276,7 +276,7 @@ void main() {
     });
 
     test('mide solo cada cierto tiempo', () async {
-      final c = ServerController(backend, store, scheduler: scheduler, now: () => now, every: const Duration(milliseconds: 20));
+      final c = ServerController(backend, store, notifier: notifier, now: () => now, every: const Duration(milliseconds: 20));
       addTearDown(c.dispose);
       await c.start();
       await Future<void>.delayed(const Duration(milliseconds: 90));
