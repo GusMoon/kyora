@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../theme.dart';
-import '../hud/hud_frame.dart';
-import '../hud/hud_tokens.dart';
 import '../widgets/hack_text.dart';
 import '../widgets/pixel_glyph.dart';
 import 'cyber_occupancy.dart';

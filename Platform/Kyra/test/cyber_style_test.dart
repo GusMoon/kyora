@@ -1,5 +1,3 @@
-import 'dart:ui' show PictureRecorder;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kyora_chat/data/system_info.dart';
@@ -17,7 +15,6 @@ import 'package:kyora_chat/ui/cyber/cyber_gauge.dart';
 import 'package:kyora_chat/ui/cyber/cyber_grid.dart';
 import 'package:kyora_chat/ui/cyber/cyber_occupancy.dart';
 import 'package:kyora_chat/ui/hud/hud_backdrop.dart';
-import 'package:kyora_chat/ui/hud/hud_frame.dart';
 import 'package:kyora_chat/ui/home_page.dart';
 import 'package:kyora_chat/ui/widgets/app_backdrop.dart';
 import 'package:kyora_chat/ui/widgets/cyber_panel.dart';
@@ -77,20 +74,6 @@ void main() {
       }
       expect(grid.area(800), const Rect.fromLTWH(16, 14, 368, 736));
     });
-
-    test('cada cuadro tiene su exposición, siempre la misma para el mismo fondo y otra para otro fondo', () {
-      final a = [for (var i = 0; i < 40; i++) CyberTiles.dimOf(7, i % 4, i ~/ 4)];
-      final again = [for (var i = 0; i < 40; i++) CyberTiles.dimOf(7, i % 4, i ~/ 4)];
-      final other = [for (var i = 0; i < 40; i++) CyberTiles.dimOf(8, i % 4, i ~/ 4)];
-      expect(a, again);
-      expect(a, isNot(other));
-      for (final d in a) {
-        expect(d, inInclusiveRange(CyberTiles.minDim, CyberTiles.maxDim));
-      }
-      expect(a.toSet().length, greaterThan(20)); // varían de verdad
-      // más oscuro que el oscurecido de siempre: lo de encima se lee
-      expect(a.reduce((x, y) => x + y) / a.length, greaterThan(kBackdropDim));
-    });
   });
 
   group('el fondo de puntos (ronda 19)', () {
@@ -114,38 +97,13 @@ void main() {
       }
     });
 
-    test('cada cuadro con su tono: ~20 % lleva textura (las cinco clases), siempre la misma, y nunca los de blanco y negro', () {
-      final kinds = <int, int>{};
-      var textured = 0;
-      const total = 4 * 100;
-      for (var row = 0; row < 100; row++) {
-        for (var col = 0; col < 4; col++) {
-          final k = CyberTiles.textureOf(7, col, row, 4);
-          expect(k, CyberTiles.textureOf(7, col, row, 4));
-          if (CyberTiles.featured(7, col, row, 4)) expect(k, isNull);
-          if (k != null) {
-            textured++;
-            kinds[k] = (kinds[k] ?? 0) + 1;
-          }
-        }
-      }
-      expect(textured / total, inInclusiveRange(0.12, 0.28));
-      expect(kinds.keys.toSet(), {0, 1, 2, 3, 4});
-      expect(CyberTiles.textureAlpha, lessThanOrEqualTo(0.06)); // muy tenue
-    });
-
     test('el fondo es más oscuro que antes pero se ve: el base está entre 0,6 y 0,75', () {
       expect(kCyberDim, inInclusiveRange(0.6, 0.75));
-      expect(CyberTiles.minDim, lessThan(kCyberDim));
-      expect(CyberTiles.maxDim, greaterThan(kCyberDim));
     });
 
-    test('los componentes se funden con el fondo: sin velo y su contorno son cuatro puntitos', () {
+    test('los componentes se funden con el fondo: sin velo', () {
       expect(CyberCell.defaultVeil, 0);
       expect(cyberBarDecoration(), const BoxDecoration());
-      final recorder = PictureRecorder();
-      paintCornerDots(Canvas(recorder), const Rect.fromLTWH(0, 0, 100, 100), color: Colors.white);
-      expect(recorder.endRecording(), isNotNull);
     });
   });
 

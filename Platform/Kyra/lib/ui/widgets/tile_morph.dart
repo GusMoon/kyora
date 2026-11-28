@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
-import '../../theme.dart';
 import '../cyber/cyber_occupancy.dart';
 import 'section_motion.dart';
 
