@@ -9,11 +9,10 @@ import '../models/track.dart';
 
 enum TrackState { pending, saving, saved, failed }
 
-/// La música que llega de la PC: la lista de canciones, cuáles ya están en el teléfono y su guardado.
+/// La música que llega de la PC: la lista de canciones (las **Enviadas**), cuáles ya están en el teléfono y su guardado.
 ///
-/// Con la app abierta escucha a Supabase (Realtime): cuando la PC sube una canción nueva y `auto` está encendido, la baja y la
-/// deja en la carpeta elegida sin que hagas nada. Las canciones anteriores a la primera vez que se abrió la app (o a
-/// encender `auto`) quedan pendientes: se guardan a mano, una por una o todas juntas.
+/// Con la app abierta escucha a Supabase (Realtime) para tener la lista al día. Las canciones **no se guardan solas**: esperan en el
+/// servidor hasta que las mueves a un álbum ([moveToAlbum]), que las baja a esa carpeta del teléfono y las borra del servidor.
 class MusicController extends ChangeNotifier {
   MusicController(this._backend, this._store, this._saver);
 
@@ -30,7 +29,6 @@ class MusicController extends ChangeNotifier {
   final Set<String> _saving = {};
   final Set<String> _confirming = {};
   final Map<String, String> _failed = {};
-  DateTime? _autoSince;
   StreamSubscription<void>? _changes;
   bool _refreshing = false;
   bool _disposed = false;
@@ -43,7 +41,6 @@ class MusicController extends ChangeNotifier {
   Future<void> start({bool remote = true}) async {
     settings = await _store.loadSettings();
     _saved.addAll(await _store.loadSaved());
-    _autoSince = await _store.autoSince();
     if (remote) {
       await connect();
     } else {
@@ -102,15 +99,40 @@ class MusicController extends ChangeNotifier {
       loading = false;
       _tell();
     }
-    if (settings.auto && error == null) await _saveNew();
   }
 
-  Future<void> _saveNew() async {
-    final since = _autoSince;
-    for (final track in tracks) {
-      if (_disposed) return;
-      final fresh = since == null || !track.createdAt.isBefore(since);
-      if (fresh && stateOf(track) == TrackState.pending) await save(track, quiet: true);
+  /// **Mover a un álbum** una canción enviada: la baja, la guarda dentro de la carpeta del álbum (en el teléfono) y solo entonces la borra
+  /// del servidor (si la cuenta no puede borrarla, la marca como recibida). Si no se puede bajar o guardar, **no se borra nada**. Devuelve
+  /// el aviso para la persona.
+  Future<String> moveToAlbum(Track track, LocalFolder album) async {
+    if (_saving.contains(track.id)) return 'Ya se está guardando.';
+    final tree = settings.treeUri;
+    if (tree == null || tree.isEmpty) return 'Primero elige la carpeta de tu música.';
+    _saving.add(track.id);
+    _failed.remove(track.id);
+    _tell();
+    try {
+      final bytes = await _backend.downloadTrack(track.storagePath);
+      await _saver.save(fileName: track.fileName, bytes: bytes, base: settings.base, folder: settings.folder, treeUri: tree, dirUri: album.uri);
+      _saved.add(track.id);
+      await _store.markSaved(track.id);
+    } on ChatException catch (e) {
+      _failed[track.id] = e.message;
+      return e.message;
+    } on TrackSaveException catch (e) {
+      _failed[track.id] = e.message;
+      return e.message;
+    } finally {
+      _saving.remove(track.id);
+      _tell();
+    }
+    try {
+      final removed = await _backend.deleteTrack(track);
+      tracks = [for (final t in tracks) if (t.id != track.id) t];
+      _tell();
+      return removed ? 'Movida a «${album.name}» y borrada del servidor.' : 'Movida a «${album.name}» (el servidor no dejó borrarla: quedó como recibida).';
+    } on ChatException catch (e) {
+      return 'Movida a «${album.name}», pero no se pudo borrar del servidor: ${e.message}';
     }
   }
 
@@ -191,12 +213,9 @@ class MusicController extends ChangeNotifier {
   Future<PickedFolder?> pickFolder() => _saver.pickFolder();
 
   Future<void> updateSettings(MusicSettings next) async {
-    final turnedOn = next.auto && !settings.auto;
     settings = next;
     await _store.saveSettings(next);
-    if (turnedOn) _autoSince = DateTime.now().toUtc(); // encender «guardar solas»: cuenta desde ahora, no toda la biblioteca
     _tell();
-    if (turnedOn && error == null) await _saveNew();
   }
 
   void _tell() {

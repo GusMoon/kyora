@@ -11,6 +11,7 @@ import '../holo/holo_icons.dart';
 import '../holo/holo_menu.dart';
 import '../holo/holo_panel.dart';
 import '../server/file_navigator.dart' show confirmHolo;
+import '../widgets/hack_text.dart';
 
 /// Las letras de los días (lunes primero).
 const weekdayLetters = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
@@ -59,7 +60,7 @@ class _PaneHeader extends StatelessWidget {
     final c = context.colors;
     return Row(
       children: [
-        Text(title, style: Holo.label(size: 13, color: c.ink)),
+        HackText(title, style: Holo.label(size: 13, color: c.ink)),
         const SizedBox(width: 10),
         Expanded(child: Text(info, maxLines: 1, overflow: TextOverflow.ellipsis, style: Holo.mono(size: 11.5, color: c.dim))),
         ?extra,
@@ -102,6 +103,191 @@ class AgendaCheck extends StatelessWidget {
             ),
             child: done ? Center(child: HoloIcon(HoloGlyph.check, size: 12, color: Holo.deep, glow: false)) : null,
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Qué es una tarjeta de la agenda.
+enum AgendaKind { reminder, task, habit }
+
+/// Una tarjeta de la agenda **en su hora** de la línea del día: la barra del color de su tipo (recordatorio, tarea o hábito), la casilla,
+/// el título, la hora y un detalle (la nota, «2/5 subtareas», «rutina 1/3»). Tocarla la edita; la casilla la marca.
+class AgendaSlotCard extends StatelessWidget {
+  const AgendaSlotCard({
+    super.key,
+    required this.kind,
+    required this.title,
+    required this.time,
+    required this.onTap,
+    this.detail = '',
+    this.done = false,
+    this.alert = false,
+    this.onCheck,
+  });
+
+  final AgendaKind kind;
+  final String title;
+  final String time;
+  final String detail;
+  final bool done;
+  final bool alert;
+  final VoidCallback? onCheck;
+  final VoidCallback onTap;
+
+  static HoloGlyph glyphOf(AgendaKind kind) => switch (kind) {
+    AgendaKind.reminder => HoloGlyph.bell,
+    AgendaKind.task => HoloGlyph.list,
+    AgendaKind.habit => HoloGlyph.refresh,
+  };
+
+  static String labelOf(AgendaKind kind) => switch (kind) {
+    AgendaKind.reminder => 'RECORDATORIO',
+    AgendaKind.task => 'TAREA',
+    AgendaKind.habit => 'HÁBITO',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final color = switch (kind) {
+      AgendaKind.reminder => c.reminders,
+      AgendaKind.task => c.tasks,
+      AgendaKind.habit => c.habits,
+    };
+    final ink = done ? c.dim : (alert ? c.warn : c.ink);
+    return HoloTap(
+      onTap: onTap,
+      builder: (context, pressed) => Container(
+        padding: const EdgeInsets.fromLTRB(2, 2, 10, 2),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: done ? 0.05 : (pressed ? 0.24 : 0.12)),
+          borderRadius: BorderRadius.circular(8),
+          border: Border(left: BorderSide(color: color.withValues(alpha: done ? 0.4 : 1), width: 3)),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AgendaCheck(key: key is ValueKey<String> ? Key('${(key! as ValueKey<String>).value}-check') : null, done: done, round: kind != AgendaKind.task, color: color, onTap: onCheck),
+            Expanded(
+              // A short slot (45 min) has no room for the second line: the detail then follows the title on one line.
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  final short = box.maxHeight.isFinite && box.maxHeight < 46;
+                  return Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text.rich(
+                            TextSpan(
+                              text: title,
+                              style: Holo.text(size: 14.5, weight: FontWeight.w600, color: ink).copyWith(decoration: done ? TextDecoration.lineThrough : null),
+                              children: [
+                                if (short && detail.isNotEmpty) TextSpan(text: '  $detail', style: Holo.text(size: 12, color: c.dim)),
+                              ],
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        HoloIcon(glyphOf(kind), size: 12, color: done ? c.dim : color, glow: false),
+                        const SizedBox(width: 4),
+                        Text(time, style: Holo.mono(size: 11.5, color: alert && !done ? c.warn : c.dim)),
+                      ],
+                    ),
+                    if (!short)
+                      Text(
+                        [labelOf(kind).toLowerCase(), if (detail.isNotEmpty) detail].join(' · '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Holo.text(size: 12, color: c.dim),
+                      ),
+                  ],
+                ),
+              );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Las filas de los pasos de una rutina o de las subtareas, debajo de su hábito o tarea: cada una con su casilla.
+class _SubRows extends StatelessWidget {
+  const _SubRows({required this.keyPrefix, required this.items, required this.onToggle, this.enabled = true});
+
+  final String keyPrefix;
+  final List<(String title, bool done)> items;
+  final void Function(int index) onToggle;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Padding(
+      padding: const EdgeInsets.only(left: 34, bottom: 4),
+      child: Column(
+        children: [
+          for (var j = 0; j < items.length; j++)
+            SizedBox(
+              height: 34,
+              child: Row(
+                children: [
+                  AgendaCheck(key: Key('$keyPrefix-$j'), done: items[j].$2, round: true, onTap: enabled ? () => onToggle(j) : null),
+                  const SizedBox(width: 2),
+                  Expanded(
+                    child: Text(
+                      items[j].$1,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Holo.text(size: 13.5, color: items[j].$2 ? c.dim : c.ink).copyWith(decoration: items[j].$2 ? TextDecoration.lineThrough : null),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// El botón que abre o cierra los pasos (o subtareas) de una fila: «RUTINA 1/3 ▾».
+class _SubToggle extends StatelessWidget {
+  const _SubToggle({super.key, required this.label, required this.open, required this.onTap});
+
+  final String label;
+  final bool open;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+        decoration: BoxDecoration(
+          color: c.accent.withValues(alpha: open ? 0.18 : 0.05),
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: c.accent.withValues(alpha: open ? 0.9 : 0.45)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(label, style: Holo.label(size: 8.5, spacing: 0.8, color: c.ink, glow: false)),
+            const SizedBox(width: 3),
+            Icon(open ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: 14, color: c.accent),
+          ],
         ),
       ),
     );
@@ -161,17 +347,28 @@ class _Row extends StatelessWidget {
 Widget _empty(BuildContext context, String text) =>
     Center(child: Text(text, textAlign: TextAlign.center, style: Holo.text(size: 14, color: context.colors.dim)));
 
-/// **Hábitos**: cada uno con sus días, su racha y la casilla del día elegido (si ese día toca).
-class HabitsPane extends StatelessWidget {
+/// **Hábitos**: primero los que tocan el día elegido, por hora (los que se hacen antes arriba), y luego los demás. Cada uno con sus días,
+/// su racha y la casilla del día. Una **rutina** lleva «RUTINA 1/3»: al tocarlo se despliegan sus pasos para marcarlos uno a uno.
+class HabitsPane extends StatefulWidget {
   const HabitsPane({super.key, required this.agenda, required this.day});
 
   final AgendaController agenda;
   final DateTime day;
 
   @override
+  State<HabitsPane> createState() => _HabitsPaneState();
+}
+
+class _HabitsPaneState extends State<HabitsPane> {
+  final Set<String> _open = {};
+
+  @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final habits = agenda.habits;
+    final agenda = widget.agenda;
+    final day = widget.day;
+    final all = agenda.habits;
+    final habits = [...all.where((h) => h.isOn(day)), ...all.where((h) => !h.isOn(day))];
     final due = habits.where((h) => h.isOn(day)).toList();
     final done = due.where((h) => h.doneOn(day)).length;
     final today = dayOnly(agenda.now);
@@ -198,42 +395,66 @@ class HabitsPane extends StatelessWidget {
                     final h = habits[i];
                     final on = h.isOn(day);
                     final streak = h.streak(agenda.now);
-                    return _Row(
-                      key: Key('habit-row-$i'),
-                      check: on
-                          ? AgendaCheck(key: Key('habit-check-$i'), round: true, done: h.doneOn(day), onTap: future ? null : () => unawaited(agenda.toggleHabit(h, day)))
-                          : const SizedBox(width: 34),
-                      title: h.title,
-                      done: on && h.doneOn(day),
-                      subtitle: [
-                        if (!on) 'hoy no toca',
-                        if (h.alertMinute != null) 'aviso ${_two(h.alertMinute! ~/ 60)}:${_two(h.alertMinute! % 60)}',
-                      ].join(' · '),
-                      onTap: () => unawaited(showHabitEditor(context, agenda: agenda, habit: h)),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          for (var d = 1; d <= 7; d++)
-                            SizedBox(
-                              width: 14,
-                              child: Text(
-                                weekdayLetters[d - 1],
-                                textAlign: TextAlign.center,
-                                style: Holo.mono(size: 10.5, color: h.days.contains(d) ? c.accent : c.dim.withValues(alpha: 0.4), weight: d == day.weekday ? FontWeight.w700 : FontWeight.w400),
+                    final open = _open.contains(h.id) && h.steps.isNotEmpty;
+                    final stepsDone = h.stepsDoneOn(day);
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _Row(
+                          key: Key('habit-row-$i'),
+                          check: on
+                              ? AgendaCheck(key: Key('habit-check-$i'), round: true, done: h.doneOn(day), onTap: future ? null : () => unawaited(agenda.toggleHabit(h, day)))
+                              : const SizedBox(width: 34),
+                          title: h.title,
+                          done: on && h.doneOn(day),
+                          subtitle: [
+                            if (!on) 'hoy no toca',
+                            if (h.timeMinute != null) 'a las ${minuteText(h.timeMinute!)}',
+                            if (h.alertMinute != null) 'con aviso',
+                          ].join(' · '),
+                          onTap: () => unawaited(showHabitEditor(context, agenda: agenda, habit: h)),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (h.steps.isNotEmpty) ...[
+                                _SubToggle(
+                                  key: Key('habit-steps-$i'),
+                                  label: 'RUTINA ${on ? '${stepsDone.length}/' : ''}${h.steps.length}',
+                                  open: open,
+                                  onTap: () => setState(() => _open.contains(h.id) ? _open.remove(h.id) : _open.add(h.id)),
+                                ),
+                                const SizedBox(width: 8),
+                              ],
+                              for (var d = 1; d <= 7; d++)
+                                SizedBox(
+                                  width: 13,
+                                  child: Text(
+                                    weekdayLetters[d - 1],
+                                    textAlign: TextAlign.center,
+                                    style: Holo.mono(size: 10.5, color: h.days.contains(d) ? c.accent : c.dim.withValues(alpha: 0.4), weight: d == day.weekday ? FontWeight.w700 : FontWeight.w400),
+                                  ),
+                                ),
+                              const SizedBox(width: 8),
+                              SizedBox(
+                                width: 54,
+                                child: Text(
+                                  streak == 0 ? '—' : 'RACHA $streak',
+                                  key: Key('habit-streak-$i'),
+                                  textAlign: TextAlign.right,
+                                  style: Holo.label(size: 9, spacing: 0.8, color: streak == 0 ? c.dim : c.accent, glow: false),
+                                ),
                               ),
-                            ),
-                          const SizedBox(width: 10),
-                          SizedBox(
-                            width: 54,
-                            child: Text(
-                              streak == 0 ? '—' : 'RACHA $streak',
-                              key: Key('habit-streak-$i'),
-                              textAlign: TextAlign.right,
-                              style: Holo.label(size: 9, spacing: 0.8, color: streak == 0 ? c.dim : c.accent, glow: false),
-                            ),
+                            ],
                           ),
-                        ],
-                      ),
+                        ),
+                        if (open)
+                          _SubRows(
+                            keyPrefix: 'habit-step-$i',
+                            items: [for (final s in h.steps) (s.title, stepsDone.contains(s.id))],
+                            enabled: on && !future,
+                            onToggle: (j) => unawaited(agenda.toggleHabitStep(h, h.steps[j].id, day)),
+                          ),
+                      ],
                     );
                   },
                 ),
@@ -303,15 +524,24 @@ class RemindersPane extends StatelessWidget {
   }
 }
 
-/// **Tareas**: las pendientes (las que vencen antes primero; las atrasadas en aviso) y las hechas al final, tachadas.
-class TasksPane extends StatelessWidget {
+/// **Tareas**: las pendientes (las que vencen antes primero, por día y hora; las atrasadas en aviso) y las hechas al final, tachadas. Las
+/// que tienen subtareas llevan «SUBTAREAS 1/3»: al tocarlo se despliegan para marcarlas (hechas todas, la tarea queda hecha).
+class TasksPane extends StatefulWidget {
   const TasksPane({super.key, required this.agenda, required this.day});
 
   final AgendaController agenda;
   final DateTime day;
 
   @override
+  State<TasksPane> createState() => _TasksPaneState();
+}
+
+class _TasksPaneState extends State<TasksPane> {
+  final Set<String> _open = {};
+
+  @override
   Widget build(BuildContext context) {
+    final agenda = widget.agenda;
     final items = agenda.tasks;
     final anyDone = items.any((t) => t.done);
     final today = agenda.now;
@@ -339,23 +569,44 @@ class TasksPane extends StatelessWidget {
         const HoloLine(glow: false),
         Expanded(
           child: items.isEmpty
-              ? _empty(context, 'No tienes tareas.\nAñade una; si le pones día, sale en la agenda.')
+              ? _empty(context, 'No tienes tareas.\nAñade una; si le pones día y hora, sale a esa hora en la agenda.')
               : ListView.builder(
                   itemCount: items.length,
                   itemBuilder: (context, i) {
                     final t = items[i];
-                    final late = t.overdueOn(today);
-                    return _Row(
-                      key: Key('task-row-$i'),
-                      check: AgendaCheck(key: Key('task-check-$i'), done: t.done, onTap: () => unawaited(agenda.toggleTask(t))),
-                      title: t.title,
-                      subtitle: [
-                        if (t.due != null) late ? 'venció ${agendaDay(t.due!, today)}' : 'para ${agendaDay(t.due!, today)}',
-                        if (t.notes.isNotEmpty) t.notes,
-                      ].join(' · '),
-                      done: t.done,
-                      alert: late,
-                      onTap: () => unawaited(showTaskEditor(context, agenda: agenda, task: t)),
+                    final late = t.overdueOn(today) || (!t.done && (t.at?.isBefore(today) ?? false));
+                    final open = _open.contains(t.id) && t.subtasks.isNotEmpty;
+                    final when = t.due == null ? null : '${agendaDay(t.due!, today)}${t.minute == null ? '' : ' ${minuteText(t.minute!)}'}';
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _Row(
+                          key: Key('task-row-$i'),
+                          check: AgendaCheck(key: Key('task-check-$i'), done: t.done, onTap: () => unawaited(agenda.toggleTask(t))),
+                          title: t.title,
+                          subtitle: [
+                            if (when != null) late ? 'venció $when' : 'para $when',
+                            if (t.notes.isNotEmpty) t.notes,
+                          ].join(' · '),
+                          done: t.done,
+                          alert: late,
+                          onTap: () => unawaited(showTaskEditor(context, agenda: agenda, task: t)),
+                          trailing: t.subtasks.isEmpty
+                              ? null
+                              : _SubToggle(
+                                  key: Key('task-subs-$i'),
+                                  label: 'SUBTAREAS ${t.subtasksDone}/${t.subtasks.length}',
+                                  open: open,
+                                  onTap: () => setState(() => _open.contains(t.id) ? _open.remove(t.id) : _open.add(t.id)),
+                                ),
+                        ),
+                        if (open)
+                          _SubRows(
+                            keyPrefix: 'task-sub-$i',
+                            items: [for (final s in t.subtasks) (s.title, s.done)],
+                            onToggle: (j) => unawaited(agenda.toggleSubtask(t, t.subtasks[j].id)),
+                          ),
+                      ],
                     );
                   },
                 ),
@@ -365,8 +616,8 @@ class TasksPane extends StatelessWidget {
   }
 }
 
-/// En la vista del día: los recordatorios de ese día y sus tareas (hoy, también las atrasadas), en fichas pequeñas. Tocar una tarea la
-/// marca; tocar un recordatorio lo edita.
+/// En la vista del día, **lo que no tiene hora**: las tareas de ese día sin hora (hoy, también las atrasadas) y los hábitos sin hora que
+/// tocan, en fichas pequeñas. Tocar una la marca. Lo que tiene hora va como tarjeta en su hora de la línea del día.
 class AgendaDayStrip extends StatelessWidget {
   const AgendaDayStrip({super.key, required this.agenda, required this.day});
 
@@ -376,9 +627,17 @@ class AgendaDayStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final reminders = agenda.remindersOn(day);
-    final tasks = agenda.tasksOn(day);
-    if (reminders.isEmpty && tasks.isEmpty) return const SizedBox.shrink();
+    final d = dayOnly(day);
+    final tasks = [
+      for (final t in agenda.tasksOn(day))
+        if (t.at == null || dayOnly(t.at!) != d) t,
+    ];
+    final habits = [
+      for (final h in agenda.habitsOn(day))
+        if (h.timeMinute == null) h,
+    ];
+    final future = d.isAfter(dayOnly(agenda.now));
+    if (tasks.isEmpty && habits.isEmpty) return const SizedBox.shrink();
     Widget chip({required Key key, required HoloGlyph glyph, required String text, required bool done, required bool alert, required VoidCallback onTap}) => GestureDetector(
       key: key,
       onTap: onTap,
@@ -415,18 +674,6 @@ class AgendaDayStrip extends StatelessWidget {
         child: ListView(
           scrollDirection: Axis.horizontal,
           children: [
-            for (final r in reminders)
-              Padding(
-                padding: const EdgeInsets.only(right: 6),
-                child: chip(
-                  key: Key('day-reminder-${r.id}'),
-                  glyph: HoloGlyph.bell,
-                  text: '${clockOf(r.at)} ${r.title}',
-                  done: r.done,
-                  alert: agenda.isOverdue(r),
-                  onTap: () => unawaited(showReminderEditor(context, agenda: agenda, day: day, reminder: r)),
-                ),
-              ),
             for (final t in tasks)
               Padding(
                 padding: const EdgeInsets.only(right: 6),
@@ -437,6 +684,18 @@ class AgendaDayStrip extends StatelessWidget {
                   done: t.done,
                   alert: t.overdueOn(agenda.now),
                   onTap: () => unawaited(agenda.toggleTask(t)),
+                ),
+              ),
+            for (final h in habits)
+              Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: chip(
+                  key: Key('day-habit-${h.id}'),
+                  glyph: h.doneOn(day) ? HoloGlyph.check : HoloGlyph.refresh,
+                  text: h.steps.isEmpty ? h.title : '${h.title} ${h.stepsDoneOn(day).length}/${h.steps.length}',
+                  done: h.doneOn(day),
+                  alert: false,
+                  onTap: future ? () {} : () => unawaited(agenda.toggleHabit(h, day)),
                 ),
               ),
           ],
@@ -567,6 +826,90 @@ TextField _noteField(TextEditingController controller, Key key) => TextField(
   decoration: const InputDecoration(hintText: 'Nota (opcional)', isDense: true),
 );
 
+/// Una lista que se edita dentro de un editor (las subtareas de una tarea, los pasos de una rutina): cada elemento con su «×» y, abajo,
+/// un campo para añadir otro (Enter o «+»). Lo escrito en el campo sin añadir también cuenta al guardar ([pending]).
+class _DraftList extends StatefulWidget {
+  const _DraftList({required this.label, required this.hint, required this.keyPrefix, required this.items, required this.onChanged, required this.onPending});
+
+  final String label;
+  final String hint;
+  final String keyPrefix;
+  final List<AgendaDraft> items;
+  final ValueChanged<List<AgendaDraft>> onChanged;
+  final ValueChanged<String> onPending;
+
+  @override
+  State<_DraftList> createState() => _DraftListState();
+}
+
+class _DraftListState extends State<_DraftList> {
+  final _field = TextEditingController();
+
+  @override
+  void dispose() {
+    _field.dispose();
+    super.dispose();
+  }
+
+  void _add() {
+    final text = _field.text.trim();
+    if (text.isEmpty) return;
+    widget.onChanged([...widget.items, (id: null, title: text)]);
+    _field.clear();
+    widget.onPending('');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final items = widget.items;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('${widget.label}${items.isEmpty ? '' : ' · ${items.length}'}', style: Holo.label(size: 9, color: c.dim, glow: false)),
+        const SizedBox(height: 4),
+        for (var i = 0; i < items.length; i++)
+          SizedBox(
+            height: 32,
+            child: Row(
+              children: [
+                Text('${i + 1}.', style: Holo.mono(size: 12, color: c.accent)),
+                const SizedBox(width: 8),
+                Expanded(child: Text(items[i].title, maxLines: 1, overflow: TextOverflow.ellipsis, style: Holo.text(size: 14, color: c.ink))),
+                GestureDetector(
+                  key: Key('${widget.keyPrefix}-remove-$i'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => widget.onChanged([...items]..removeAt(i)),
+                  child: Padding(padding: const EdgeInsets.all(6), child: HoloIcon(HoloGlyph.close, size: 12, color: c.dim, glow: false)),
+                ),
+              ],
+            ),
+          ),
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                key: Key('${widget.keyPrefix}-new'),
+                controller: _field,
+                textCapitalization: TextCapitalization.sentences,
+                style: Holo.text(size: 14),
+                decoration: InputDecoration(hintText: widget.hint, isDense: true),
+                onChanged: widget.onPending,
+                onSubmitted: (_) => _add(),
+              ),
+            ),
+            const SizedBox(width: 8),
+            HoloTextButton(key: Key('${widget.keyPrefix}-add'), label: 'Añadir', glyph: HoloGlyph.plus, onTap: _add),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Los elementos del editor más lo escrito sin añadir.
+List<AgendaDraft> _withPending(List<AgendaDraft> items, String pending) => [...items, if (pending.trim().isNotEmpty) (id: null, title: pending.trim())];
+
 // ---------- tarea ----------
 
 Future<void> showTaskEditor(BuildContext context, {required AgendaController agenda, Task? task}) => _showEditor(context, _TaskEditor(agenda: agenda, task: task));
@@ -585,6 +928,9 @@ class _TaskEditorState extends State<_TaskEditor> {
   late final _title = TextEditingController(text: widget.task?.title ?? '');
   late final _note = TextEditingController(text: widget.task?.notes ?? '');
   late DateTime? _due = widget.task?.due;
+  late int? _minute = widget.task?.minute;
+  late List<AgendaDraft> _subs = [for (final s in widget.task?.subtasks ?? const <Subtask>[]) (id: s.id, title: s.title)];
+  String _pending = '';
   String? _error;
 
   @override
@@ -597,10 +943,12 @@ class _TaskEditorState extends State<_TaskEditor> {
   Future<void> _save() async {
     if (_title.text.trim().isEmpty) return setState(() => _error = 'Ponle un nombre.');
     final t = widget.task;
+    final subs = _withPending(_subs, _pending);
+    final minute = _due == null ? null : _minute;
     if (t == null) {
-      await widget.agenda.addTask(_title.text, due: _due, notes: _note.text);
+      await widget.agenda.addTask(_title.text, due: _due, minute: minute, notes: _note.text, subtasks: subs);
     } else {
-      await widget.agenda.updateTask(t, title: _title.text, notes: _note.text, due: _due, clearDue: _due == null);
+      await widget.agenda.updateTask(t, title: _title.text, notes: _note.text, due: _due, clearDue: _due == null, minute: minute, clearMinute: minute == null, subtasks: subs);
     }
     if (mounted) Navigator.of(context).pop();
   }
@@ -645,10 +993,38 @@ class _TaskEditorState extends State<_TaskEditor> {
               ),
             ),
             const SizedBox(width: 8),
+            if (_due != null)
+              Expanded(
+                child: _pickBox(
+                  context,
+                  key: const Key('task-time'),
+                  label: 'A LAS',
+                  value: _minute == null ? 'Sin hora' : minuteText(_minute!),
+                  onTap: () async {
+                    final start = _minute == null ? TimeOfDay(hour: (now.hour + 1).clamp(0, 23), minute: 0) : TimeOfDay(hour: _minute! ~/ 60, minute: _minute! % 60);
+                    final picked = await _pickTime(context, start);
+                    if (picked != null) setState(() => _minute = picked.hour * 60 + picked.minute);
+                  },
+                ),
+              ),
+            const SizedBox(width: 8),
             HoloTextButton(key: const Key('task-due-today'), label: 'Hoy', onTap: () => setState(() => _due = dayOnly(now))),
             const SizedBox(width: 6),
+            if (_minute != null && _due != null) ...[
+              HoloTextButton(key: const Key('task-time-clear'), label: 'Sin hora', onTap: () => setState(() => _minute = null)),
+              const SizedBox(width: 6),
+            ],
             if (_due != null) HoloTextButton(key: const Key('task-due-clear'), label: 'Sin fecha', onTap: () => setState(() => _due = null)),
           ],
+        ),
+        const SizedBox(height: 12),
+        _DraftList(
+          label: 'SUBTAREAS',
+          hint: 'Añadir una subtarea',
+          keyPrefix: 'task-sub',
+          items: _subs,
+          onChanged: (items) => setState(() => _subs = items),
+          onPending: (text) => _pending = text,
         ),
       ],
     );
@@ -797,7 +1173,14 @@ class _HabitEditorState extends State<_HabitEditor> {
   late final _title = TextEditingController(text: widget.habit?.title ?? '');
   late final Set<int> _days = {...?widget.habit?.days};
   late bool _alert = widget.habit?.alertMinute != null;
-  late TimeOfDay _time = widget.habit?.alertMinute == null ? const TimeOfDay(hour: 8, minute: 0) : TimeOfDay(hour: widget.habit!.alertMinute! ~/ 60, minute: widget.habit!.alertMinute! % 60);
+
+  /// La hora del hábito (sale a esa hora en la Agenda), o null sin hora. El aviso, si lo hay, suena a esta hora.
+  late TimeOfDay? _time = switch (widget.habit?.timeMinute) {
+    final m? => TimeOfDay(hour: m ~/ 60, minute: m % 60),
+    null => null,
+  };
+  late List<AgendaDraft> _steps = [for (final s in widget.habit?.steps ?? const <HabitStep>[]) (id: s.id, title: s.title)];
+  String _pending = '';
   String? _error;
 
   @override
@@ -815,12 +1198,15 @@ class _HabitEditorState extends State<_HabitEditor> {
   Future<void> _save() async {
     if (_title.text.trim().isEmpty) return setState(() => _error = 'Ponle un nombre.');
     if (_days.isEmpty) return setState(() => _error = 'Elige al menos un día.');
-    final minute = _alert ? _time.hour * 60 + _time.minute : null;
+    final time = _time;
+    final minute = time == null ? null : time.hour * 60 + time.minute;
+    final alert = _alert ? minute : null;
+    final steps = _withPending(_steps, _pending);
     final h = widget.habit;
     if (h == null) {
-      await widget.agenda.addHabit(_title.text, _days, alertMinute: minute);
+      await widget.agenda.addHabit(_title.text, _days, alertMinute: alert, minute: minute, steps: steps);
     } else {
-      await widget.agenda.updateHabit(h, title: _title.text, days: _days, alertMinute: minute, clearAlert: minute == null);
+      await widget.agenda.updateHabit(h, title: _title.text, days: _days, alertMinute: alert, clearAlert: alert == null, minute: minute, clearMinute: minute == null, steps: steps);
     }
     if (mounted) Navigator.of(context).pop();
   }
@@ -880,22 +1266,49 @@ class _HabitEditorState extends State<_HabitEditor> {
         const SizedBox(height: 10),
         Row(
           children: [
-            Text('AVISARME', style: Holo.label(size: 9, color: c.dim, glow: false)),
-            Switch(key: const Key('habit-alert'), value: _alert, onChanged: (v) => setState(() => _alert = v)),
-            if (_alert)
-              Expanded(
-                child: _pickBox(
-                  context,
-                  key: const Key('habit-time'),
-                  label: 'A LAS',
-                  value: '${_two(_time.hour)}:${_two(_time.minute)}',
-                  onTap: () async {
-                    final picked = await _pickTime(context, _time);
-                    if (picked != null) setState(() => _time = picked);
-                  },
-                ),
+            Expanded(
+              child: _pickBox(
+                context,
+                key: const Key('habit-time'),
+                label: 'A LAS',
+                value: _time == null ? 'Sin hora' : '${_two(_time!.hour)}:${_two(_time!.minute)}',
+                onTap: () async {
+                  final picked = await _pickTime(context, _time ?? const TimeOfDay(hour: 8, minute: 0));
+                  if (picked != null) setState(() => _time = picked);
+                },
               ),
+            ),
+            if (_time != null) ...[
+              const SizedBox(width: 6),
+              HoloTextButton(
+                key: const Key('habit-time-clear'),
+                label: 'Sin hora',
+                onTap: () => setState(() {
+                  _time = null;
+                  _alert = false;
+                }),
+              ),
+            ],
+            const SizedBox(width: 10),
+            Text('AVISARME', style: Holo.label(size: 9, color: _time == null ? c.dim.withValues(alpha: 0.5) : c.dim, glow: false)),
+            Switch(
+              key: const Key('habit-alert'),
+              value: _alert && _time != null,
+              onChanged: (v) => setState(() {
+                _alert = v;
+                _time ??= const TimeOfDay(hour: 8, minute: 0);
+              }),
+            ),
           ],
+        ),
+        const SizedBox(height: 12),
+        _DraftList(
+          label: 'RUTINA (PASOS)',
+          hint: 'Añadir un paso: calentar, sentadillas…',
+          keyPrefix: 'habit-step',
+          items: _steps,
+          onChanged: (items) => setState(() => _steps = items),
+          onPending: (text) => _pending = text,
         ),
       ],
     );

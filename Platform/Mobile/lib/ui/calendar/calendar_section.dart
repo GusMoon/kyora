@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../data/gesture_settings.dart';
+import '../../models/agenda.dart';
 import '../../models/event.dart';
 import '../../state/agenda_controller.dart';
 import '../../state/calendar_list_controller.dart';
@@ -16,6 +18,7 @@ import '../holo/holo_menu.dart';
 import '../holo/holo_panel.dart';
 import 'agenda_panes.dart';
 import 'event_editor.dart';
+import '../widgets/hack_text.dart';
 
 /// Convierte `#rrggbb` en un color (el azul del holograma si no se entiende).
 Color colorFromHex(String hex) {
@@ -26,15 +29,17 @@ Color colorFromHex(String hex) {
 
 /// **Calendar** (como la referencia 10, en el estilo del holograma):
 ///
-/// * **Izquierda**: la fecha grande con el día de la semana y el clima; el **mes** en cuadrícula con sus flechas (los días con eventos llevan un
-///   punto; el elegido va encendido y hoy lleva un aro), y la **lista de calendarios** con su color y «OCULTAR» / «MOSTRAR». «+» crea uno.
-/// * **Derecha**: **el día elegido por horas**, con los eventos como tarjetas (título, nota y hora) y la **línea de la hora actual** si es hoy.
-///   Tocar una hora vacía crea un evento a esa hora; tocar uno lo edita o lo borra.
+/// * **Izquierda**: la fecha grande con el día de la semana y el clima, y el **mes** en cuadrícula con sus flechas (los días con algo llevan
+///   un punto; el elegido va encendido y hoy lleva un aro).
+/// * **Derecha**: **el día elegido por horas**, con los eventos, los recordatorios, las tareas con hora y los hábitos con hora como tarjetas
+///   **en su hora exacta**, y la **línea de la hora actual** si es hoy. Tocar una hora vacía crea un evento a esa hora; tocar una tarjeta la
+///   edita y su casilla la marca. Lo que no tiene hora (tareas del día, hábitos sin hora) va en la franja de arriba.
 ///
 /// Los eventos se guardan en el teléfono y se sincronizan con Supabase (`Server/supabase/calendar.sql`); si falta la tabla, lo dice.
 ///
-/// Con la [agenda], la derecha tiene **pestañas**: «Agenda» (el día, con sus recordatorios y tareas encima), «Hábitos», «Recordatorios» y
-/// «Tareas». Eso se guarda **solo en el teléfono**; los recordatorios y los hábitos con hora avisan aunque la app esté cerrada.
+/// Con la [agenda], la derecha tiene **pestañas**: «Agenda», «Hábitos», «Recordatorios» y «Tareas»; deslizar a la izquierda pasa a la
+/// siguiente y a la derecha vuelve. Eso se guarda **solo en el teléfono**; los recordatorios y los hábitos con aviso suenan aunque la app
+/// esté cerrada.
 class CalendarSection extends StatefulWidget {
   const CalendarSection({super.key, required this.events, required this.calendars, this.agenda, this.weather, this.now});
 
@@ -58,6 +63,10 @@ const calendarTabLabel = {CalendarTab.agenda: 'Agenda', CalendarTab.habits: 'Há
 
 class _CalendarSectionState extends State<CalendarSection> with WidgetsBindingObserver {
   CalendarTab _tab = CalendarTab.agenda;
+
+  /// Hacia dónde fue el último cambio de pestaña (1: a la siguiente), para que la nueva entre por ese lado.
+  int _tabStep = 1;
+  double _swipe = 0;
   late DateTime _today = _dayOf(_now());
   late DateTime _selected = _today;
   late DateTime _month = DateTime(_today.year, _today.month);
@@ -118,9 +127,22 @@ class _CalendarSectionState extends State<CalendarSection> with WidgetsBindingOb
 
   Future<void> _edit(CalendarEvent event) => showEventEditor(context, events: widget.events, calendars: widget.calendars, day: _selected, event: event);
 
-  Future<void> _newCalendar() async {
-    final name = await askHoloText(context, title: 'Nuevo calendario', hint: 'Nombre (Gimnasio, Familia…)', confirm: 'Crear');
-    if (name != null) await widget.calendars.add(name);
+  void _setTab(CalendarTab tab) {
+    if (tab == _tab) return;
+    setState(() {
+      _tabStep = tab.index > _tab.index ? 1 : -1;
+      _tab = tab;
+    });
+    if (tab == CalendarTab.agenda) WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToNow());
+  }
+
+  /// Deslizar a la izquierda: la pestaña siguiente; a la derecha: la anterior.
+  void _swipeEnd(DragEndDetails details) {
+    final v = details.primaryVelocity ?? 0;
+    final step = _swipe < -60 || v < -350 ? 1 : (_swipe > 60 || v > 350 ? -1 : 0);
+    _swipe = 0;
+    final next = _tab.index + step;
+    if (step != 0 && next >= 0 && next < CalendarTab.values.length) _setTab(CalendarTab.values[next]);
   }
 
   @override
@@ -146,20 +168,50 @@ class _CalendarSectionState extends State<CalendarSection> with WidgetsBindingOb
 
   Widget _right(BuildContext context) {
     final agenda = widget.agenda;
-    if (agenda == null) return _day(context);
+    if (agenda == null) return HoloPanel(padding: const EdgeInsets.fromLTRB(12, 8, 12, 6), child: _day(context));
     final body = switch (_tab) {
       CalendarTab.agenda => _day(context),
-      CalendarTab.habits => HoloPanel(padding: const EdgeInsets.fromLTRB(12, 8, 12, 4), child: HabitsPane(agenda: agenda, day: _selected)),
-      CalendarTab.reminders => HoloPanel(padding: const EdgeInsets.fromLTRB(12, 8, 12, 4), child: RemindersPane(agenda: agenda, day: _selected)),
-      CalendarTab.tasks => HoloPanel(padding: const EdgeInsets.fromLTRB(12, 8, 12, 4), child: TasksPane(agenda: agenda, day: _selected)),
+      CalendarTab.habits => HabitsPane(agenda: agenda, day: _selected),
+      CalendarTab.reminders => RemindersPane(agenda: agenda, day: _selected),
+      CalendarTab.tasks => TasksPane(agenda: agenda, day: _selected),
     };
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _tabs(context, agenda),
-        const SizedBox(height: 6),
-        Expanded(child: body),
-      ],
+    final swipe = GestureScope.of(context).isOn(Gesture.calendarSwipe);
+    return GestureDetector(
+      key: const Key('calendar-right'),
+      behavior: HitTestBehavior.translucent,
+      onHorizontalDragStart: swipe ? (_) => _swipe = 0 : null,
+      onHorizontalDragUpdate: swipe ? (d) => _swipe += d.delta.dx : null,
+      onHorizontalDragEnd: swipe ? _swipeEnd : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _tabs(context, agenda),
+          const SizedBox(height: 6),
+          // el marco se queda quieto: solo su contenido entra y sale al cambiar de pestaña
+          Expanded(
+            child: HoloPanel(
+              key: const Key('calendar-frame'),
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+              child: ClipRect(
+                child: AnimatedSwitcher(
+              duration: Holo.medium,
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              transitionBuilder: (child, animation) {
+                final entering = child.key == ValueKey(_tab);
+                final from = Offset(0.12 * (entering ? _tabStep : -_tabStep), 0);
+                return FadeTransition(
+                  opacity: animation,
+                  child: SlideTransition(position: Tween(begin: from, end: Offset.zero).animate(animation), child: child),
+                );
+              },
+              child: KeyedSubtree(key: ValueKey(_tab), child: body),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -184,7 +236,7 @@ class _CalendarSectionState extends State<CalendarSection> with WidgetsBindingOb
               child: GestureDetector(
                 key: Key('calendar-tab-${tab.name}'),
                 behavior: HitTestBehavior.opaque,
-                onTap: () => setState(() => _tab = tab),
+                onTap: () => _setTab(tab),
                 child: AnimatedContainer(
                   duration: Holo.fast,
                   alignment: Alignment.center,
@@ -214,10 +266,7 @@ class _CalendarSectionState extends State<CalendarSection> with WidgetsBindingOb
 
   // ---------- la izquierda ----------
 
-  List<CalendarEvent> _visibleOn(DateTime day) => [
-    for (final e in widget.events.on(day))
-      if (widget.calendars.shows(e.calendar)) e,
-  ];
+  List<CalendarEvent> _visibleOn(DateTime day) => widget.events.on(day);
 
   Widget _left(BuildContext context) {
     final c = context.colors;
@@ -225,10 +274,10 @@ class _CalendarSectionState extends State<CalendarSection> with WidgetsBindingOb
     final first = DateTime(_month.year, _month.month);
     final lead = first.weekday - 1; // los días del mes anterior que se ven al principio (empieza en lunes)
     final start = first.subtract(Duration(days: lead));
-    // todo se desplaza: en un teléfono en horizontal no cabe de una vez
-    return ListView(
+    // fijo, sin desplazarse: el mes ocupa el alto que queda y sus semanas se reparten ese alto
+    return Column(
       key: const Key('calendar-left'),
-      padding: EdgeInsets.zero,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // la fecha grande y el clima
         Row(
@@ -261,18 +310,18 @@ class _CalendarSectionState extends State<CalendarSection> with WidgetsBindingOb
               ),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 6),
         // el mes
-        HoloPanel(
-          padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+        Expanded(
+          child: HoloPanel(
+          padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
           child: Column(
-            mainAxisSize: MainAxisSize.min,
             children: [
               Row(
                 children: [
                   HoloIconButton(
                     key: const Key('calendar-prev'),
-                    size: 32,
+                    size: 28,
                     icon: HoloIcon(HoloGlyph.back, size: 14, color: c.ink),
                     onTap: () => setState(() => _month = DateTime(_month.year, _month.month - 1)),
                   ),
@@ -286,7 +335,7 @@ class _CalendarSectionState extends State<CalendarSection> with WidgetsBindingOb
                   ),
                   HoloIconButton(
                     key: const Key('calendar-next'),
-                    size: 32,
+                    size: 28,
                     icon: HoloIcon(HoloGlyph.forward, size: 14, color: c.ink),
                     onTap: () => setState(() => _month = DateTime(_month.year, _month.month + 1)),
                   ),
@@ -303,9 +352,11 @@ class _CalendarSectionState extends State<CalendarSection> with WidgetsBindingOb
                     ),
                 ],
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 2),
               for (var week = 0; week < 6; week++)
-                Row(
+                Expanded(
+                  child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     for (var d = 0; d < 7; d++)
                       Expanded(
@@ -320,10 +371,12 @@ class _CalendarSectionState extends State<CalendarSection> with WidgetsBindingOb
                               key: Key('day-${day.year}-${day.month}-${day.day}'),
                               behavior: HitTestBehavior.opaque,
                               onTap: () => _pick(day),
-                              child: SizedBox(
-                                height: 30,
+                              // si el alto no alcanza, el día se encoge en vez de desbordarse
+                              child: Center(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
                                 child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  mainAxisSize: MainAxisSize.min,
                                   children: [
                                     AnimatedContainer(
                                       duration: Holo.fast,
@@ -362,6 +415,7 @@ class _CalendarSectionState extends State<CalendarSection> with WidgetsBindingOb
                                     ),
                                   ],
                                 ),
+                                ),
                               ),
                             );
                           },
@@ -369,56 +423,10 @@ class _CalendarSectionState extends State<CalendarSection> with WidgetsBindingOb
                       ),
                   ],
                 ),
+                ),
             ],
           ),
-        ),
-        const SizedBox(height: 10),
-        // los calendarios
-        Row(
-          children: [
-            Text('CALENDARIOS', style: Holo.label(size: 11, color: c.dim, glow: false)),
-            const Spacer(),
-            HoloIconButton(
-              key: const Key('calendar-new-list'),
-              size: 30,
-              icon: HoloIcon(HoloGlyph.plus, size: 14, color: c.ink),
-              onTap: () => unawaited(_newCalendar()),
-              tooltip: 'Nuevo calendario',
-            ),
-          ],
-        ),
-        Column(
-          children: [
-            for (final cal in widget.calendars.calendars)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 3),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 10,
-                      height: 10,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: colorFromHex(cal.color),
-                        boxShadow: [BoxShadow(color: colorFromHex(cal.color).withValues(alpha: 0.6), blurRadius: 6)],
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(cal.name, style: Holo.text(size: 15, color: cal.hidden ? c.dim : c.ink)),
-                    ),
-                    GestureDetector(
-                      key: Key('calendar-toggle-${cal.name}'),
-                      onTap: () => unawaited(widget.calendars.toggle(cal.name)),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-                        child: Text(cal.hidden ? 'MOSTRAR' : 'OCULTAR', style: Holo.label(size: 10, color: c.accent, glow: false)),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-          ],
+          ),
         ),
       ],
     );
@@ -439,14 +447,12 @@ class _CalendarSectionState extends State<CalendarSection> with WidgetsBindingOb
     ];
     final sync = widget.events;
     final missing = sync.syncCode == 'no_events';
-    return HoloPanel(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
-      child: Column(
+    return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              Text(_selected == _today ? 'HOY' : weekdayName(_selected.weekday).toUpperCase(), style: Holo.label(size: 14, color: c.ink)),
+              HackText(_selected == _today ? 'HOY' : weekdayName(_selected.weekday).toUpperCase(), style: Holo.label(size: 14, color: c.ink)),
               const SizedBox(width: 10),
               Text(
                 '${events.length} evento${events.length == 1 ? '' : 's'}',
@@ -506,30 +512,96 @@ class _CalendarSectionState extends State<CalendarSection> with WidgetsBindingOb
               controller: _timeline,
               child: SizedBox(
                 height: 24 * CalendarSection.hourHeight,
-                child: LayoutBuilder(builder: (context, box) => _timelineBody(context, box.maxWidth, timed)),
+                child: LayoutBuilder(builder: (context, box) => _timelineBody(context, box.maxWidth, [...timed.map(_eventSlot), ..._agendaSlots()])),
               ),
             ),
           ),
         ],
-      ),
     );
   }
 
-  Widget _timelineBody(BuildContext context, double width, List<CalendarEvent> timed) {
+  /// Un evento con hora, como tarjeta de la línea del día.
+  _Slot _eventSlot(CalendarEvent e) => _Slot(
+    id: 'event-${e.id}',
+    start: e.startsAt.toLocal(),
+    end: e.end.toLocal(),
+    build: () => _EventCard(key: Key('event-${e.id}'), event: e, color: colorFromHex(widget.calendars.colorOf(e.calendar)), onTap: () => unawaited(_edit(e))),
+  );
+
+  /// Lo de la agenda que tiene hora ese día: recordatorios, tareas con hora y hábitos con hora (tarjetas en su hora exacta).
+  List<_Slot> _agendaSlots() {
+    final agenda = widget.agenda;
+    if (agenda == null) return const [];
+    final day = _selected;
+    final now = agenda.now;
+    final future = day.isAfter(_dayOf(now));
+    return [
+      for (final r in agenda.remindersOn(day))
+        _Slot(
+          id: 'slot-reminder-${r.id}',
+          start: r.at,
+          build: () => AgendaSlotCard(
+            key: Key('slot-reminder-${r.id}'),
+            kind: AgendaKind.reminder,
+            title: r.title,
+            time: clockOf(r.at),
+            detail: r.notes,
+            done: r.done,
+            alert: agenda.isOverdue(r),
+            onCheck: () => unawaited(agenda.toggleReminder(r)),
+            onTap: () => unawaited(showReminderEditor(context, agenda: agenda, day: day, reminder: r)),
+          ),
+        ),
+      for (final t in agenda.tasksOn(day))
+        if (t.at case final at? when _dayOf(at) == day)
+          _Slot(
+            id: 'slot-task-${t.id}',
+            start: at,
+            build: () => AgendaSlotCard(
+              key: Key('slot-task-${t.id}'),
+              kind: AgendaKind.task,
+              title: t.title,
+              time: clockOf(at),
+              detail: [if (t.subtasks.isNotEmpty) '${t.subtasksDone}/${t.subtasks.length} subtareas', if (t.notes.isNotEmpty) t.notes].join(' · '),
+              done: t.done,
+              alert: !t.done && at.isBefore(now),
+              onCheck: () => unawaited(agenda.toggleTask(t)),
+              onTap: () => unawaited(showTaskEditor(context, agenda: agenda, task: t)),
+            ),
+          ),
+      for (final h in agenda.habitsOn(day))
+        if (h.timeMinute case final minute?)
+          _Slot(
+            id: 'slot-habit-${h.id}',
+            start: DateTime(day.year, day.month, day.day, minute ~/ 60, minute % 60),
+            build: () => AgendaSlotCard(
+              key: Key('slot-habit-${h.id}'),
+              kind: AgendaKind.habit,
+              title: h.title,
+              time: minuteText(minute),
+              detail: h.steps.isEmpty ? '' : 'rutina ${h.stepsDoneOn(day).length}/${h.steps.length}',
+              done: h.doneOn(day),
+              onCheck: future ? null : () => unawaited(agenda.toggleHabit(h, day)),
+              onTap: () => unawaited(showHabitEditor(context, agenda: agenda, habit: h)),
+            ),
+          ),
+    ];
+  }
+
+  Widget _timelineBody(BuildContext context, double width, List<_Slot> slots) {
     final c = context.colors;
     const gutter = 64.0;
     const h = CalendarSection.hourHeight;
     final dayStart = _selected;
     double yOf(DateTime t) => t.difference(dayStart).inMinutes / 60 * h;
-    // los que se pisan se reparten en columnas
-    final lanes = <List<CalendarEvent>>[];
+    // por hora de inicio; los que se pisan se reparten en columnas
+    final timed = [...slots]..sort((a, b) => a.start.compareTo(b.start));
+    final lanes = <List<_Slot>>[];
     final laneOf = <String, int>{};
-    // un evento sin fin ocupa a la vista lo que su tarjeta: tres cuartos de hora
-    DateTime shownEnd(CalendarEvent e) => e.end.isAfter(e.startsAt.add(const Duration(minutes: 45))) ? e.end : e.startsAt.add(const Duration(minutes: 45));
     for (final e in timed) {
       var placed = false;
       for (var i = 0; i < lanes.length; i++) {
-        if (!shownEnd(lanes[i].last).isAfter(e.startsAt)) {
+        if (!lanes[i].last.shownEnd.isAfter(e.start)) {
           lanes[i].add(e);
           laneOf[e.id] = i;
           placed = true;
@@ -570,23 +642,14 @@ class _CalendarSectionState extends State<CalendarSection> with WidgetsBindingOb
               ),
             ),
           ),
-        // los eventos
+        // los eventos y lo de la agenda, cada uno en su hora
         for (final e in timed)
-          Builder(
-            builder: (context) {
-              final start = e.startsAt.toLocal();
-              final end = e.end.toLocal();
-              final top = yOf(start).clamp(0.0, 24 * h) + 8;
-              final height = (yOf(end) - yOf(start)).clamp(h * 0.75, 24 * h);
-              final color = colorFromHex(widget.calendars.colorOf(e.calendar));
-              return Positioned(
-                left: gutter + laneOf[e.id]! * laneWidth,
-                width: laneWidth - 6,
-                top: top,
-                height: height - 4,
-                child: _EventCard(key: Key('event-${e.id}'), event: e, color: color, onTap: () => unawaited(_edit(e))),
-              );
-            },
+          Positioned(
+            left: gutter + laneOf[e.id]! * laneWidth,
+            width: laneWidth - 6,
+            top: yOf(e.start).clamp(0.0, 24 * h) + 8,
+            height: (yOf(e.shownEnd) - yOf(e.start)).clamp(h * 0.75, 24 * h) - 4,
+            child: e.build(),
           ),
         // la línea de ahora
         if (_selected == _today)
@@ -624,6 +687,22 @@ class _CalendarSectionState extends State<CalendarSection> with WidgetsBindingOb
           ),
       ],
     );
+  }
+}
+
+/// Algo con hora en la línea del día: un evento o una tarjeta de la agenda.
+class _Slot {
+  _Slot({required this.id, required this.start, DateTime? end, required this.build}) : end = end ?? start;
+
+  final String id;
+  final DateTime start;
+  final DateTime end;
+  final Widget Function() build;
+
+  /// Lo que ocupa a la vista: como poco tres cuartos de hora (lo que mide su tarjeta).
+  DateTime get shownEnd {
+    final least = start.add(const Duration(minutes: 45));
+    return end.isAfter(least) ? end : least;
   }
 }
 

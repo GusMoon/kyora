@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../data/gesture_settings.dart';
 import '../../data/app_divisions_store.dart';
 import '../../data/dock_store.dart';
 import '../../data/installed_apps.dart';
@@ -90,6 +91,7 @@ class _AppGridState extends State<AppGrid> {
   }
 
   Future<void> _newDivision() async {
+    if (!GestureScope.read(context).isOn(Gesture.divisionDoubleTap)) return;
     final name = await askHoloText(context, title: 'Nueva división', hint: 'Nombre (Trabajo, Juegos…)', confirm: 'Crear');
     if (name == null || !mounted) return;
     await widget.divisions.create(name);
@@ -353,7 +355,7 @@ class _GroupView extends StatelessWidget {
               GestureDetector(
                 key: Key('division-${division?.id ?? 'all'}'),
                 behavior: HitTestBehavior.opaque,
-                onLongPress: division == null ? null : () => onDivisionMenu(division!),
+                onLongPress: division == null || !GestureScope.of(context).isOn(Gesture.divisionHold) ? null : () => onDivisionMenu(division!),
                 onDoubleTap: onDoubleTapEmpty,
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(AppGrid.gutter, 10, 8, 6),
@@ -451,6 +453,7 @@ class _AppCellState extends State<_AppCell> {
         ],
       ),
     );
+    if (!GestureScope.of(context).isOn(Gesture.appHold)) return tile;
     return LongPressDraggable<String>(
       data: widget.app.package,
       hapticFeedbackOnStart: true,
@@ -552,19 +555,22 @@ class _LetterRail extends StatelessWidget {
           final step = box.maxHeight / appLetters.length;
           String at(double dy) => appLetters[(dy / step).floor().clamp(0, appLetters.length - 1)];
           String? last;
+          final rail = GestureScope.of(context).isOn(Gesture.letterRail);
           return GestureDetector(
             key: const Key('letter-rail'),
             behavior: HitTestBehavior.opaque,
-            onTapUp: (d) => onPick(at(d.localPosition.dy)),
-            onVerticalDragStart: (d) => last = null,
-            onVerticalDragUpdate: (d) {
-              final letter = at(d.localPosition.dy);
-              if (letter != last && present.contains(letter)) {
-                last = letter;
-                unawaited(HapticFeedback.selectionClick());
-                if (letter != selected) onPick(letter);
-              }
-            },
+            onTapUp: rail ? (d) => onPick(at(d.localPosition.dy)) : null,
+            onVerticalDragStart: rail ? (d) => last = null : null,
+            onVerticalDragUpdate: rail
+                ? (d) {
+                    final letter = at(d.localPosition.dy);
+                    if (letter != last && present.contains(letter)) {
+                      last = letter;
+                      unawaited(HapticFeedback.selectionClick());
+                      if (letter != selected) onPick(letter);
+                    }
+                  }
+                : null,
             child: Column(
               children: [
                 for (final letter in appLetters)

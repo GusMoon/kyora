@@ -63,15 +63,29 @@ class CloudController extends ChangeNotifier {
   }
 
   /// Sube un archivo al servidor (como un envío: la PC lo recibe). Devuelve el texto del error si no se pudo, o `null` si salió bien (y la lista se vuelve a leer).
-  Future<String?> upload({required String name, required String mime, required Uint8List bytes}) async {
+  Future<String?> upload({required String name, required String mime, required Uint8List bytes}) async =>
+      (await uploadFile(name: name, mime: mime, bytes: bytes)).error;
+
+  /// Como [upload], pero además dice el id del archivo subido en la Nube (el de [CloudFile.id]).
+  Future<({String? error, String? id})> uploadFile({required String name, required String mime, required Uint8List bytes}) async {
+    final String id;
     try {
-      await _backend.uploadCloudFile(name, mime, bytes);
+      id = await _backend.uploadCloudFile(name, mime, bytes);
     } on ChatException catch (e) {
-      return e.message;
+      return (error: e.message, id: null);
     }
     loading = false; // por si había una lectura a medias: la lista nueva manda
     await load();
-    return null;
+    return (error: null, id: id);
+  }
+
+  /// Borra del servidor el archivo con ese id (si la lista no está leída, la lee antes). Si ya no estaba, no es un error.
+  Future<String?> deleteById(String id) async {
+    if (!loaded) await load();
+    if (!loaded) return error ?? 'No se pudo leer el servidor.';
+    final file = files.where((f) => f.id == id).firstOrNull;
+    if (file == null) return null;
+    return delete(file);
   }
 
   /// Borra el archivo del servidor. Devuelve el texto del error si no se pudo, o `null` si salió bien.

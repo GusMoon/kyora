@@ -4,7 +4,7 @@ import '../../theme.dart';
 
 /// El **estilo holograma** de Mobile: una pantalla azul marino con líneas de barrido, tarjetas cuadradas de esquinas redondeadas con un filo
 /// luminoso, iconos de trazo que brillan y rótulos en mayúsculas anchas (Orbitron). Todo se pinta con **un solo color**, el acento: el azul
-/// de siempre ([holoBlue]) o, mientras suena una canción, el de su portada ([holoAccent]).
+/// del holograma ([holoBlue]), también mientras suena una canción.
 abstract final class Holo {
   /// El azul del holograma: el acento cuando no suena nada.
   static const blue = holoBlue;
@@ -63,16 +63,6 @@ abstract final class Holo {
   /// Las medidas fijas del contenedor: la barra de arriba y la de las apps de abajo.
   static const topBarHeight = 44.0;
   static const dockHeight = 76.0;
-}
-
-/// El acento con el que se pinta la app para un color de portada: el mismo tono, pero **siempre luminoso** (una portada oscura daría un
-/// holograma que no se lee). Sin portada (o gris), el azul de siempre.
-Color holoAccent(Color? cover) {
-  if (cover == null) return holoBlue;
-  final hsl = HSLColor.fromColor(cover);
-  final lightness = hsl.lightness.clamp(0.58, 0.72);
-  final saturation = hsl.saturation.clamp(0.55, 0.95);
-  return hsl.withLightness(lightness).withSaturation(saturation).toColor();
 }
 
 extension HoloContext on BuildContext {

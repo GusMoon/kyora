@@ -100,7 +100,115 @@ void main() {
     });
   });
 
+  group('horas, rutinas y subtareas (datos)', () {
+    test('la hora, las subtareas y los pasos se guardan y se leen igual', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await PrefsAgendaStore.open();
+      await prefs.save(AgendaData(
+        tasks: [
+          Task(
+            id: 't',
+            title: 'Mudanza',
+            due: DateTime(2026, 12, 8),
+            minute: 17 * 60 + 30,
+            createdAt: DateTime(2026, 12, 1),
+            subtasks: const [Subtask(id: 's1', title: 'Cajas', done: true), Subtask(id: 's2', title: 'Camión')],
+          ),
+        ],
+        habits: [
+          Habit(
+            id: 'h',
+            title: 'Ejercicio',
+            days: const {1},
+            minute: 420,
+            createdAt: DateTime(2026, 12, 1),
+            steps: const [HabitStep(id: 'a', title: 'Calentar'), HabitStep(id: 'b', title: 'Sentadillas')],
+            stepChecks: const {'2026-12-07': {'a'}},
+          ),
+        ],
+      ));
+      final back = await prefs.load();
+      final t = back.tasks.single;
+      expect(t.at, DateTime(2026, 12, 8, 17, 30));
+      expect(t.subtasks.map((s) => (s.title, s.done)), [('Cajas', true), ('Camión', false)]);
+      final h = back.habits.single;
+      expect((h.minute, h.timeMinute, h.alertMinute), (420, 420, null));
+      expect(h.steps.map((s) => s.title), ['Calentar', 'Sentadillas']);
+      expect(h.stepsDoneOn(DateTime(2026, 12, 7)), {'a'});
+    });
+
+    test('un hábito de antes (solo con aviso) toma la hora del aviso', () {
+      final h = Habit.fromJson({'id': 'h', 'title': 'Leer', 'days': [1], 'alert_minute': 480, 'created_at': '2026-12-01T00:00:00.000'});
+      expect((h.minute, h.timeMinute, h.steps.length), (null, 480, 0));
+      final t = Task.fromJson({'id': 't', 'title': 'Vieja', 'due': '2026-12-08', 'done': false, 'created_at': '2026-12-01T00:00:00.000'});
+      expect((t.minute, t.at, t.subtasks.length), (null, null, 0));
+    });
+  });
+
   group('controlador', () {
+    test('los hábitos van por hora (los que se hacen antes primero, sin hora al final); las tareas del mismo día también', () async {
+      final agenda = make();
+      await agenda.start();
+      await agenda.addHabit('Sin hora', {1});
+      await agenda.addHabit('Noche', {1}, minute: 22 * 60);
+      await agenda.addHabit('Mañana', {1}, minute: 7 * 60);
+      expect(agenda.habits.map((h) => h.title), ['Mañana', 'Noche', 'Sin hora']);
+      await agenda.addTask('Sin hora', due: clock);
+      await agenda.addTask('Tarde', due: clock, minute: 18 * 60);
+      await agenda.addTask('Pronto', due: clock, minute: 11 * 60);
+      expect(agenda.tasks.map((t) => t.title), ['Pronto', 'Tarde', 'Sin hora']);
+      final t = agenda.tasks.first;
+      expect(t.at, DateTime(2026, 12, 7, 11));
+      await agenda.updateTask(t, clearMinute: true);
+      expect(agenda.tasks.firstWhere((x) => x.id == t.id).minute, isNull);
+      expect((await agenda.addTask('Sin día', minute: 600))!.minute, isNull, reason: 'sin día, la hora no cuenta');
+    });
+
+    test('una rutina: marcar todos sus pasos hace el hábito; marcar el hábito marca los pasos', () async {
+      final agenda = make();
+      await agenda.start();
+      var h = (await agenda.addHabit('Baño', {1, 2, 3, 4, 5, 6, 7}, steps: [(id: null, title: 'Ducha'), (id: null, title: 'Crema'), (id: null, title: '  ')]))!;
+      expect(h.steps.map((s) => s.title), ['Ducha', 'Crema']);
+      await agenda.toggleHabitStep(h, h.steps[0].id, clock);
+      h = agenda.habits.single;
+      expect((h.stepsDoneOn(clock).length, h.doneOn(clock)), (1, false));
+      await agenda.toggleHabitStep(h, h.steps[1].id, clock);
+      h = agenda.habits.single;
+      expect(h.doneOn(clock), isTrue);
+      expect(h.streak(clock), 1);
+      await agenda.toggleHabitStep(h, h.steps[0].id, clock);
+      expect(agenda.habits.single.doneOn(clock), isFalse);
+      await agenda.toggleHabit(agenda.habits.single, clock);
+      h = agenda.habits.single;
+      expect((h.doneOn(clock), h.stepsDoneOn(clock).length), (true, 2));
+      // cambiar la rutina conserva los pasos que siguen
+      await agenda.updateHabit(h, steps: [(id: h.steps[1].id, title: 'Crema'), (id: null, title: 'Peinarse')]);
+      h = agenda.habits.single;
+      expect(h.steps.map((s) => s.title), ['Crema', 'Peinarse']);
+      expect(h.stepsDoneOn(clock), {h.steps[0].id});
+    });
+
+    test('subtareas: hechas todas, la tarea queda hecha; desmarcar una la deja pendiente; marcar la tarea las marca todas', () async {
+      final agenda = make();
+      await agenda.start();
+      var t = (await agenda.addTask('Viaje', subtasks: [(id: null, title: 'Maleta'), (id: null, title: 'Billetes')]))!;
+      await agenda.toggleSubtask(t, t.subtasks[0].id);
+      t = agenda.tasks.single;
+      expect((t.subtasksDone, t.done), (1, false));
+      await agenda.toggleSubtask(t, t.subtasks[1].id);
+      t = agenda.tasks.single;
+      expect((t.done, t.doneAt), (true, clock));
+      await agenda.toggleSubtask(t, t.subtasks[1].id);
+      expect(agenda.tasks.single.done, isFalse);
+      await agenda.toggleTask(agenda.tasks.single);
+      t = agenda.tasks.single;
+      expect((t.done, t.subtasksDone), (true, 2));
+      await agenda.updateTask(t, subtasks: [(id: t.subtasks[0].id, title: 'Maleta'), (id: null, title: 'Pasaporte')]);
+      t = agenda.tasks.single;
+      expect(t.subtasks.map((s) => (s.title, s.done)), [('Maleta', true), ('Pasaporte', false)]);
+      expect(t.done, isFalse, reason: 'una subtarea nueva sin hacer la deja pendiente');
+    });
+
     test('un recordatorio pide permiso, se programa, se cancela al hacerlo y se reprograma al deshacerlo', () async {
       final agenda = make();
       await agenda.start();
@@ -281,6 +389,102 @@ void main() {
       await tester.tap(find.byKey(const Key('habit-check-0')));
       await tester.pumpAndSettle();
       expect(tester.widget<Text>(find.byKey(const Key('habit-streak-0'))).data, 'RACHA 1');
+    });
+
+    testWidgets('en la Agenda, lo que tiene hora sale como tarjeta a esa hora; lo que no, arriba', (tester) async {
+      await open(tester);
+      final r = (await tester.runAsync(() => agenda.addReminder('Llamar', DateTime(2026, 12, 7, 15, 30))))!;
+      final t = (await tester.runAsync(() => agenda.addTask('Pagar', due: clock, minute: 12 * 60, subtasks: [(id: null, title: 'Luz'), (id: null, title: 'Agua')])))!;
+      final h = (await tester.runAsync(() => agenda.addHabit('Correr', {1}, minute: 19 * 60, steps: [(id: null, title: 'Calentar')])))!;
+      final loose = (await tester.runAsync(() => agenda.addHabit('Agua', {1})))!;
+      await tester.pumpAndSettle();
+      for (final (key, hour) in [('slot-reminder-${r.id}', 15.5), ('slot-task-${t.id}', 12.0), ('slot-habit-${h.id}', 19.0)]) {
+        final card = find.byKey(Key(key));
+        await tester.ensureVisible(card);
+        await tester.pumpAndSettle();
+        expect(card, findsOneWidget, reason: key);
+        // la tarjeta empieza a la altura de su hora en la línea del día
+        final top = tester.getTopLeft(card).dy;
+        final hourTop = tester.getTopLeft(find.byKey(Key('hour-${hour.floor()}'))).dy;
+        expect(top - hourTop, closeTo((hour - hour.floor()) * CalendarSection.hourHeight + 8, 2), reason: key);
+      }
+      expect(find.text('0/2 subtareas'), findsNothing);
+      expect(find.textContaining('0/2 subtareas'), findsOneWidget);
+      expect(find.textContaining('rutina 0/1'), findsOneWidget);
+      expect(find.byKey(Key('day-habit-${loose.id}')), findsOneWidget, reason: 'sin hora: en la franja de arriba');
+      expect(find.byKey(Key('day-task-${t.id}')), findsNothing, reason: 'con hora: solo en su hora');
+      await tester.tap(find.byKey(Key('slot-habit-${h.id}-check')));
+      await tester.pumpAndSettle();
+      expect(agenda.habits.firstWhere((x) => x.id == h.id).doneOn(clock), isTrue);
+    });
+
+    testWidgets('deslizar a la izquierda pasa a la pestaña siguiente y a la derecha vuelve', (tester) async {
+      await open(tester);
+      final right = find.byKey(const Key('calendar-right'));
+      await tester.flingFrom(tester.getCenter(right), const Offset(-200, 0), 800);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('agenda-habits')), findsOneWidget);
+      await tester.flingFrom(tester.getCenter(right), const Offset(-200, 0), 800);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('agenda-reminders')), findsOneWidget);
+      await tester.flingFrom(tester.getCenter(right), const Offset(200, 0), 800);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('agenda-habits')), findsOneWidget);
+    });
+
+    testWidgets('crear una rutina con sus pasos y marcarlos desde Hábitos', (tester) async {
+      await open(tester);
+      await tab(tester, 'habits');
+      await tester.tap(find.byKey(const Key('habit-add')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('habit-title')), 'Ejercicio');
+      final field = find.byKey(const Key('habit-step-new'));
+      await tester.ensureVisible(field);
+      await tester.enterText(field, 'Calentar');
+      await tester.tap(find.byKey(const Key('habit-step-add')));
+      await tester.pumpAndSettle();
+      await tester.enterText(field, 'Sentadillas'); // sin pulsar «Añadir»: cuenta igual al guardar
+      await tester.tap(find.byKey(const Key('habit-save')));
+      await tester.pumpAndSettle();
+      expect(agenda.habits.single.steps.map((s) => s.title), ['Calentar', 'Sentadillas']);
+      await tester.tap(find.byKey(const Key('habit-steps-0')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('habit-step-0-0')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('habit-step-0-1')));
+      await tester.pumpAndSettle();
+      expect(agenda.habits.single.doneOn(clock), isTrue);
+      expect(find.text('RUTINA 2/2'), findsOneWidget);
+    });
+
+    testWidgets('una tarea con hora y subtareas: se crea en el editor y se marcan desde Tareas', (tester) async {
+      await open(tester);
+      await tab(tester, 'tasks');
+      await tester.tap(find.byKey(const Key('task-add')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('task-title')), 'Mudanza');
+      await tester.tap(find.byKey(const Key('task-due-today')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('task-time')), findsOneWidget);
+      final field = find.byKey(const Key('task-sub-new'));
+      await tester.ensureVisible(field);
+      await tester.enterText(field, 'Cajas');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      await tester.enterText(field, 'Camión');
+      await tester.tap(find.byKey(const Key('task-sub-add')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('task-sub-remove-0')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('task-save')));
+      await tester.pumpAndSettle();
+      final t = agenda.tasks.single;
+      expect(t.subtasks.map((s) => s.title), ['Camión']);
+      await tester.tap(find.byKey(const Key('task-subs-0')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('task-sub-0-0')));
+      await tester.pumpAndSettle();
+      expect(agenda.tasks.single.done, isTrue);
     });
 
     testWidgets('borrar pide confirmación', (tester) async {

@@ -1,28 +1,16 @@
 import 'package:flutter/material.dart';
 
-import '../../state/now_playing_backdrop.dart';
 import '../../theme.dart';
 import '../cyber/cyber_occupancy.dart';
 import '../holo/holo_background.dart';
 import 'device_shell.dart';
 import 'section_motion.dart';
 
-/// La portada de lo que suena, para quien quiera saberla (la música la usa para su color): cambia al cambiar de canción.
-class NowPlayingScope extends InheritedNotifier<NowPlayingBackdrop> {
-  const NowPlayingScope({super.key, super.notifier, required super.child});
-
-  /// La portada que suena, o `null` si no suena nada, no hay `NowPlayingScope` encima o lo que suena no tiene portada.
-  static ({String? file, String? url})? sourceOf(BuildContext context) => context.dependOnInheritedWidgetOfExactType<NowPlayingScope>()?.notifier?.source;
-}
-
 /// Toda la app dentro de la pantalla: el fondo del holograma y lo de dentro (el acceso, las secciones y lo que se abra encima).
 class AppBackdrop extends StatefulWidget {
-  const AppBackdrop({super.key, required this.child, this.nowPlaying});
+  const AppBackdrop({super.key, required this.child});
 
   final Widget child;
-
-  /// La portada de lo que suena. Sin esto no se sabe.
-  final NowPlayingBackdrop? nowPlaying;
 
   @override
   State<AppBackdrop> createState() => _AppBackdropState();
@@ -41,7 +29,7 @@ class _AppBackdropState extends State<AppBackdrop> {
   @override
   Widget build(BuildContext context) => CellOccupancyScope(
     occupancy: _occupancy,
-    child: NowPlayingScope(notifier: widget.nowPlaying, child: DeviceShell(key: const Key('app-backdrop'), screen: widget.child)),
+    child: DeviceShell(key: const Key('app-backdrop'), screen: widget.child),
   );
 }
 

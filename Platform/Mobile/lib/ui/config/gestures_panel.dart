@@ -8,8 +8,8 @@ import '../../theme.dart';
 import '../holo/holo.dart';
 import '../settings_rows.dart';
 
-/// Configuración > Gestos: si tocar dos veces el inicio apaga la pantalla, y si el servicio de accesibilidad de Kyora (el que la apaga) está
-/// activado, con un botón para activarlo. Al volver de Ajustes se vuelve a mirar.
+/// Configuración > Gestos: un interruptor por cada gesto de la app (agrupados por sección) y, aparte, si el servicio de accesibilidad de Kyora
+/// (el que apaga la pantalla) está activado, con un botón para activarlo. Al volver de Ajustes se vuelve a mirar.
 class GesturesPanel extends StatefulWidget {
   const GesturesPanel({super.key, required this.gestures, this.system});
 
@@ -53,40 +53,57 @@ class _GesturesPanelState extends State<GesturesPanel> with WidgetsBindingObserv
     final gestures = widget.gestures;
     return ListenableBuilder(
       listenable: gestures,
-      builder: (context, _) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SettingsRow(
-            key: const Key('settings-double-tap'),
-            icon: Icons.touch_app_outlined,
-            title: 'Tocar dos veces para apagar la pantalla',
-            subtitle: 'En el inicio, fuera del estado y de las fichas.',
-            trailing: Switch(value: gestures.doubleTapOff, onChanged: (on) => unawaited(gestures.setDoubleTapOff(on))),
-          ),
-          if (widget.system != null)
-            SettingsRow(
-              key: const Key('settings-lock-service'),
-              icon: Icons.accessibility_new_rounded,
-              title: 'Servicio de accesibilidad de Kyora',
-              subtitle: switch (_service) {
-                true => 'Activado: puede apagar la pantalla.',
-                false => 'Desactivado: actívalo en Ajustes > Accesibilidad > Kyora.',
-                null => 'Comprobando…',
-              },
-              danger: _service == false,
-              onTap: () => unawaited(widget.system!.openLockSettings()),
+      builder: (context, _) {
+        final rows = <Widget>[];
+        String? group;
+        for (final g in Gesture.values) {
+          if (g.group != group) {
+            group = g.group;
+            rows.add(Padding(
+              padding: const EdgeInsets.only(top: 14, bottom: 2),
+              child: Text(group.toUpperCase(), key: Key('gesture-group-$group'), style: Holo.label(size: 10.5, color: c.accent, glow: false)),
+            ));
+          }
+          rows.add(SettingsRow(
+            key: Key('gesture-${g.name}'),
+            title: g.label,
+            subtitle: g.hint,
+            trailing: Switch(key: Key('gesture-switch-${g.name}'), value: gestures.isOn(g), onChanged: (on) => unawaited(gestures.set(g, on))),
+          ));
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text('Apaga los gestos que no quieras. Los encendidos funcionan igual que siempre.', style: Holo.text(size: 13, color: c.dim)),
             ),
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(
-              'En Android 13 o más nuevo, si Kyora sale en gris en Accesibilidad: Ajustes > Apps > Kyora > ⋮ > «Permitir ajustes restringidos», '
-              'y luego actívalo. Solo se usa para apagar la pantalla.',
-              style: Holo.text(size: 12.5, color: c.dim),
+            ...rows,
+            if (widget.system != null)
+              SettingsRow(
+                key: const Key('settings-lock-service'),
+                icon: Icons.accessibility_new_rounded,
+                title: 'Servicio de accesibilidad de Kyora',
+                subtitle: switch (_service) {
+                  true => 'Activado: puede apagar la pantalla.',
+                  false => 'Desactivado: actívalo en Ajustes > Accesibilidad > Kyora.',
+                  null => 'Comprobando…',
+                },
+                danger: _service == false,
+                onTap: () => unawaited(widget.system!.openLockSettings()),
+              ),
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                'En Android 13 o más nuevo, si Kyora sale en gris en Accesibilidad: Ajustes > Apps > Kyora > ⋮ > «Permitir ajustes restringidos», '
+                'y luego actívalo. Solo se usa para apagar la pantalla.',
+                style: Holo.text(size: 12.5, color: c.dim),
+              ),
             ),
-          ),
-        ],
-      ),
+          ],
+        );
+      },
     );
   }
 }

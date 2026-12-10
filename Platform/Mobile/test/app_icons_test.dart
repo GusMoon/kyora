@@ -192,7 +192,8 @@ void main() {
     testWidgets('en la cuadrícula: menú de la app → «Cambiar icono…» → un icono del paquete', (tester) async {
       await openShell(tester);
       await swipeUp(tester);
-      expect(find.byType(PackTile), findsNothing);
+      // en la cuadrícula van con el suyo (la barra de abajo siempre lleva los del paquete)
+      expect(find.descendant(of: find.byKey(const Key('app-grid')), matching: find.byType(PackTile)), findsNothing);
       await tester.longPress(find.byKey(const Key('app-com.whatsapp')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Cambiar icono…'));
@@ -228,29 +229,6 @@ void main() {
       await tester.tap(find.byKey(const Key('icon-original')));
       await tester.pumpAndSettle();
       expect(icons.chosen, isEmpty);
-    });
-
-    testWidgets('en la barra de abajo: mantener un lugar con una app ofrece cambiar el icono, y lo cambia', (tester) async {
-      await dock.setSlot(0, 'com.whatsapp');
-      await openShell(tester);
-      await tester.longPress(find.byKey(const Key('dock-0')));
-      await tester.pumpAndSettle();
-      expect(find.text('Cambiar de app…'), findsOneWidget);
-      expect(find.text('Dejar el lugar vacío'), findsOneWidget);
-      await tester.tap(find.text('Cambiar icono…'));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('icon-pick-messages')), findsOneWidget);
-      await tester.tap(find.byKey(const Key('icon-pick-messages')));
-      await tester.pumpAndSettle();
-      expect(icons.chosen, {'com.whatsapp': PackGlyph.messages});
-      expect(find.descendant(of: find.byKey(const Key('dock-0')), matching: find.byType(PackTile)), findsOneWidget);
-    });
-
-    testWidgets('mantener un lugar vacío de la barra sigue yendo a elegir app', (tester) async {
-      await openShell(tester);
-      await tester.longPress(find.byKey(const Key('dock-5')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('apps-picker')), findsOneWidget);
     });
   });
 

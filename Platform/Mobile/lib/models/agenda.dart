@@ -34,9 +34,55 @@ int reminderNotifIdFor(String id) => (1 << 20) + _fnv(id) % ((1 << 30) - (1 << 2
 /// El número del aviso de un hábito un día de la semana (1 = lunes): desde 2³⁰, ocho por hábito.
 int habitNotifIdFor(String id, int weekday) => (1 << 30) + (_fnv(id) % (1 << 26)) * 8 + weekday;
 
-/// Una **tarea**: algo por hacer, con un día límite si se quiere.
+/// «08:05» de unos minutos desde medianoche.
+String minuteText(int minute) => '${(minute ~/ 60).toString().padLeft(2, '0')}:${(minute % 60).toString().padLeft(2, '0')}';
+
+/// Una **subtarea**: un paso de una tarea, con su casilla.
+class Subtask {
+  const Subtask({required this.id, required this.title, this.done = false});
+
+  final String id;
+  final String title;
+  final bool done;
+
+  Subtask copyWith({String? title, bool? done}) => Subtask(id: id, title: title ?? this.title, done: done ?? this.done);
+
+  Map<String, Object?> toJson() => {'id': id, 'title': title, 'done': done};
+
+  factory Subtask.fromJson(Map<String, Object?> json) => Subtask(id: json['id']! as String, title: json['title']! as String, done: json['done'] == true);
+}
+
+/// Un **paso de una rutina**: lo que se hace dentro de un hábito (las series de un entrenamiento, los pasos del baño…).
+class HabitStep {
+  const HabitStep({required this.id, required this.title});
+
+  final String id;
+  final String title;
+
+  Map<String, Object?> toJson() => {'id': id, 'title': title};
+
+  factory HabitStep.fromJson(Map<String, Object?> json) => HabitStep(id: json['id']! as String, title: json['title']! as String);
+}
+
+List<T> _listOf<T>(Object? raw, T Function(Map<String, Object?>) parse) => [
+  if (raw is List)
+    for (final item in raw)
+      if (item is Map<String, Object?>) parse(item),
+];
+
+/// Una **tarea**: algo por hacer, con un día límite (y una hora) si se quiere, y sus subtareas.
 class Task {
-  const Task({required this.id, required this.title, required this.createdAt, this.notes = '', this.due, this.done = false, this.doneAt});
+  const Task({
+    required this.id,
+    required this.title,
+    required this.createdAt,
+    this.notes = '',
+    this.due,
+    this.minute,
+    this.done = false,
+    this.doneAt,
+    this.subtasks = const [],
+  });
 
   final String id;
   final String title;
@@ -44,21 +90,32 @@ class Task {
 
   /// El día límite (a medianoche), o `null` sin fecha.
   final DateTime? due;
+
+  /// A qué hora de ese día (minutos desde medianoche), o `null` sin hora. Sin día no cuenta.
+  final int? minute;
   final bool done;
   final DateTime createdAt;
   final DateTime? doneAt;
+  final List<Subtask> subtasks;
+
+  /// El momento exacto (día y hora), si tiene los dos: así sale en su hora en la Agenda.
+  DateTime? get at => due == null || minute == null ? null : DateTime(due!.year, due!.month, due!.day, minute! ~/ 60, minute! % 60);
+
+  int get subtasksDone => subtasks.where((s) => s.done).length;
 
   /// Pasó su día y no está hecha.
   bool overdueOn(DateTime today) => !done && due != null && due!.isBefore(dayOnly(today));
 
-  Task copyWith({String? title, String? notes, Object? due = _keep, bool? done, Object? doneAt = _keep}) => Task(
+  Task copyWith({String? title, String? notes, Object? due = _keep, Object? minute = _keep, bool? done, Object? doneAt = _keep, List<Subtask>? subtasks}) => Task(
     id: id,
     title: title ?? this.title,
     notes: notes ?? this.notes,
     due: identical(due, _keep) ? this.due : due as DateTime?,
+    minute: identical(minute, _keep) ? this.minute : minute as int?,
     done: done ?? this.done,
     createdAt: createdAt,
     doneAt: identical(doneAt, _keep) ? this.doneAt : doneAt as DateTime?,
+    subtasks: subtasks ?? this.subtasks,
   );
 
   Map<String, Object?> toJson() => {
@@ -66,9 +123,11 @@ class Task {
     'title': title,
     'notes': notes,
     'due': due == null ? null : dayKey(due!),
+    'minute': minute,
     'done': done,
     'created_at': createdAt.toIso8601String(),
     'done_at': doneAt?.toIso8601String(),
+    'subtasks': [for (final s in subtasks) s.toJson()],
   };
 
   factory Task.fromJson(Map<String, Object?> json) => Task(
@@ -76,9 +135,11 @@ class Task {
     title: json['title']! as String,
     notes: (json['notes'] as String?) ?? '',
     due: dayOfKey(json['due'] as String?),
+    minute: (json['minute'] as num?)?.toInt(),
     done: json['done'] == true,
     createdAt: DateTime.tryParse(json['created_at'] as String? ?? '') ?? DateTime(2026),
     doneAt: DateTime.tryParse(json['done_at'] as String? ?? ''),
+    subtasks: _listOf(json['subtasks'], Subtask.fromJson),
   );
 }
 
@@ -113,9 +174,20 @@ class Reminder {
 }
 
 /// Un **hábito**: algo que se hace ciertos días de la semana. Cada día hecho se marca; la **racha** cuenta los días seguidos que tocaba
-/// y se hizo. Con `alertMinute`, avisa esos días a esa hora.
+/// y se hizo. Puede tener una **hora** (`minute`: sale a esa hora en la Agenda) y, con `alertMinute`, avisa esos días a esa hora. Si es
+/// una **rutina**, tiene sus pasos (`steps`): se marcan uno a uno y, hechos todos, el hábito queda hecho.
 class Habit {
-  const Habit({required this.id, required this.title, required this.days, required this.createdAt, this.alertMinute, this.checks = const {}});
+  const Habit({
+    required this.id,
+    required this.title,
+    required this.days,
+    required this.createdAt,
+    this.alertMinute,
+    this.minute,
+    this.checks = const {},
+    this.steps = const [],
+    this.stepChecks = const {},
+  });
 
   final String id;
   final String title;
@@ -125,13 +197,31 @@ class Habit {
 
   /// A qué hora avisa (minutos desde medianoche), o `null` sin aviso.
   final int? alertMinute;
+
+  /// A qué hora se hace (minutos desde medianoche), o `null` sin hora.
+  final int? minute;
   final DateTime createdAt;
 
   /// Los días hechos («2026-12-07»).
   final Set<String> checks;
 
+  /// Los pasos de la rutina (vacío: un hábito simple).
+  final List<HabitStep> steps;
+
+  /// Los pasos hechos cada día («2026-12-07» → ids).
+  final Map<String, Set<String>> stepChecks;
+
+  /// Su hora en el día: la suya o, en los hábitos de antes, la del aviso.
+  int? get timeMinute => minute ?? alertMinute;
+
   bool isOn(DateTime day) => days.contains(day.weekday);
   bool doneOn(DateTime day) => checks.contains(dayKey(day));
+
+  /// Los pasos hechos ese día (solo los que siguen en la rutina).
+  Set<String> stepsDoneOn(DateTime day) {
+    final done = stepChecks[dayKey(day)] ?? const {};
+    return {for (final s in steps) if (done.contains(s.id)) s.id};
+  }
 
   /// Los días seguidos que tocaba y se hicieron, hasta hoy. Si hoy toca y aún no está hecho, no rompe la racha (todavía hay tiempo).
   int streak(DateTime today) {
@@ -150,13 +240,24 @@ class Habit {
     return count;
   }
 
-  Habit copyWith({String? title, Set<int>? days, Object? alertMinute = _keep, Set<String>? checks}) => Habit(
+  Habit copyWith({
+    String? title,
+    Set<int>? days,
+    Object? alertMinute = _keep,
+    Object? minute = _keep,
+    Set<String>? checks,
+    List<HabitStep>? steps,
+    Map<String, Set<String>>? stepChecks,
+  }) => Habit(
     id: id,
     title: title ?? this.title,
     days: days ?? this.days,
     alertMinute: identical(alertMinute, _keep) ? this.alertMinute : alertMinute as int?,
+    minute: identical(minute, _keep) ? this.minute : minute as int?,
     createdAt: createdAt,
     checks: checks ?? this.checks,
+    steps: steps ?? this.steps,
+    stepChecks: stepChecks ?? this.stepChecks,
   );
 
   Map<String, Object?> toJson() => {
@@ -164,8 +265,14 @@ class Habit {
     'title': title,
     'days': days.toList()..sort(),
     'alert_minute': alertMinute,
+    'minute': minute,
     'created_at': createdAt.toIso8601String(),
     'checks': checks.toList()..sort(),
+    'steps': [for (final s in steps) s.toJson()],
+    'step_checks': {
+      for (final MapEntry(:key, :value) in stepChecks.entries)
+        if (value.isNotEmpty) key: value.toList()..sort(),
+    },
   };
 
   factory Habit.fromJson(Map<String, Object?> json) => Habit(
@@ -173,8 +280,15 @@ class Habit {
     title: json['title']! as String,
     days: {for (final d in (json['days'] as List?) ?? const []) (d as num).toInt()},
     alertMinute: (json['alert_minute'] as num?)?.toInt(),
+    minute: (json['minute'] as num?)?.toInt(),
     createdAt: DateTime.tryParse(json['created_at'] as String? ?? '') ?? DateTime(2026),
     checks: {for (final d in (json['checks'] as List?) ?? const []) d as String},
+    steps: _listOf(json['steps'], HabitStep.fromJson),
+    stepChecks: {
+      if (json['step_checks'] case final Map<String, Object?> map)
+        for (final MapEntry(:key, :value) in map.entries)
+          if (value is List) key: {for (final id in value) '$id'},
+    },
   );
 }
 

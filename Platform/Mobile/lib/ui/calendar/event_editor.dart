@@ -13,7 +13,7 @@ import '../holo/holo_menu.dart';
 import '../holo/holo_panel.dart';
 import '../server/file_navigator.dart' show confirmHolo;
 
-/// El editor de un evento, en un panel del holograma: título, nota, calendario, día, hora de inicio y de fin (o todo el día). Sin [event]
+/// El editor de un evento, en un panel del holograma: título, nota, día, hora de inicio y de fin (o todo el día). Sin [event]
 /// crea uno el día [day] a la hora [startHour]; con él, lo edita y deja borrarlo.
 Future<void> showEventEditor(
   BuildContext context, {
@@ -52,7 +52,7 @@ class _EventEditorState extends State<_EventEditor> {
   late TimeOfDay _start;
   late TimeOfDay _end;
   late bool _allDay = widget.event?.allDay ?? false;
-  late String _calendar = widget.event?.calendar ?? (widget.calendars.calendars.isEmpty ? defaultCalendar : widget.calendars.calendars.first.name);
+  late final String _calendar = widget.event?.calendar ?? defaultCalendar; // ya no se elige: los nuevos van al de siempre
   String? _error;
 
   @override
@@ -197,30 +197,6 @@ class _EventEditorState extends State<_EventEditor> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 12),
-                  Text('CALENDARIO', style: Holo.label(size: 9.5, color: c.dim, glow: false)),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final cal in widget.calendars.calendars)
-                        GestureDetector(
-                          key: Key('event-calendar-${cal.name}'),
-                          onTap: () => setState(() => _calendar = cal.name),
-                          child: AnimatedContainer(
-                            duration: Holo.fast,
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(20),
-                              color: cal.name == _calendar ? _hex(cal.color).withValues(alpha: 0.25) : Colors.transparent,
-                              border: Border.all(color: _hex(cal.color).withValues(alpha: cal.name == _calendar ? 1 : 0.4)),
-                            ),
-                            child: Text(cal.name, style: Holo.text(size: 14, color: c.ink)),
-                          ),
-                        ),
-                    ],
-                  ),
                   const SizedBox(height: 18),
                   Row(
                     children: [
@@ -238,10 +214,5 @@ class _EventEditorState extends State<_EventEditor> {
         ),
       ),
     );
-  }
-
-  static Color _hex(String hex) {
-    final value = int.tryParse('ff${hex.replaceAll('#', '')}', radix: 16);
-    return value == null ? holoBlue : Color(value);
   }
 }

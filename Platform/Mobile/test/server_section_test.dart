@@ -46,7 +46,7 @@ void main() {
     server.dispose();
   });
 
-  Future<void> open(WidgetTester tester, {bool signedIn = true, ChatController? chat, FilePick? pick}) async {
+  Future<void> open(WidgetTester tester, {bool signedIn = true, ChatController? chat, FilePick? pick, ServerFocus? focus, VoidCallback? onExit}) async {
     useLandscape(tester);
     reduceMotion(tester);
     await tester.pumpWidget(MaterialApp(
@@ -63,6 +63,8 @@ void main() {
             return true;
           },
           pick: pick ?? (_) async => const [],
+          focus: focus,
+          onExit: onExit,
         ),
       ),
     ));
@@ -113,6 +115,38 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('local-navigator')), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  group('una sola de las dos (las fichas Archivos y Servidor del inicio)', () {
+    testWidgets('Archivos abre directamente Local: sin la escena ni el cambio a Servidor; volver sale de la sección', (tester) async {
+      var exits = 0;
+      await open(tester, focus: ServerFocus.local, onExit: () => exits++);
+      expect(find.byKey(const Key('local-navigator')), findsOneWidget);
+      expect(find.byKey(const Key('server-scene')), findsNothing);
+      expect(find.byKey(const Key('nav-mode-1')), findsNothing);
+      await tester.tap(find.byKey(const Key('nav-back')));
+      await tester.pumpAndSettle();
+      expect(exits, 1);
+      expect(find.byKey(const Key('local-navigator')), findsOneWidget, reason: 'nunca vuelve a la escena');
+    });
+
+    testWidgets('Servidor abre directamente el servidor; «atrás» sale de un tipo y después deja salir de la sección', (tester) async {
+      await open(tester, focus: ServerFocus.cloud);
+      expect(find.byKey(const Key('cloud-navigator')), findsOneWidget);
+      expect(find.byKey(const Key('nav-mode-0')), findsNothing);
+      final route = ModalRoute.of(tester.element(find.byKey(const Key('cloud-navigator'))))!;
+      expect(route.popDisposition, RoutePopDisposition.bubble, reason: 'en su raíz, «atrás» es de la sección');
+      await tester.tap(find.byKey(const Key('nav-row-1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('nav-action-Entrar')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('nav-crumb-1')), findsOneWidget);
+      expect(route.popDisposition, RoutePopDisposition.doNotPop, reason: 'dentro de un tipo, «atrás» sale de él');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('nav-crumb-1')), findsNothing);
+      expect(find.byKey(const Key('cloud-navigator')), findsOneWidget);
+    });
   });
 
   testWidgets('en el hueco real del teléfono (entre las dos barras) el navegador cabe sin desbordarse', (tester) async {

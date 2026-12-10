@@ -208,6 +208,18 @@ class ChatRepository implements BridgeBackend, ChatBackend, MusicBackend, Accoun
   }
 
   @override
+  Future<bool> deleteTrack(Track track) async {
+    // primero la fila (si las reglas no dejan, no se toca el archivo) y luego el MP3
+    final rows = await _guard(() => _client.from('music_tracks').delete().eq('id', track.id).select('id'));
+    if ((rows as List).isEmpty) {
+      await confirmReceived(track.id);
+      return false;
+    }
+    await _guard(() => _client.storage.from(AppConfig.bucket).remove([track.storagePath]));
+    return true;
+  }
+
+  @override
   Future<void> confirmReceived(String trackId) async {
     await _guard(() => _client.rpc('confirm_track_received', params: {'p_id': trackId}));
   }
@@ -316,7 +328,7 @@ class ChatRepository implements BridgeBackend, ChatBackend, MusicBackend, Accoun
   /// Sube el archivo como un **envío** del Server (un mensaje con ese adjunto, igual que el chat): así la PC lo recibe y lo ve en
   /// su Server, y en la Nube sale como «móvil». Si el mensaje no se pudo crear, el archivo subido se quita para no dejarlo huérfano.
   @override
-  Future<void> uploadCloudFile(String name, String mime, Uint8List bytes) async {
+  Future<String> uploadCloudFile(String name, String mime, Uint8List bytes) async {
     final uid = userId;
     if (uid == null) throw const ChatException('Entra con tu cuenta para subir a la nube.');
     final conversation = await ensureConversation();
@@ -337,6 +349,7 @@ class ChatRepository implements BridgeBackend, ChatBackend, MusicBackend, Accoun
       } catch (_) {}
       rethrow;
     }
+    return 'chat:$id';
   }
 
   @override

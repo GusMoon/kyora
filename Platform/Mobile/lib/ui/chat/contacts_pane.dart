@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../data/gesture_settings.dart';
 import '../../data/contacts_source.dart';
 import '../../state/contacts_controller.dart';
 import '../../theme.dart';
@@ -217,7 +218,7 @@ class _ContactsPaneState extends State<ContactsPane> {
         padding: const EdgeInsets.fromLTRB(6, 6, 6, 6),
         itemExtent: 52,
         itemCount: entries.length,
-        itemBuilder: (context, i) => _ContactRow(entry: entries[i], onTap: () => _open(entries[i]), onLongPress: () => _menu(entries[i]), onCall: () => _call(entries[i])),
+        itemBuilder: (context, i) => _ContactRow(entry: entries[i], onTap: () => _open(entries[i]), onLongPress: GestureScope.of(context).isOn(Gesture.chatHold) ? () => _menu(entries[i]) : null, onCall: () => _call(entries[i])),
       ),
     };
     return HoloPanel(padding: EdgeInsets.zero, child: body);
@@ -229,7 +230,7 @@ class _ContactRow extends StatelessWidget {
 
   final ContactEntry entry;
   final VoidCallback onTap;
-  final VoidCallback onLongPress;
+  final VoidCallback? onLongPress;
   final VoidCallback onCall;
 
   @override

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../../theme.dart';
+import 'edge_motion.dart';
 import 'section_motion.dart';
 
 /// Un texto que **se escribe solo**, como en las animaciones de hacking: de izquierda a derecha las letras se van descifrando; justo delante de
@@ -99,6 +100,9 @@ class _HackTextState extends State<HackText> with SingleTickerProviderStateMixin
   bool _done = false;
   double _delayMs = 0;
   double _progress = 0;
+
+  /// La vez que entró la pantalla (el inicio o una sección) que lo lleva: al volver a entrar, se escribe otra vez.
+  int? _paneRun;
   int _tick = 0;
 
   Duration get _duration => HackText.timeFor(widget.text.length, widget.perChar);
@@ -106,6 +110,7 @@ class _HackTextState extends State<HackText> with SingleTickerProviderStateMixin
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final pane = PaneMotion.maybeOf(context);
     if (!_started) {
       _started = true;
       final motion = SectionMotion.maybeOf(context);
@@ -113,9 +118,14 @@ class _HackTextState extends State<HackText> with SingleTickerProviderStateMixin
       if (motion != null && motion.leaving) {
         _finish();
       } else {
-        _begin((motion == null || motion.direct ? 0.0 : SectionMotion.waitFor(motion.animation.value, widget.order)) + widget.delay.inMilliseconds);
+        final wait = motion == null || motion.direct ? (pane == null ? 0.0 : PaneMotion.waitMs(pane.animation)) : SectionMotion.waitFor(motion.animation.value, widget.order);
+        _begin(wait + widget.delay.inMilliseconds);
       }
+    } else if (pane != null && _paneRun != null && pane.run != _paneRun) {
+      // su pantalla vuelve a entrar: se escribe otra vez cuando lleguen sus componentes
+      _begin(PaneMotion.waitMs(pane.animation) + widget.delay.inMilliseconds);
     }
+    _paneRun = pane?.run;
   }
 
   @override

@@ -203,5 +203,6 @@ abstract class CloudBackend {
   Future<CloudDeleteResult> deleteCloudFile(CloudFile file);
 
   /// Sube un archivo **al servidor** (desde Local) como un envío: la PC lo recibe y sale en el Server de los dos hasta que lo borres.
-  Future<void> uploadCloudFile(String name, String mime, Uint8List bytes);
+  /// Devuelve su id en la Nube (`chat:<id>`, el mismo que [CloudFile.id]).
+  Future<String> uploadCloudFile(String name, String mime, Uint8List bytes);
 }

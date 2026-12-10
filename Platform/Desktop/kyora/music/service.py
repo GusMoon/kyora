@@ -353,19 +353,33 @@ class MusicService:
                 progress(ytdlp.percent(d))
 
         progress(0)
-        opts = ytdlp.download_opts(self._music_dir, self._browser(), self._find_ffmpeg(), hook, self._cookies_file())
-        try:
+
+        def run(use_cookies):
+            opts = ytdlp.download_opts(self._music_dir, self._browser(), self._find_ffmpeg(), hook,
+                                       self._cookies_file(), use_cookies=use_cookies)
             self._music_dir.mkdir(parents=True, exist_ok=True)
             with self._runner(opts) as ydl:
                 info = ydl.extract_info(ytdlp.video_url(video_id), download=True)
-                path = ytdlp.final_path(info, ydl)
                 title = (info or {}).get("title") if isinstance(info, dict) else None
+                return ytdlp.final_path(info, ydl), title
+
+        used_cookies = True
+        try:
+            try:
+                path, title = run(True)
+            except Exception as exc:  # noqa: BLE001
+                if self._cancel.is_set() or not ytdlp.format_refused(exc):
+                    raise
+                # con las cookies YouTube no da audio (suelen estar caducadas): se intenta otra vez sin ellas
+                log.warning("Descarga de %s con cookies sin formato, reintento sin cookies: %s", video_id, exc)
+                used_cookies = False
+                path, title = run(False)
         except Exception as exc:  # noqa: BLE001
             if self._cancel.is_set():
                 progress(0, "pending")
                 return None
             log.warning("Descarga de %s: %s", video_id, exc)
-            progress(0, "error", error=ytdlp.friendly_error(exc, self._browser()))
+            progress(0, "error", error=ytdlp.friendly_error(exc, self._browser(), cookies=used_cookies))
             return False
         recipient, name = self._targets.pop(video_id, (None, "Yo"))
         if self.on_done is None:  # sin sincronización: el MP3 se queda donde se bajó

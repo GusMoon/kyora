@@ -11,6 +11,8 @@ import 'widgets/focus_space.dart';
 import 'widgets/form_page.dart';
 import 'widgets/pixel_glyph.dart';
 import 'widgets/section_motion.dart';
+import 'notices/notice_layer.dart';
+import '../state/notice_center.dart';
 
 /// **Contraseñas**: la misma bóveda que la de Merida (mismas tablas y mismo cifrado). Sin crear, pide una **contraseña maestra** (mínimo 12 caracteres y
 /// sin forma de recuperarla); creada, se abre con ella. Abierta, enseña las entradas con buscador (por servicio, correo, usuario y URL): tocar una la
@@ -57,7 +59,7 @@ class _PasswordsPageState extends State<PasswordsPage> with WidgetsBindingObserv
 
   Future<void> _copy(String label, String text) async {
     await _ctrl.copy(text);
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$label copiado. Se borrará del portapapeles en 30 segundos.')));
+    if (mounted) showNotice(context, '$label copiado. Se borrará del portapapeles en 30 segundos.', kind: NoticeKind.success);
   }
 
   Future<void> _edit({VaultItem? existing}) => showFormPage<void>(
@@ -86,7 +88,7 @@ class _PasswordsPageState extends State<PasswordsPage> with WidgetsBindingObserv
     try {
       await _ctrl.remove(item);
     } on ChatException catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      if (mounted) showNotice(context, e.message, kind: NoticeKind.error);
     }
   }
 

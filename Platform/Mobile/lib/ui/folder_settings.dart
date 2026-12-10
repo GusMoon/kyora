@@ -102,16 +102,7 @@ class FolderSettingsSheetState extends State<FolderSettingsSheet> {
               decoration: const InputDecoration(labelText: 'Subcarpeta (puede ir vacía)', hintText: 'Kyora'),
             ),
           ],
-          const SizedBox(height: 6),
-          SwitchListTile(
-            key: const Key('auto-switch'),
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Guardar solas las canciones nuevas'),
-            subtitle: Text('Con la app abierta, lo que te manden llega aquí y se guarda.', style: TextStyle(color: context.colors.dim)),
-            value: _next.auto,
-            onChanged: (value) => setState(() => _next = _next.copyWith(auto: value)),
-          ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 16),
           FilledButton(
             key: const Key('settings-save'),
             onPressed: () => Navigator.pop(context, _next.copyWith(folder: _folder.text)),

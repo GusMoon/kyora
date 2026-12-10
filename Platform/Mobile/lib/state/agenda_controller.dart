@@ -7,6 +7,9 @@ import '../data/agenda_store.dart';
 import '../data/alarm_scheduler.dart';
 import '../models/agenda.dart';
 
+/// Un paso o subtarea tal como sale del editor: con `id` si ya existía (conserva si estaba hecho), sin él si es nuevo.
+typedef AgendaDraft = ({String? id, String title});
+
 /// La **agenda del teléfono**: tareas, recordatorios y hábitos. Todo se guarda al instante en el teléfono (no se sincroniza) y los avisos
 /// (los recordatorios pendientes y los hábitos con hora) quedan programados en Android, así suenan con la app cerrada y tras reiniciar. Al
 /// empezar se vuelven a programar, por si el sistema los perdió.
@@ -48,13 +51,16 @@ class AgendaController extends ChangeNotifier {
 
   // ---------- lo que se ve ----------
 
-  /// Las pendientes (las que vencen antes primero; las sin fecha al final) y luego las hechas (la más reciente primero).
+  /// Las pendientes (las que vencen antes primero: por día y, ese día, por hora, con las sin hora al final del día; las sin fecha al
+  /// final) y luego las hechas (la más reciente primero).
   List<Task> get tasks {
     final pending = [for (final t in _tasks) if (!t.done) t]
       ..sort((a, b) {
         if (a.due == null || b.due == null) return a.due == null ? (b.due == null ? a.createdAt.compareTo(b.createdAt) : 1) : -1;
         final byDay = a.due!.compareTo(b.due!);
-        return byDay != 0 ? byDay : a.createdAt.compareTo(b.createdAt);
+        if (byDay != 0) return byDay;
+        final byTime = (a.minute ?? 24 * 60).compareTo(b.minute ?? 24 * 60);
+        return byTime != 0 ? byTime : a.createdAt.compareTo(b.createdAt);
       });
     final done = [for (final t in _tasks) if (t.done) t]..sort((a, b) => (b.doneAt ?? b.createdAt).compareTo(a.doneAt ?? a.createdAt));
     return [...pending, ...done];
@@ -67,7 +73,12 @@ class AgendaController extends ChangeNotifier {
     return [...pending, ...done];
   }
 
-  List<Habit> get habits => [..._habits]..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+  /// Por hora (los que se hacen antes primero; los sin hora al final) y, a igual hora, por antigüedad.
+  List<Habit> get habits => [..._habits]
+    ..sort((a, b) {
+      final byTime = (a.timeMinute ?? 24 * 60).compareTo(b.timeMinute ?? 24 * 60);
+      return byTime != 0 ? byTime : a.createdAt.compareTo(b.createdAt);
+    });
 
   /// Lo de un día: las tareas que vencen ese día (y, si es hoy, las atrasadas), los recordatorios de ese día y los hábitos que tocan.
   List<Task> tasksOn(DateTime day) {
@@ -99,25 +110,74 @@ class AgendaController extends ChangeNotifier {
 
   // ---------- tareas ----------
 
-  Future<Task?> addTask(String title, {DateTime? due, String notes = ''}) async {
+  Future<Task?> addTask(String title, {DateTime? due, int? minute, String notes = '', List<AgendaDraft> subtasks = const []}) async {
     final clean = title.trim();
     if (clean.isEmpty) return null;
-    final t = Task(id: _newId(), title: clean, notes: notes.trim(), due: due == null ? null : dayOnly(due), createdAt: _now());
+    final t = Task(
+      id: _newId(),
+      title: clean,
+      notes: notes.trim(),
+      due: due == null ? null : dayOnly(due),
+      minute: due == null ? null : minute,
+      createdAt: _now(),
+      subtasks: _subtasks(const [], subtasks),
+    );
     _tasks = [..._tasks, t];
     await _save();
     return t;
   }
 
-  /// Cambia el título, la nota o el día límite (`clearDue` lo quita).
-  Future<void> updateTask(Task task, {String? title, String? notes, DateTime? due, bool clearDue = false}) async {
+  /// Cambia el título, la nota, el día límite (`clearDue` lo quita, y con él la hora), la hora (`clearMinute` la quita) o las subtareas.
+  Future<void> updateTask(
+    Task task, {
+    String? title,
+    String? notes,
+    DateTime? due,
+    bool clearDue = false,
+    int? minute,
+    bool clearMinute = false,
+    List<AgendaDraft>? subtasks,
+  }) async {
     final clean = title?.trim();
     if (clean != null && clean.isEmpty) return;
-    _replaceTask(task.id, (t) => t.copyWith(title: clean, notes: notes?.trim(), due: clearDue ? null : (due == null ? t.due : dayOnly(due))));
+    _replaceTask(task.id, (t) {
+      final day = clearDue ? null : (due == null ? t.due : dayOnly(due));
+      final time = day == null || clearMinute ? null : (minute ?? t.minute);
+      final subs = subtasks == null ? t.subtasks : _subtasks(t.subtasks, subtasks);
+      final allDone = subs.isNotEmpty && subs.every((s) => s.done);
+      final changed = subs.isNotEmpty && allDone != t.done && subtasks != null;
+      return t.copyWith(
+        title: clean,
+        notes: notes?.trim(),
+        due: day,
+        minute: time,
+        subtasks: subs,
+        done: changed ? allDone : null,
+        doneAt: changed ? (allDone ? _now() : null) : t.doneAt,
+      );
+    });
     await _save();
   }
 
+  List<Subtask> _subtasks(List<Subtask> old, List<AgendaDraft> drafts) => [
+    for (final d in drafts)
+      if (d.title.trim().isNotEmpty)
+        Subtask(id: d.id ?? _newId(), title: d.title.trim(), done: old.where((s) => s.id == d.id).firstOrNull?.done ?? false),
+  ];
+
+  /// Hecha o pendiente otra vez; con subtareas, todas pasan a lo mismo.
   Future<void> toggleTask(Task task) async {
-    _replaceTask(task.id, (t) => t.copyWith(done: !t.done, doneAt: t.done ? null : _now()));
+    _replaceTask(task.id, (t) => t.copyWith(done: !t.done, doneAt: t.done ? null : _now(), subtasks: [for (final s in t.subtasks) s.copyWith(done: !t.done)]));
+    await _save();
+  }
+
+  /// Marca o desmarca una subtarea. Hechas todas, la tarea queda hecha; desmarcar una la deja pendiente.
+  Future<void> toggleSubtask(Task task, String subtaskId) async {
+    _replaceTask(task.id, (t) {
+      final subs = [for (final s in t.subtasks) s.id == subtaskId ? s.copyWith(done: !s.done) : s];
+      final all = subs.isNotEmpty && subs.every((s) => s.done);
+      return t.copyWith(subtasks: subs, done: all, doneAt: all ? (t.doneAt ?? _now()) : null);
+    });
     await _save();
   }
 
@@ -167,29 +227,71 @@ class AgendaController extends ChangeNotifier {
 
   // ---------- hábitos ----------
 
-  /// Un hábito nuevo que toca esos días (1 = lunes); con `alertMinute`, avisa esos días a esa hora.
-  Future<Habit?> addHabit(String title, Set<int> days, {int? alertMinute}) async {
+  /// Un hábito nuevo que toca esos días (1 = lunes); con `minute`, sale a esa hora en la Agenda; con `alertMinute`, avisa esos días a esa
+  /// hora; con `steps`, es una rutina.
+  Future<Habit?> addHabit(String title, Set<int> days, {int? alertMinute, int? minute, List<AgendaDraft> steps = const []}) async {
     final clean = title.trim();
     if (clean.isEmpty || days.isEmpty) return null;
     if (alertMinute != null) await _askPermission();
-    final h = Habit(id: _newId(), title: clean, days: {...days}, alertMinute: alertMinute, createdAt: dayOnly(_now()));
+    final h = Habit(id: _newId(), title: clean, days: {...days}, alertMinute: alertMinute, minute: minute, createdAt: dayOnly(_now()), steps: _steps(steps));
     _habits = [..._habits, h];
     await _save();
     return h;
   }
 
-  Future<void> updateHabit(Habit habit, {String? title, Set<int>? days, int? alertMinute, bool clearAlert = false}) async {
+  Future<void> updateHabit(
+    Habit habit, {
+    String? title,
+    Set<int>? days,
+    int? alertMinute,
+    bool clearAlert = false,
+    int? minute,
+    bool clearMinute = false,
+    List<AgendaDraft>? steps,
+  }) async {
     final clean = title?.trim();
     if ((clean != null && clean.isEmpty) || (days != null && days.isEmpty)) return;
     if (alertMinute != null) await _askPermission();
-    _replaceHabit(habit.id, (h) => h.copyWith(title: clean, days: days == null ? null : {...days}, alertMinute: clearAlert ? null : (alertMinute ?? h.alertMinute)));
+    _replaceHabit(
+      habit.id,
+      (h) => h.copyWith(
+        title: clean,
+        days: days == null ? null : {...days},
+        alertMinute: clearAlert ? null : (alertMinute ?? h.alertMinute),
+        minute: clearMinute ? null : (minute ?? h.minute),
+        steps: steps == null ? null : _steps(steps),
+      ),
+    );
     await _save();
   }
 
-  /// Marca o desmarca el hábito ese día.
+  List<HabitStep> _steps(List<AgendaDraft> drafts) => [
+    for (final d in drafts)
+      if (d.title.trim().isNotEmpty) HabitStep(id: d.id ?? _newId(), title: d.title.trim()),
+  ];
+
+  /// Marca o desmarca el hábito ese día; si es una rutina, todos sus pasos pasan a lo mismo.
   Future<void> toggleHabit(Habit habit, DateTime day) async {
     final key = dayKey(day);
-    _replaceHabit(habit.id, (h) => h.copyWith(checks: h.checks.contains(key) ? ({...h.checks}..remove(key)) : {...h.checks, key}));
+    _replaceHabit(habit.id, (h) {
+      final done = !h.checks.contains(key);
+      return h.copyWith(
+        checks: done ? {...h.checks, key} : ({...h.checks}..remove(key)),
+        stepChecks: h.steps.isEmpty ? null : {...h.stepChecks, key: done ? {for (final s in h.steps) s.id} : <String>{}},
+      );
+    });
+    await _save();
+  }
+
+  /// Marca o desmarca un paso de la rutina ese día. Hechos todos, el hábito queda hecho; desmarcar uno lo deja sin hacer.
+  Future<void> toggleHabitStep(Habit habit, String stepId, DateTime day) async {
+    final key = dayKey(day);
+    _replaceHabit(habit.id, (h) {
+      final done = h.stepsDoneOn(day);
+      if (!done.remove(stepId)) done.add(stepId);
+      final all = h.steps.isNotEmpty && done.length == h.steps.length;
+      return h.copyWith(stepChecks: {...h.stepChecks, key: done}, checks: all ? {...h.checks, key} : ({...h.checks}..remove(key)));
+    });
     await _save();
   }
 

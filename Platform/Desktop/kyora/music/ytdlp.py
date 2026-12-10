@@ -40,7 +40,9 @@ def list_opts(browser, cookies_file=None):
             **auth_opts(browser, cookies_file)}
 
 
-def download_opts(music_dir, browser, ffmpeg_dir, hook, cookies_file=None):
+def download_opts(music_dir, browser, ffmpeg_dir, hook, cookies_file=None, use_cookies=True):
+    runtimes = js_runtimes()
+    auth = auth_opts(browser, cookies_file) if use_cookies else ({"js_runtimes": runtimes} if runtimes else {})
     opts = {
         "format": "bestaudio/best",
         "postprocessors": [{"key": "FFmpegExtractAudio", "preferredcodec": "mp3", "preferredquality": "320"}],
@@ -50,7 +52,7 @@ def download_opts(music_dir, browser, ffmpeg_dir, hook, cookies_file=None):
         "no_warnings": True,
         "noprogress": True,
         "progress_hooks": [hook],
-        **auth_opts(browser, cookies_file),
+        **auth,
     }
     if ffmpeg_dir:
         opts["ffmpeg_location"] = ffmpeg_dir
@@ -108,7 +110,13 @@ def final_path(info, ydl):
     return os.path.splitext(ydl.prepare_filename(info))[0] + ".mp3"
 
 
-def friendly_error(exc, browser):
+def format_refused(exc):
+    """¿YouTube no dio ningún formato de audio? Pasa sobre todo cuando las cookies no sirven (no es que falte Node)."""
+    return "requested format is not available" in ANSI.sub("", str(exc)).lower()
+
+
+def friendly_error(exc, browser, cookies=False):
+    """El mensaje para el panel. `cookies`: si la descarga que falló iba con cookies."""
     text = ANSI.sub("", str(exc)).strip()
     low = text.lower()
     if "dpapi" in low or ("cookie" in low and ("database" in low or "decrypt" in low or "permission" in low)):
@@ -119,7 +127,11 @@ def friendly_error(exc, browser):
     if "private" in low:
         return f"Inicia sesión en YouTube con {browser} (o la lista es privada)"
     if "requested format is not available" in low or "challenge" in low:
-        return "YouTube pide Node.js o Deno para resolver su desafío: instala Node.js (winget install OpenJS.NodeJS.LTS)"
+        if cookies:
+            return "YouTube no da audio con tus cookies: exporta de nuevo cookies.txt con sesión iniciada"
+        if not js_runtimes():
+            return "YouTube pide Node.js o Deno para resolver su desafío: instala Node.js (winget install OpenJS.NodeJS.LTS)"
+        return "YouTube no ofrece audio para esta canción"
     if "ffmpeg" in low or "ffprobe" in low:
         return "Falta FFmpeg"
     if "unable to download" in low or "getaddrinfo" in low or "urlopen" in low:

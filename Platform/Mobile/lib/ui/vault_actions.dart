@@ -10,6 +10,8 @@ import '../util/format.dart';
 import 'move_sheet.dart' show askName;
 import 'widgets/focus_space.dart';
 import 'widgets/pixel_glyph.dart';
+import 'notices/notice_layer.dart';
+import '../state/notice_center.dart';
 
 /// Lo más grande que cabe en el servidor (el límite de un archivo del plan gratuito de Supabase).
 const maxCloudUpload = 50 * 1024 * 1024;
@@ -67,27 +69,25 @@ Future<void> showVaultActions(
       await onOpen();
     case 'send':
       final ok = await vault.share(entry);
-      if (!ok) messenger?.showSnackBar(const SnackBar(content: Text('No se pudo abrir el menú de compartir.')));
+      if (!ok) noticeTo(messenger, 'No se pudo abrir el menú de compartir.', kind: NoticeKind.error);
     case 'cloud':
       if (entry.size > maxCloudUpload) {
-        messenger?.showSnackBar(SnackBar(content: Text('«${entry.name}» pesa más de ${humanSize(maxCloudUpload)}: no cabe en el servidor.')));
+        noticeTo(messenger, '«${entry.name}» pesa más de ${humanSize(maxCloudUpload)}: no cabe en el servidor.', kind: NoticeKind.error);
         return;
       }
-      messenger?.showSnackBar(SnackBar(content: Text('Subiendo «${entry.name}» al servidor…')));
+      noticeTo(messenger, 'Subiendo «${entry.name}» al servidor…');
       try {
         final bytes = await vault.read(entry);
         final error = await cloud!.upload(name: entry.name, mime: entry.mime.isEmpty ? 'application/octet-stream' : entry.mime, bytes: bytes);
-        messenger?.hideCurrentSnackBar();
-        messenger?.showSnackBar(SnackBar(content: Text(error ?? '«${entry.name}» ya está en el servidor.')));
+        noticeTo(messenger, error ?? '«${entry.name}» ya está en el servidor.', kind: error == null ? NoticeKind.success : NoticeKind.error);
       } on VaultException catch (e) {
-        messenger?.hideCurrentSnackBar();
-        messenger?.showSnackBar(SnackBar(content: Text(e.message)));
+        noticeTo(messenger, e.message, kind: NoticeKind.error);
       }
     case 'rename':
       final name = await askName(context, title: 'Cambiar nombre', hint: 'Nombre nuevo', confirm: 'Guardar', initial: entry.name);
       if (name == null) return;
       final error = await vault.rename(entry, name);
-      if (error != null) messenger?.showSnackBar(SnackBar(content: Text(error)));
+      if (error != null) noticeTo(messenger, error, kind: NoticeKind.error);
     case 'info':
       await showVaultAttributes(context, vault: vault, entry: entry);
   }

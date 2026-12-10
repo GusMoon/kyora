@@ -34,6 +34,12 @@ class SpeechChannel(private val activity: Activity) : RecognitionListener {
     /// lo tiene (falla por red o por idioma), se reintenta normal.
     private var preferOffline = false
 
+    /// Con internet falló la red: se pasó a escuchar **sin internet** (el dictado de Notes y del Chat sin conexión).
+    private var networkFallback = false
+
+    /// Escuchar con el reconocedor que va en el propio teléfono (Android 12+), que no usa la red para nada.
+    private var onDevice = false
+
     fun configure(engine: FlutterEngine) {
         MethodChannel(engine.dartExecutor.binaryMessenger, "kyora/speech").setMethodCallHandler { call, result ->
             when (call.method) {
@@ -81,14 +87,35 @@ class SpeechChannel(private val activity: Activity) : RecognitionListener {
     private fun listenNow() {
         retries = 0
         language = "es-MX"
+        networkFallback = false
+        onDevice = preferOffline && canListenOnDevice()
         startRecognizer()
+    }
+
+    /// ¿Tiene el teléfono reconocimiento de voz que funciona sin internet? (Android 12+)
+    private fun canListenOnDevice(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && try {
+            SpeechRecognizer.isOnDeviceRecognitionAvailable(activity)
+        } catch (e: Exception) {
+            false
+        }
+
+    private fun recognizeIntent(): Intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+        // sin idioma, el del teléfono (si el español de México no está disponible)
+        language?.let { putExtra(RecognizerIntent.EXTRA_LANGUAGE, it) }
+        putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+        putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
+        putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, activity.packageName)
+        if (preferOffline && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
     }
 
     private fun startRecognizer() {
         recognizer?.destroy()
         recognizer = null
         val created = try {
-            SpeechRecognizer.createSpeechRecognizer(activity)
+            if (onDevice && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) SpeechRecognizer.createOnDeviceSpeechRecognizer(activity)
+            else SpeechRecognizer.createSpeechRecognizer(activity)
         } catch (e: Exception) {
             null
         }
@@ -99,15 +126,7 @@ class SpeechChannel(private val activity: Activity) : RecognitionListener {
         }
         created.setRecognitionListener(this)
         recognizer = created
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            // sin idioma, el del teléfono (si el español de México no está disponible)
-            language?.let { putExtra(RecognizerIntent.EXTRA_LANGUAGE, it) }
-            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
-            putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, activity.packageName)
-            if (preferOffline && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-        }
+        val intent = recognizeIntent()
         try {
             created.startListening(intent)
         } catch (e: Exception) {
@@ -153,10 +172,35 @@ class SpeechChannel(private val activity: Activity) : RecognitionListener {
         // el micrófono ocupado (por un instante) o el idioma que no hay: se reintenta, con el idioma del teléfono si hace falta
         val busy = error == SpeechRecognizer.ERROR_AUDIO || error == SpeechRecognizer.ERROR_CLIENT || error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY
         val noLanguage = error == ERROR_LANGUAGE_NOT_SUPPORTED || error == ERROR_LANGUAGE_UNAVAILABLE
-        val offlineFailed = preferOffline && (noLanguage || error == SpeechRecognizer.ERROR_NETWORK || error == SpeechRecognizer.ERROR_NETWORK_TIMEOUT || error == SpeechRecognizer.ERROR_SERVER)
+        val network = error == SpeechRecognizer.ERROR_NETWORK || error == SpeechRecognizer.ERROR_NETWORK_TIMEOUT || error == SpeechRecognizer.ERROR_SERVER || error == ERROR_SERVER_DISCONNECTED
+        if (!preferOffline && network && !networkFallback) {
+            // sin internet: otra vez, ahora sin conexión (en el propio teléfono si se puede)
+            networkFallback = true
+            preferOffline = true
+            onDevice = canListenOnDevice()
+            recognizer?.destroy()
+            recognizer = null
+            main.postDelayed({ startRecognizer() }, 200)
+            return
+        }
+        val offlineFailed = preferOffline && (noLanguage || network)
+        if (offlineFailed && networkFallback) {
+            // ni internet ni el español sin conexión: en Android 13+ se pide descargarlo para la próxima vez
+            if (onDevice && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                try {
+                    recognizer?.triggerModelDownload(recognizeIntent())
+                } catch (e: Exception) {
+                    // no se pudo pedir: queda el aviso
+                }
+            }
+            emit(mapOf("type" to "error", "code" to "offline_missing", "detail" to "SIN_RED"))
+            release()
+            return
+        }
         if (offlineFailed) {
             // sin el paquete sin conexión: otra vez, con el reconocimiento normal (y el mismo idioma)
             preferOffline = false
+            onDevice = false
             recognizer?.destroy()
             recognizer = null
             main.postDelayed({ startRecognizer() }, 200)
@@ -214,5 +258,6 @@ class SpeechChannel(private val activity: Activity) : RecognitionListener {
         // (SpeechRecognizer.ERROR_LANGUAGE_* existen desde Android 12: aquí con sus números para compilar con cualquier versión)
         private const val ERROR_LANGUAGE_NOT_SUPPORTED = 12
         private const val ERROR_LANGUAGE_UNAVAILABLE = 13
+        private const val ERROR_SERVER_DISCONNECTED = 11
     }
 }

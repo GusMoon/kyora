@@ -43,6 +43,7 @@ class SpeechError extends SpeechEvent {
     'no_match' => 'No te entendí: prueba otra vez.',
     'network' => 'No hay conexión para reconocer la voz.',
     'unavailable' => 'Este teléfono no tiene reconocimiento de voz.',
+    'offline_missing' => 'Sin internet y sin el español sin conexión: se está descargando (o descárgalo en Ajustes › Idioma › Reconocimiento de voz) e inténtalo de nuevo.',
     _ => 'No se pudo escuchar${detail == null ? '' : ' ($detail)'}.',
   };
 }

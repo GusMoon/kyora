@@ -29,6 +29,7 @@ import '../vault_viewers.dart';
 import '../widgets/app_backdrop.dart';
 import 'file_navigator.dart';
 import 'server_model.dart';
+import '../widgets/hack_text.dart';
 
 /// Abre una dirección con la app que toque (el navegador, un visor de PDF…). `true` si alguien la abrió.
 typedef UrlOpener = Future<bool> Function(String url);
@@ -81,6 +82,9 @@ Map<ServerModule, ModuleStats> moduleStats(List<CloudFile> files) {
 ///   imágenes, vídeos, audios y textos, compartir, subir al servidor, cambiar nombres y traer archivos de otros sitios.
 /// * **Servidor**: «Servidor» (todo lo que pasa entre el móvil y la PC) y «Música»; dentro, por tipo. Cada archivo dice **en qué
 ///   dispositivos está** (solo en el servidor, o también en la PC). Se abren, se bajan y se borran de verdad.
+///
+/// Con [focus] es **una sola de las dos** (la ficha «Archivos» del inicio abre Local y la ficha «Servidor», el servidor): se abre directamente
+/// en su navegador, sin la escena ni el cambio entre Local y Servidor, y «atrás» desde su raíz sale de la sección ([onExit]).
 class ServerSection extends StatefulWidget {
   const ServerSection({
     super.key,
@@ -92,6 +96,8 @@ class ServerSection extends StatefulWidget {
     this.player,
     this.system,
     this.onSignIn,
+    this.focus,
+    this.onExit,
     this.openUrl = _launch,
     this.pick = pickOutgoing,
   });
@@ -106,12 +112,21 @@ class ServerSection extends StatefulWidget {
   final PlayerController? player;
   final SystemController? system;
   final VoidCallback? onSignIn;
+
+  /// Solo Local o solo el servidor (sin esto, la escena con los dos).
+  final ServerFocus? focus;
+
+  /// Salir de la sección (con [focus], «atrás» desde la raíz y el botón de volver).
+  final VoidCallback? onExit;
   final UrlOpener openUrl;
   final FilePick pick;
 
   @override
   State<ServerSection> createState() => _ServerSectionState();
 }
+
+/// Lo que abre una ficha del inicio: los archivos del teléfono o los del servidor.
+enum ServerFocus { local, cloud }
 
 enum _View { scene, local, cloud }
 
@@ -143,6 +158,12 @@ class _ServerSectionState extends State<ServerSection> with WidgetsBindingObserv
       _spread.value = 1;
     } else {
       unawaited(_spread.forward());
+    }
+    // una sola de las dos: se abre directamente en su navegador
+    final focus = widget.focus;
+    if (focus != null) {
+      _view = focus == ServerFocus.local ? _View.local : _View.cloud;
+      if (!still) unawaited(_spin.repeat());
     }
     _refreshCloud();
     final vault = widget.vault;
@@ -222,38 +243,58 @@ class _ServerSectionState extends State<ServerSection> with WidgetsBindingObserv
       unawaited(vault.up());
       return true;
     }
-    if (_view != _View.scene) {
+    if (_view != _View.scene && widget.focus == null) {
       _go(_View.scene);
       return true;
     }
     return false;
   }
 
+  /// El botón de volver del navegador: a la escena o, con una sola de las dos, fuera de la sección.
+  void _leave() {
+    if (widget.focus != null) {
+      widget.onExit?.call();
+    } else {
+      _go(_View.scene);
+    }
+  }
+
+  /// El cambio entre Local y Servidor (solo con los dos).
+  List<String> get _switch => widget.focus == null ? _modes : const [];
+
+  /// ¿Está en su raíz? (Con una sola de las dos: «atrás» ya no tiene nada que cerrar dentro y sale de la sección.)
+  bool get _atRoot {
+    if (_view == _View.scene) return true;
+    if (widget.focus == null) return false;
+    if (_view == _View.cloud) return _kind == null;
+    return !(widget.vault?.canGoUp ?? false);
+  }
+
   @override
   Widget build(BuildContext context) {
-    return PopScope(
-      canPop: _view == _View.scene,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _back();
-      },
-      child: ListenableBuilder(
-        listenable: Listenable.merge([?widget.vault, ?widget.cloud, ?widget.server, ?widget.system, ?widget.chat]),
-        builder: (context, _) {
-          if (_view == _View.scene) return _scene(context);
-          return Stack(
-            children: [
-              // el modelo abierto, de fondo: girando despacio y atenuado, a la izquierda del panel
-              Positioned(
-                left: 0,
-                top: 0,
-                bottom: 0,
-                right: FileNavigator.panelWidth + 20,
-                child: IgnorePointer(child: Opacity(opacity: backdropOpacity, child: _backdrop(context))),
-              ),
-              Positioned.fill(child: _view == _View.local ? _local(context) : _cloud(context)),
-            ],
-          );
+    // lo de fuera escucha a la carpeta: si se puede subir o no cambia lo que hace «atrás»
+    return ListenableBuilder(
+      listenable: Listenable.merge([?widget.vault, ?widget.cloud, ?widget.server, ?widget.system, ?widget.chat]),
+      builder: (context, _) => PopScope(
+        canPop: _atRoot,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _back();
         },
+        child: _view == _View.scene
+            ? _scene(context)
+            : Stack(
+                children: [
+                  // el modelo abierto, de fondo: girando despacio y atenuado, a la izquierda del panel
+                  Positioned(
+                    left: 0,
+                    top: 0,
+                    bottom: 0,
+                    right: FileNavigator.panelWidth + 20,
+                    child: IgnorePointer(child: Opacity(opacity: backdropOpacity, child: _backdrop(context))),
+                  ),
+                  Positioned.fill(child: _view == _View.local ? _local(context) : _cloud(context)),
+                ],
+              ),
       ),
     );
   }
@@ -379,8 +420,8 @@ class _ServerSectionState extends State<ServerSection> with WidgetsBindingObserv
         entries: const [],
         onOpen: (_) {},
         onCrumb: (_) {},
-        onBack: () => _go(_View.scene),
-        modes: _modes,
+        onBack: _leave,
+        modes: _switch,
         onMode: _onMode,
         empty: 'Este teléfono no deja abrir carpetas.',
       );
@@ -425,7 +466,11 @@ class _ServerSectionState extends State<ServerSection> with WidgetsBindingObserv
     return FileNavigator(
       key: const Key('local-navigator'),
       title: 'LOCAL · TELÉFONO',
-      modes: _modes,
+      picked: _pickLocal,
+      onPick: (e) => _pickToggle(_pickLocal, e),
+      onSweep: (e) => _pickSweep(_pickLocal, e),
+      onReset: () => setState(_pickLocal.clear),
+      modes: _switch,
       onMode: _onMode,
       sources: [
         for (final f in sources)
@@ -449,7 +494,7 @@ class _ServerSectionState extends State<ServerSection> with WidgetsBindingObserv
       loading: vault.loading,
       error: vault.error,
       empty: root == null ? (vault.allFiles == false ? '' : 'Elige una fuente en el panel de la derecha.') : 'Esta carpeta está vacía.',
-      onBack: () => _go(_View.scene),
+      onBack: _leave,
       onCrumb: (depth) => unawaited(vault.goTo(depth)),
       onOpen: (n) {
         final e = entryOf(n);
@@ -460,7 +505,11 @@ class _ServerSectionState extends State<ServerSection> with WidgetsBindingObserv
         }
       },
       notice: notice,
-      toolbar: [
+      toolbar: _pickLocal.isNotEmpty
+          ? _pickBar(entries, _pickLocal, [
+              NavAction(label: 'Al servidor', glyph: HoloGlyph.upload, onTap: () => unawaited(_uploadSelected([for (final e in entries) if (_pickLocal.contains(e.id)) entryOf(e)]))),
+            ])
+          : [
         if (here != null)
           hereFavorite
               ? NavAction(label: 'Quitar de favoritas', glyph: HoloGlyph.heartFull, onTap: () => unawaited(vault.removeFavorite(here.uri)))
@@ -627,7 +676,11 @@ class _ServerSectionState extends State<ServerSection> with WidgetsBindingObserv
     return FileNavigator(
       key: const Key('cloud-navigator'),
       title: 'SERVIDOR',
-      modes: _modes,
+      picked: _pickCloud,
+      onPick: (e) => _pickToggle(_pickCloud, e),
+      onSweep: (e) => _pickSweep(_pickCloud, e),
+      onReset: () => setState(_pickCloud.clear),
+      modes: _switch,
       mode: 1,
       onMode: _onMode,
       sources: [
@@ -658,7 +711,7 @@ class _ServerSectionState extends State<ServerSection> with WidgetsBindingObserv
       empty: !signedIn ? '' : (_root == CloudRoot.server ? 'Aún no hay archivos en el servidor.\nSube uno con el botón de arriba.' : 'No hay nada aquí.'),
       onBack: () {
         _kind = null;
-        _go(_View.scene);
+        _leave();
       },
       onCrumb: (depth) => setState(() => _kind = depth == 0 ? null : _kind),
       onOpen: (n) {
@@ -681,7 +734,11 @@ class _ServerSectionState extends State<ServerSection> with WidgetsBindingObserv
                 ],
               ),
             ),
-      toolbar: [
+      toolbar: _pickCloud.isNotEmpty
+          ? _pickBar(entries, _pickCloud, [
+              NavAction(label: 'Borrar', glyph: HoloGlyph.trash, danger: true, onTap: () => unawaited(_deleteCloudPicked([for (final e in entries) if (_pickCloud.contains(e.id) && !e.isDir) fileOf(e)]))),
+            ])
+          : [
         if (signedIn && _root == CloudRoot.server && (widget.chat != null || cloud != null))
           NavAction(label: 'Subir al servidor', glyph: HoloGlyph.upload, onTap: () => unawaited(widget.chat != null ? _sendToPc() : _uploadPicked())),
         if (signedIn) NavAction(label: 'Volver a leer', glyph: HoloGlyph.refresh, onTap: _refreshCloud),
@@ -734,6 +791,51 @@ class _ServerSectionState extends State<ServerSection> with WidgetsBindingObserv
     final url = await widget.cloud!.url(file, download: true);
     final ok = url != null && await widget.openUrl(url);
     if (!ok && mounted) holoToast(context, 'No se pudo bajar el archivo.');
+  }
+
+  /// Sube las elegidas del teléfono al servidor, una a una (las carpetas se saltan).
+  Future<void> _uploadSelected(List<VaultEntry> entries) async {
+    setState(_pickLocal.clear);
+    for (final e in entries.where((e) => !e.isDir)) {
+      await _uploadLocal(e);
+    }
+  }
+
+  /// Borra las elegidas del servidor con una sola confirmación.
+  Future<void> _deleteCloudPicked(List<CloudFile> files) async {
+    final sure = await confirmHolo(context, title: '¿Borrar ${files.length} del servidor?', subtitle: 'Se borran de verdad, para todos los que los tenían. No se puede deshacer.');
+    if (!sure || !mounted) return;
+    setState(_pickCloud.clear);
+    final errors = <String>[];
+    for (final file in files) {
+      final error = await widget.cloud!.delete(file);
+      if (error != null) errors.add(error);
+    }
+    if (mounted) holoToast(context, errors.isEmpty ? 'Se borraron ${files.length}.' : 'No se pudieron borrar ${errors.length}: ${errors.first}');
+    unawaited(widget.server?.measure());
+  }
+
+  /// Las elegidas con dos dedos (ids de [NavEntry]), una por cada lista de archivos.
+  final Set<String> _pickLocal = {};
+  final Set<String> _pickCloud = {};
+
+  void _pickToggle(Set<String> picks, NavEntry e) => setState(() {
+    if (!picks.remove(e.id)) picks.add(e.id);
+  });
+
+  void _pickSweep(Set<String> picks, NavEntry e) {
+    if (picks.contains(e.id)) return;
+    setState(() => picks.add(e.id));
+  }
+
+  /// La barra de arriba mientras hay elegidas: cuántas, sus acciones y dejar de elegir.
+  List<NavAction> _pickBar(List<NavEntry> entries, Set<String> picks, List<NavAction> actions) {
+    final chosen = entries.where((e) => picks.contains(e.id)).length;
+    return [
+      NavAction(label: '$chosen elegidos', glyph: HoloGlyph.check, onTap: () {}),
+      ...actions,
+      NavAction(label: 'Dejar de elegir', glyph: HoloGlyph.close, onTap: () => setState(picks.clear)),
+    ];
   }
 
   Future<void> _deleteCloud(CloudFile file) async {
@@ -829,7 +931,7 @@ class _ModelLabel extends StatelessWidget {
       onTap: onTap,
       child: Column(
         children: [
-          Text(label, style: Holo.label(size: 14, color: c.ink)),
+          HackText(label, style: Holo.label(size: 14, color: c.ink)),
           const SizedBox(height: 4),
           Text(caption, maxLines: 1, overflow: TextOverflow.ellipsis, style: Holo.mono(size: 12, color: c.dim)),
         ],

@@ -79,6 +79,29 @@ void main() {
       expect(saver.deletes, hasLength(1));
     });
 
+    test('borrar o mover una canción de un álbum (sin estar dentro) la quita de la lista de ese álbum', () async {
+      store.settings = const MusicSettings().withTree('content://tree/musica', 'Mi música');
+      const rock = LocalFolder(uri: 'content://tree/musica/document/Rock', name: 'Rock', count: 2);
+      const pop = LocalFolder(uri: 'content://tree/musica/document/Pop', name: 'Pop');
+      saver
+        ..rootFolders = [rock, pop]
+        ..dirSongs[rock.uri] = [for (final n in ['a.mp3', 'b.mp3']) LocalSong(uri: '${rock.uri}/$n', name: n, sizeBytes: 1, modified: DateTime.utc(2026))]
+        ..dirSongs[pop.uri] = [];
+      await music.start();
+      await local.refresh();
+      await settle();
+      expect(local.atRoot, isTrue);
+      final inRock = local.tracksIn(rock.uri)!;
+      expect(inRock.map((t) => t.title), ['a', 'b']);
+      await local.delete([inRock.first]);
+      expect(local.tracksIn(rock.uri)!.map((t) => t.title), ['b'], reason: 'el álbum se vuelve a leer');
+      final moved = await local.move([local.tracksIn(rock.uri)!.single], toUri: pop.uri);
+      expect(moved.moved, 1);
+      expect(saver.moves.last.from, rock.uri, reason: 'desde la carpeta de la canción, no desde la que se mira');
+      expect(local.tracksIn(rock.uri), isEmpty);
+      expect(local.tracksIn(pop.uri)!.map((t) => t.title), ['b']);
+    });
+
     test('borrar sin carpeta elegida avisa en vez de intentarlo', () async {
       await music.start();
       expect(() => local.delete([Track.local(song('a.mp3'))]), throwsA(isA<TrackSaveException>()));

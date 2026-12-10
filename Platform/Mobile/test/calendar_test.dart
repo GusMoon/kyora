@@ -141,13 +141,14 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('la fecha grande, el mes con sus días y la lista de calendarios a la izquierda; el día por horas a la derecha', (tester) async {
+    testWidgets('la fecha grande y el mes a la izquierda (sin lista de calendarios); el día por horas a la derecha', (tester) async {
       await open(tester);
       expect(find.text('Diciembre 4, 2026'), findsOneWidget);
       expect(find.text('DICIEMBRE 2026'), findsOneWidget);
       expect(find.byKey(const Key('day-2026-12-25')), findsOneWidget);
+      expect(find.text('CALENDARIOS'), findsNothing);
       for (final name in ['Personal', 'Trabajo', 'Estudio']) {
-        expect(find.text(name), findsOneWidget);
+        expect(find.text(name), findsNothing);
       }
       expect(find.text('Reunión'), findsOneWidget);
       expect(find.text('Sala 3'), findsOneWidget);
@@ -168,14 +169,11 @@ void main() {
       expect(find.text('Diciembre 8, 2026'), findsOneWidget);
     });
 
-    testWidgets('ocultar un calendario quita sus eventos del día', (tester) async {
+    testWidgets('un calendario que estaba oculto ya no esconde sus eventos', (tester) async {
       await open(tester);
-      await tester.ensureVisible(find.byKey(const Key('calendar-toggle-Trabajo')));
+      await tester.runAsync(() => calendars.toggle('Trabajo'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('calendar-toggle-Trabajo')));
-      await tester.pumpAndSettle();
-      expect(find.text('Reunión'), findsNothing);
-      expect(find.text('MOSTRAR'), findsOneWidget);
+      expect(find.text('Reunión'), findsOneWidget);
     });
 
     testWidgets('tocar una hora vacía abre el editor a esa hora y guardar crea el evento', (tester) async {
@@ -188,13 +186,13 @@ void main() {
       expect(find.byKey(const Key('event-editor')), findsOneWidget);
       expect(find.text('11:00'), findsWidgets);
       await tester.enterText(find.byKey(const Key('event-title')), 'Dentista');
-      await tester.tap(find.byKey(const Key('event-calendar-Estudio')));
+      expect(find.text('CALENDARIO'), findsNothing, reason: 'ya no se elige calendario');
       await tester.tap(find.byKey(const Key('event-save')));
       await tester.pumpAndSettle();
       final created = events.items.firstWhere((e) => e.title == 'Dentista');
       expect(created.startsAt.toLocal(), DateTime(2026, 12, 4, 11));
       expect(created.endsAt!.toLocal(), DateTime(2026, 12, 4, 12));
-      expect(created.calendar, 'Estudio');
+      expect(created.calendar, 'Personal');
       expect(find.text('Dentista'), findsOneWidget);
     });
 

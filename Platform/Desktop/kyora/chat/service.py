@@ -154,6 +154,7 @@ class ChatService:
         self._keeping = threading.RLock()  # una sola copia a la carpeta a la vez
         self._beat_every = beat_every
         self._beat_missing = False  # falta `puente.sql` en Supabase: no se insiste
+        self.beat_lan = None  # () -> dict | None: dónde encontrar esta PC en la red local (el Control del móvil)
         self._threads = []
 
     def register(self, registry):
@@ -227,7 +228,7 @@ class ChatService:
         if client is None or self._beat_missing:
             return False
         try:
-            client.rpc("touch_device", {"p_device": self.env.device or "pc", "p_info": {"state": state, "app": "kyora"}})
+            client.rpc("touch_device", {"p_device": self.env.device or "pc", "p_info": self._beat_info(state)})
             return True
         except ChatError as err:
             if err.code in ("PGRST202", "42883", "404"):  # nunca se ejecutó puente.sql
@@ -238,6 +239,18 @@ class ChatService:
         except Exception:
             log.debug("Latido: fallo inesperado", exc_info=True)
         return False
+
+    def _beat_info(self, state):
+        info = {"state": state, "app": "kyora"}
+        if state != "bye" and self.beat_lan is not None:
+            try:
+                lan = self.beat_lan()
+            except Exception:
+                lan = None
+                log.debug("Latido: no pude leer la dirección del Control", exc_info=True)
+            if lan:
+                info["lan"] = lan
+        return info
 
     def _beat_loop(self):
         while not self._stop.is_set():

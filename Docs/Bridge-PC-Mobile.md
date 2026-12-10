@@ -110,3 +110,22 @@ Al terminar el turno, el hook `Stop` de **avisos** (`aviso_claude.py`) toma el �
 * No escribas a la vez en la PC y en la sesión reanudada: son dos procesos sobre la misma sesión.
 * Con la función nueva sin ejecutar en Supabase, la reconexión no actúa (Kyora lo anota en el registro y vuelve a probar cada 10 min) y todo lo demás sigue como siempre.
 * Si la reanudación no se pudo lanzar, la sesión queda `idle` con el detalle «No se pudo reanudar la sesión desde la PC». Ese prompt ya estaba recogido (queda `consumed` en Supabase), así que hay que volver a enviarlo.
+
+## 10. Control por Wi-Fi (la sección Control)
+
+Esta parte **no pasa por Supabase** (escribir en tiempo real necesita ir directo):
+
+```
+ MOBILE (Control) ── WebSocket ws://IP-de-la-PC:47821 (misma Wi-Fi) ──► Kyora de escritorio (kyora/control)
+         ▲                                                                   │ escribe con SendInput, volumen, brillo,
+         └── la IP, el puerto y la clave los dice el latido de la PC ────────┘ ventanas (WindowManager) y apps (Menú Inicio)
+             en Supabase (device_presence.info.lan)
+```
+
+* **Dónde está la PC.** El latido de cada 30 s lleva `lan = {host, port, key}`. Solo tu cuenta de administrador lo lee (RLS de `device_presence`), así que no hay que emparejar nada a mano. No hace falta SQL nuevo.
+* **La clave.** Se crea la primera vez en `%APPDATA%\Kyora\control.key`. Al conectar, la PC manda un reto y el móvil contesta con HMAC-SHA256(clave, reto): la clave nunca viaja por la Wi-Fi. Lo que escribes sí viaja sin cifrar dentro de tu red local. Para cambiarla, borra el archivo y reinicia Kyora.
+* **Puerto.** 47821 (o `control_port` en `config.json`). Un solo móvil a la vez.
+* **Firewall.** La primera vez Windows pregunta si Python puede usar la red: marca **Redes privadas**. Si ya lo rechazaste: Panel de control › Firewall de Windows › Permitir una aplicación › `pythonw.exe` / `python.exe` de `Platform\Desktop\.venv` en «Privada». La red Wi-Fi de casa debe estar como **privada** en Windows.
+* **Qué hace.** Mensajes JSON (`kyora/control/protocol.py`): `text`, `key` (con Ctrl/Alt/Shift; la tecla Windows no, Kyora la bloquea), `volume`, `brightness`, `windows`, `window` (`focus`, `minimize`, `close`, `move` a otro escritorio, `place` izquierda/derecha/max), `apps`, `launch`. Mientras hay un móvil conectado, la PC le manda cada segundo los cambios de ventanas y volumen.
+* **Límites.** El brillo solo funciona en pantallas de portátil. Windows no deja escribir en ventanas abiertas como administrador si Kyora no lo está.
+* **Si no conecta.** El móvil dice «NO LLEGO A LA PC» (otra red o firewall), «LA PC NO ANUNCIA EL CONTROL» (Kyora sin reiniciar, o la PC sin red) o «LA PC NO ACEPTÓ LA CLAVE». En `kyora.log`: «Control: escuchando en el puerto…», «Control: móvil conectado desde…», «no pude escuchar en el puerto…» (otro programa lo usa: cambia `control_port`).

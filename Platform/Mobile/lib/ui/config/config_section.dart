@@ -30,6 +30,7 @@ import '../passwords_page.dart';
 import '../settings_rows.dart';
 import '../users_panel.dart';
 import '../widgets/quick_apps.dart';
+import '../widgets/hack_text.dart';
 
 /// Una pestaña de Config.
 class ConfigTab {
@@ -145,7 +146,7 @@ class _ConfigSectionState extends State<ConfigSection> {
           label: 'Gestos',
           glyph: HoloGlyph.home,
           builder: (_) => GesturesPanel(gestures: gestures, system: widget.system),
-          status: () => gestures.doubleTapOff ? 'Dos toques apagan' : 'Sin gestos',
+          status: () => '${gestures.onCount} de ${Gesture.values.length} activos',
         ),
       if (weather != null)
         ConfigTab(
@@ -287,7 +288,7 @@ class _ConfigSectionState extends State<ConfigSection> {
                       children: [
                         HoloIcon(current.glyph, size: 18),
                         const SizedBox(width: 10),
-                        Expanded(child: Text(current.label.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: Holo.label(size: 13, color: c.accent))),
+                        Expanded(child: HackText(current.label.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: Holo.label(size: 13, color: c.accent))),
                       ],
                     ),
                     const SizedBox(height: 6),

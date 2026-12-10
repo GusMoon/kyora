@@ -22,6 +22,7 @@ import android.database.Cursor
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
+import android.media.AudioManager
 import android.media.ExifInterface
 import android.media.MediaMetadataRetriever
 import android.media.MediaScannerConnection
@@ -69,6 +70,7 @@ class MainActivity : AudioServiceActivity() {
         configureSystem(flutterEngine)
         configureVault(flutterEngine)
         configureContacts(flutterEngine)
+        KyoraNotificationListener.configure(applicationContext, flutterEngine)
         // Mobile se queda escuchando el Server en segundo plano (avisos de Claude Code): ver ListenService.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "kyora/listen").setMethodCallHandler { call, result ->
             when (call.method) {
@@ -93,8 +95,9 @@ class MainActivity : AudioServiceActivity() {
                     val name = call.argument<String>("name") ?: throw IOException("Falta el nombre del archivo")
                     val bytes = call.argument<ByteArray>("bytes") ?: throw IOException("Falta el contenido del archivo")
                     val treeUri = (call.argument<String>("treeUri") ?: "").trim()
+                    val dirUri = (call.argument<String>("dirUri") ?: "").trim()
                     if (treeUri.isNotEmpty()) {
-                        result.success(saveInTree(name, bytes, Uri.parse(treeUri)))
+                        result.success(saveInTree(name, bytes, Uri.parse(treeUri), dirUri))
                     } else {
                         val base = call.argument<String>("base") ?: "music"
                         val folder = (call.argument<String>("folder") ?: "").trim().trim('/')
@@ -165,6 +168,12 @@ class MainActivity : AudioServiceActivity() {
                 "powerDialog" -> result.success(KyraLockService.powerDialog())
                 // La linterna (comandos de voz): con CameraManager, sin pedir el permiso de la cámara.
                 "setTorch" -> result.success(setTorch(call.argument<Boolean>("on") ?: false))
+                // El reactor (mantener el borde derecho): el volumen de la música y el brillo de la pantalla.
+                "controls" -> result.success(controls())
+                "setVolume" -> result.success(setVolume(call.argument<Double>("value") ?: 0.0))
+                "setBrightness" -> result.success(setBrightness(call.argument<Double>("value") ?: 0.5))
+                "setAutoBrightness" -> result.success(setAutoBrightness(call.argument<Boolean>("on") ?: false))
+                "openWriteSettings" -> result.success(openPanel(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:$packageName")) || openPanel(Settings.ACTION_MANAGE_WRITE_SETTINGS))
                 "openLockSettings" -> result.success(openPanel(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                 // Los ajustes de Mobile en el teléfono (la salida de emergencia del desbloqueo: desde ahí se le borran los datos o se desinstala).
                 "openAppDetails" -> result.success(
@@ -276,11 +285,92 @@ class MainActivity : AudioServiceActivity() {
         )
     }
 
-    private fun openPanel(action: String): Boolean = try {
-        startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    private fun openPanel(action: String, data: Uri? = null): Boolean = try {
+        startActivity(Intent(action).apply { if (data != null) setData(data) }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         true
     } catch (e: Exception) {
         false
+    }
+
+    // ---------- el reactor: volumen y brillo ----------
+
+    private val audio: AudioManager get() = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+
+    // El brillo de Android va de 0 a 255 en casi todos los teléfonos.
+    private val brightnessMax = 255.0
+
+    private fun canWriteSettings(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.System.canWrite(this)
+
+    private fun controls(): Map<String, Any?> {
+        val volume = try {
+            audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+        } catch (e: Exception) {
+            null
+        }
+        val volumeMax = try {
+            audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        } catch (e: Exception) {
+            null
+        }
+        // si la app puso su propio brillo (sin permiso para el del sistema), ese es el que se ve
+        val own = window.attributes.screenBrightness
+        val system = try {
+            Settings.System.getInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS) / brightnessMax
+        } catch (e: Exception) {
+            null
+        }
+        val auto = try {
+            Settings.System.getInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS_MODE) == Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC
+        } catch (e: Exception) {
+            null
+        }
+        return mapOf(
+            "volume" to volume,
+            "volumeMax" to volumeMax,
+            "brightness" to (if (own >= 0f) own.toDouble() else system?.coerceIn(0.0, 1.0)),
+            "autoBrightness" to auto,
+            "canWriteSettings" to canWriteSettings(),
+        )
+    }
+
+    private fun setVolume(value: Double): Boolean = try {
+        val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        audio.setStreamVolume(AudioManager.STREAM_MUSIC, (value.coerceIn(0.0, 1.0) * max).toInt(), 0)
+        true
+    } catch (e: Exception) {
+        false
+    }
+
+    // Con permiso («Modificar ajustes del sistema») cambia el brillo de todo el teléfono; sin él, solo el de Mobile (y devuelve false).
+    private fun setBrightness(value: Double): Boolean {
+        val v = value.coerceIn(0.02, 1.0)
+        if (canWriteSettings()) {
+            return try {
+                Settings.System.putInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
+                Settings.System.putInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, (v * brightnessMax).toInt())
+                window.attributes = window.attributes.apply { screenBrightness = android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE }
+                true
+            } catch (e: Exception) {
+                false
+            }
+        }
+        window.attributes = window.attributes.apply { screenBrightness = v.toFloat() }
+        return false
+    }
+
+    private fun setAutoBrightness(on: Boolean): Boolean {
+        if (!canWriteSettings()) return false
+        return try {
+            Settings.System.putInt(
+                contentResolver,
+                Settings.System.SCREEN_BRIGHTNESS_MODE,
+                if (on) Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC else Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL,
+            )
+            if (on) window.attributes = window.attributes.apply { screenBrightness = android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE }
+            true
+        } catch (e: Exception) {
+            false
+        }
     }
 
     private fun configureApps(flutterEngine: FlutterEngine) {
@@ -1060,9 +1150,10 @@ class MainActivity : AudioServiceActivity() {
     }
 
     /// Crea el archivo dentro de la carpeta elegida. Si ya hay uno con ese nombre, Android le pone «(1)».
-    private fun saveInTree(name: String, bytes: ByteArray, tree: Uri): String {
-        val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
-        val shown = folderName(tree)
+    /// Guarda en la carpeta elegida o, con `dirUri`, dentro de una de sus carpetas (un álbum).
+    private fun saveInTree(name: String, bytes: ByteArray, tree: Uri, dirUri: String = ""): String {
+        val parent = docUri(tree, dirUri)
+        val shown = if (dirUri.isBlank()) folderName(tree) else (displayName(Uri.parse(dirUri)) ?: folderName(tree))
         val created = try {
             DocumentsContract.createDocument(contentResolver, parent, "audio/mpeg", name)
         } catch (e: SecurityException) {

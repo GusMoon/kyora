@@ -28,6 +28,10 @@ import winerror
 
 from kyora import config as config_module
 from kyora.chat.service import ChatService
+from kyora.control import protocol as control_protocol
+from kyora.control.server import DEFAULT_PORT as CONTROL_PORT
+from kyora.control.server import ControlServer, load_key
+from kyora.control.typing import Typer
 from kyora.core.actions import ActionError, ActionRegistry
 from kyora.core.commands import (
     KYORA_OPTIONS,
@@ -179,6 +183,13 @@ class Kyora:
         self.music.fetch_recipients = self.music_sync.recipients
         self.music_sync.on_sent = self.music.mark_sent
         self.music_sync.on_failed = self.music.mark_failed
+        # el Control del móvil: maneja esta PC por la red local; el latido le dice al móvil dónde está
+        self.control = ControlServer(
+            control_protocol.Source(self.registry.invoke, Typer(), self.manager.desktop_windows, self._control_devices,
+                                    self._control_apps, self._control_launch),
+            load_key(config_module.data_dir()), port=int(cfg.get("control_port") or CONTROL_PORT),
+        )
+        self.chat.beat_lan = self.control.lan_info
         self._register_actions()
 
     # ---------- acciones ----------
@@ -198,6 +209,9 @@ class Kyora:
         r.register("switcher.toggle", self.toggle_switcher)
         r.register("switcher.pick", self.switcher_pick)
         r.register("wm.send_to_desktop", lambda index: m.send_to_desktop(index))
+        r.register("wm.minimize_window", lambda hwnd: m.minimize_window(hwnd))
+        r.register("wm.move_window", lambda hwnd, index: m.move_window(hwnd, index))
+        r.register("wm.place_window", lambda hwnd, where: m.place_window(hwnd, where))
         r.register("desktop.switch", self.desktop_switch)
         r.register("desktop.step", self.desktop_step)
         r.register("desktop.overview_hide", lambda: self._emit("desktops_hide"))
@@ -702,6 +716,20 @@ class Kyora:
         else:
             raise ActionError("bad_kind", f"Tipo de resultado desconocido: {kind}")
 
+    # ---------- el Control del móvil (kyora/control) ----------
+
+    def _control_devices(self):
+        return {key: self.devices.get(key) for key in ("volume", "muted", "brightness")}
+
+    def _control_apps(self):
+        return [{"id": e["target"], "name": e["name"]} for e in self.index.entries]
+
+    def _control_launch(self, id):
+        entry = next((e for e in self.index.entries if e["target"] == id), None)
+        if entry is None:
+            raise ValueError("Esa aplicación ya no está en la PC")
+        self.index.launch(entry)
+
     # ---------- el panel de ventanas (Ctrl+Shift+R) ----------
 
     def toggle_switcher(self):
@@ -816,6 +844,7 @@ class Kyora:
         threading.Thread(target=self._ring_loop, daemon=True, name="kyora-ring").start()
         threading.Thread(target=self._devices_loop, daemon=True, name="kyora-devices").start()
         threading.Thread(target=self._weather_loop, daemon=True, name="kyora-weather").start()
+        self.control.start()  # antes que el chat: el primer latido ya lleva dónde encontrar esta PC
         self.chat.start()  # sin credenciales en Server/supabase/.env, solo avisa de que faltan
         self.music_sync.start()  # retoma las canciones que quedaron sin mandar al móvil
         self.files.start(self._stop)
@@ -914,6 +943,7 @@ class Kyora:
                 return
             self._down = True
         self._stop.set()
+        self.control.stop()
         self.chat.stop()
         self.music_sync.stop()
         self._ring_wake.set()

@@ -46,6 +46,8 @@ class FakeYdl:
                 time.sleep(0.01)
                 for hook in self.opts["progress_hooks"]:
                     hook({"status": "downloading", "downloaded_bytes": 60, "total_bytes": 100})
+        if self.script.get("refuse_all") or (self.script.get("refuse_cookies") and ("cookiefile" in self.opts or "cookiesfrombrowser" in self.opts)):
+            raise RuntimeError("ERROR: [youtube] x: Requested format is not available. Use --list-formats")
         path = self.script["dir"] / f"{video_id}.mp3"
         path.write_bytes(b"mp3")
         return {"title": f"Titulo {video_id}", "requested_downloads": [{"filepath": str(path)}]}
@@ -473,3 +475,32 @@ def test_without_sync_the_mp3_stays_in_the_folder_as_before(tmp_path):
     service.download("PL1", ids=["v0"])
     wait_for(events, "finished")
     assert states(events) == {"v0": "done"} and (tmp_path / "v0.mp3").exists() and service.is_done("v0")
+
+
+def test_format_refused_with_cookies_retries_without_them(tmp_path):
+    (tmp_path / "cookies.txt").write_text("# Netscape HTTP Cookie File\n")
+    service, events = make(tmp_path, refuse_cookies=True)
+    service.songs("PL1")
+    wait_for(events, "songs")
+    service.download("PL1", ids=["v1"])
+    wait_for(events, "finished")
+    assert states(events) == {"v1": "done"}
+    assert not any(e["kind"] == "progress" and e.get("state") == "error" for e in events)
+
+
+def test_format_refused_without_cookies_reports_the_real_cause(tmp_path):
+    (tmp_path / "cookies.txt").write_text("# Netscape HTTP Cookie File\n")
+    service, events = make(tmp_path, refuse_all=True)
+    service.songs("PL1")
+    wait_for(events, "songs")
+    service.download("PL1", ids=["v1"])
+    wait_for(events, "finished")
+    err = [e for e in events if e["kind"] == "progress" and e.get("state") == "error"]
+    assert err and ("audio" in err[-1]["error"] or "Node.js" in err[-1]["error"])
+    assert "cookies" not in err[-1]["error"]  # el reintento fue sin cookies: no hay que culparlas
+
+
+def test_cookies_message_says_to_export_them_again():
+    text = "ERROR: [youtube] x: Requested format is not available"
+    assert "cookies" in ytdlp.friendly_error(RuntimeError(text), "chrome", cookies=True)
+    assert "Node.js" not in ytdlp.friendly_error(RuntimeError(text), "chrome", cookies=True)

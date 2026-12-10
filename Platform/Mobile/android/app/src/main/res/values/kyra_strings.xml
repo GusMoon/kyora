@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="kyra_lock_service_label">Kyora: apagar la pantalla</string>
+    <string name="kyora_notifications_label">Kyora: notificaciones en la app</string>
     <string name="kyra_lock_service_description">Permite que Kyora apague la pantalla cuando tocas dos veces el fondo de Inicio. Kyora no lee lo que hay en la pantalla ni lo que escribes.</string>
 </resources>

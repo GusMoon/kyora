@@ -839,6 +839,16 @@ def test_the_pc_says_it_is_still_here_every_few_seconds(chat):
     assert first == {"p_device": "pc", "p_info": {"state": "on", "app": "kyora"}}
 
 
+def test_the_beat_says_where_the_phone_finds_the_control(chat):
+    service, events, servers = chat(beat_every=60)
+    service.beat_lan = lambda: {"host": "192.168.1.5", "port": 47821, "key": "k", "v": 1}
+    online(service, events, servers)
+    wait_until(lambda: servers[0].beats)
+    assert servers[0].beats[0]["p_info"]["lan"]["host"] == "192.168.1.5"
+    service.stop()
+    assert "lan" not in servers[0].beats[-1]["p_info"]  # el «me apago» no la lleva
+
+
 def test_closing_kyora_sends_a_last_beat_so_the_phone_knows_at_once(chat):
     service, events, servers = chat(beat_every=60)
     online(service, events, servers)

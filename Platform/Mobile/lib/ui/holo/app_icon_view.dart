@@ -17,7 +17,7 @@ class AppIconsScope extends InheritedNotifier<AppIconsController> {
 /// El icono de una app: el que se le puso del paquete de Mobile (en una ficha de holograma) o, si no tiene, el suyo de siempre teñido del
 /// acento. Es el único sitio que dibuja iconos de apps, así lo elegido se ve igual en la barra, en la cuadrícula y en los listados.
 class AppIconView extends StatelessWidget {
-  const AppIconView({super.key, required this.package, required this.label, required this.bytes, this.size = 44, this.reflection = false, this.boxed = true});
+  const AppIconView({super.key, required this.package, required this.label, required this.bytes, this.size = 44, this.reflection = false, this.boxed = true, this.pack = false});
 
   final String package;
   final String label;
@@ -28,9 +28,12 @@ class AppIconView extends StatelessWidget {
   /// Con su ficha (`false`: el dibujo suelto, translúcido y con halo de neón, como en la barra de abajo).
   final bool boxed;
 
+  /// Siempre con un icono del paquete (la barra de abajo): el elegido o, si no hay, el que le va por su nombre.
+  final bool pack;
+
   @override
   Widget build(BuildContext context) {
-    final glyph = AppIconsScope.maybeOf(context)?.glyphFor(package, label);
+    final glyph = AppIconsScope.maybeOf(context)?.glyphFor(package, label) ?? (pack ? AppIconsController.suggest(package, label) : null);
     if (glyph == null) return HoloAppIcon(bytes: bytes, size: size, reflection: reflection, translucent: !boxed);
     return PackTile(glyph: glyph, size: size, reflection: reflection, boxed: boxed);
   }

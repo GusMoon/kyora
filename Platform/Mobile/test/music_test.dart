@@ -70,6 +70,21 @@ class FakeMusicBackend implements MusicBackend {
     tracks.replaceRange(0, tracks.length, [for (final t in tracks) t.id == trackId ? t.withReceived(DateTime.now().toUtc()) : t]);
   }
 
+  /// Las canciones borradas del servidor; con `canDelete` en falso, la cuenta no puede (solo se confirman).
+  final List<String> deleted = [];
+  bool canDelete = true;
+
+  @override
+  Future<bool> deleteTrack(Track track) async {
+    if (!canDelete) {
+      await confirmReceived(track.id);
+      return false;
+    }
+    deleted.add(track.id);
+    tracks.removeWhere((t) => t.id == track.id);
+    return true;
+  }
+
   @override
   Stream<void> trackChanges() => _changes.stream;
 }
@@ -98,7 +113,7 @@ class MemoryMusicStore implements MusicStore {
 }
 
 class FakeSaver implements TrackSaver {
-  final List<({String name, MusicBase base, String folder, int bytes, String? tree})> saved = [];
+  final List<({String name, MusicBase base, String folder, int bytes, String? tree, String? dir})> saved = [];
   TrackSaveException? failWith;
 
   /// Lo que "elige" la persona en el selector de carpetas (`null` = lo cierra sin elegir).
@@ -113,9 +128,11 @@ class FakeSaver implements TrackSaver {
     required MusicBase base,
     required String folder,
     String? treeUri,
+    String? dirUri,
   }) async {
     if (failWith != null) throw failWith!;
-    saved.add((name: fileName, base: base, folder: folder, bytes: bytes.length, tree: treeUri));
+    saved.add((name: fileName, base: base, folder: folder, bytes: bytes.length, tree: treeUri, dir: dirUri));
+    if (dirUri != null) _songsIn(dirUri).add(LocalSong(uri: '$dirUri/$fileName', name: fileName, sizeBytes: bytes.length, modified: DateTime.utc(2026)));
     if (treeUri != null && treeUri.isNotEmpty) return 'Mis canciones';
     return folder.isEmpty ? base.label : '${base.label}/$folder';
   }
@@ -327,18 +344,67 @@ void main() {
   MusicController make() => MusicController(backend, store, saver);
 
   group('controlador', () {
-    test('una canción nueva que sube la PC se guarda sola en la carpeta elegida', () async {
+    test('una canción nueva que sube la PC sale en la lista y espera: no se guarda sola', () async {
       final c = make();
       await c.start();
       expect(c.tracks, isEmpty);
       backend.add('a', at: DateTime.utc(2026, 11, 1));
       backend.announce();
       await settle();
+      expect(c.tracks.single.id, 'a');
+      expect(saver.saved, isEmpty);
+      expect(backend.downloads, isEmpty);
+      expect(c.stateOf(c.tracks.single), TrackState.pending);
+      await c.save(c.tracks.single);
       expect(saver.saved.single.name, 'a.mp3');
       expect(saver.saved.single.base, MusicBase.music);
       expect(saver.saved.single.folder, 'Kyora');
-      expect(c.stateOf(c.tracks.single), TrackState.saved);
       expect(store.saved, {'a'});
+      c.dispose();
+    });
+
+    test('mover una enviada a un álbum la guarda dentro de su carpeta y la borra del servidor', () async {
+      store.settings = const MusicSettings().withTree('content://tree/musica', 'Mis canciones');
+      backend.add('a', at: DateTime.utc(2026, 11, 1));
+      final c = make();
+      await c.start();
+      const album = LocalFolder(uri: 'content://tree/musica/document/Rock', name: 'Rock');
+      final message = await c.moveToAlbum(c.tracks.single, album);
+      expect(saver.saved.single.dir, album.uri);
+      expect(saver.saved.single.tree, 'content://tree/musica');
+      expect(backend.deleted, ['a']);
+      expect(c.tracks, isEmpty);
+      expect(message, contains('«Rock»'));
+      c.dispose();
+    });
+
+    test('si no se puede bajar o guardar, mover a un álbum no borra nada del servidor', () async {
+      store.settings = const MusicSettings().withTree('content://tree/musica', 'Mis canciones');
+      backend.add('a', at: DateTime.utc(2026, 11, 1));
+      final c = make();
+      await c.start();
+      const album = LocalFolder(uri: 'content://tree/musica/document/Rock', name: 'Rock');
+      backend.downloadError = const ChatException('Sin conexión con Supabase', retryable: true);
+      expect(await c.moveToAlbum(c.tracks.single, album), 'Sin conexión con Supabase');
+      backend.downloadError = null;
+      saver.failWith = const TrackSaveException('No hay espacio.');
+      expect(await c.moveToAlbum(c.tracks.single, album), 'No hay espacio.');
+      expect(backend.deleted, isEmpty);
+      expect(c.tracks.length, 1);
+      c.dispose();
+    });
+
+    test('si la cuenta no puede borrarla del servidor, queda movida y marcada como recibida', () async {
+      store.settings = const MusicSettings().withTree('content://tree/musica', 'Mis canciones');
+      backend
+        ..add('a', at: DateTime.utc(2026, 11, 1))
+        ..canDelete = false;
+      final c = make();
+      await c.start();
+      final message = await c.moveToAlbum(c.tracks.single, const LocalFolder(uri: 'content://tree/musica/document/Rock', name: 'Rock'));
+      expect(backend.confirmed, ['a']);
+      expect(saver.saved.length, 1);
+      expect(message, contains('recibida'));
       c.dispose();
     });
 
@@ -367,31 +433,6 @@ void main() {
       c.dispose();
     });
 
-    test('con «guardar solas» apagado nada se baja hasta que lo pides', () async {
-      store.settings = const MusicSettings(auto: false);
-      final c = make();
-      await c.start();
-      backend.add('a', at: DateTime.utc(2026, 11, 1));
-      backend.announce();
-      await settle();
-      expect(saver.saved, isEmpty);
-      expect(c.pendingCount, 1);
-      await c.save(c.tracks.single);
-      expect(saver.saved.length, 1);
-      c.dispose();
-    });
-
-    test('encender «guardar solas» cuenta desde ahora: no baja la biblioteca vieja', () async {
-      store.settings = const MusicSettings(auto: false);
-      backend.add('vieja', at: DateTime.utc(2026, 10, 15));
-      final c = make();
-      await c.start();
-      await c.updateSettings(c.settings.copyWith(auto: true));
-      expect(saver.saved, isEmpty);
-      expect(c.stateOf(c.tracks.single), TrackState.pending);
-      c.dispose();
-    });
-
     test('cambiar la carpeta se recuerda y la siguiente canción va a la nueva', () async {
       final c = make();
       await c.start();
@@ -401,6 +442,7 @@ void main() {
       backend.add('a', at: DateTime.utc(2026, 11, 1));
       backend.announce();
       await settle();
+      await c.save(c.tracks.single);
       expect(saver.saved.single.base, MusicBase.download);
       expect(saver.saved.single.folder, 'Mis canciones');
       c.dispose();
@@ -415,6 +457,7 @@ void main() {
       backend.announce();
       final notice = c.notices.first;
       await settle();
+      await c.save(c.tracks.single);
       expect(saver.saved.single.tree, 'content://tree/musica');
       expect(await notice, 'Guardada en Mis canciones: Canción a');
       c.dispose();
@@ -446,6 +489,7 @@ void main() {
       backend.add('a', at: DateTime.utc(2026, 11, 1));
       backend.announce();
       await settle();
+      await c.save(c.tracks.single);
       expect(c.stateOf(c.tracks.single), TrackState.failed);
       expect(c.failureOf(c.tracks.single), contains('elige la carpeta otra vez'));
       c.dispose();
@@ -459,6 +503,7 @@ void main() {
       backend.announce();
       await settle();
       final track = c.tracks.single;
+      await c.save(track);
       expect(c.stateOf(track), TrackState.failed);
       expect(c.failureOf(track), 'No hay espacio.');
       expect(store.saved, isEmpty);
@@ -473,7 +518,8 @@ void main() {
       final c = make();
       await c.start();
       final track = c.tracks.single;
-      expect(c.stateOf(track), TrackState.saved); // la guardó sola
+      await c.save(track);
+      expect(c.stateOf(track), TrackState.saved);
       expect(c.isReceived(track), isFalse);
       expect(await c.confirmReceived(track), isTrue);
       expect(backend.confirmed, ['a']);
@@ -538,17 +584,6 @@ void main() {
       expect(saver.saved.length, 1); // no se vuelve a guardar
       expect(backend.confirmed, ['vieja']);
       await sub.cancel();
-      c.dispose();
-    });
-
-    test('guardar solas no confirma: sin pulsar «Recibido» nada se avisa a Supabase', () async {
-      backend.add('a', at: DateTime.utc(2026, 11, 1));
-      final c = make();
-      await c.start();
-      backend.announce();
-      await settle();
-      expect(c.stateOf(c.tracks.single), TrackState.saved);
-      expect(backend.confirmed, isEmpty);
       c.dispose();
     });
 

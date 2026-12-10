@@ -59,6 +59,10 @@ enum HoloGlyph {
   home,
   speed,
   notes,
+  control,
+  history,
+  serverOff,
+  mic,
 }
 
 /// Un icono del holograma. Sin [color], el acento.
@@ -196,7 +200,7 @@ final _glyphPaths = <HoloGlyph, ({Path stroke, Path? fill})>{};
       line(20.3, 15.5, 20.3, 3.5);
       poly([9.3, 5.5, 20.3, 3.5]);
       poly([9.3, 9, 20.3, 7]);
-    case HoloGlyph.server:
+    case HoloGlyph.server || HoloGlyph.serverOff:
       rrect(3.5, 3, 20.5, 8.2, 1.5);
       rrect(3.5, 9.4, 20.5, 14.6, 1.5);
       rrect(3.5, 15.8, 20.5, 21, 1.5);
@@ -204,6 +208,19 @@ final _glyphPaths = <HoloGlyph, ({Path stroke, Path? fill})>{};
         dot(6.6, y, 0.9);
         line(12, y, 17.5, y);
       }
+      if (glyph == HoloGlyph.serverOff) line(2, 2, 22, 22);
+    case HoloGlyph.mic:
+      // un micrófono: la cápsula, el soporte en U y el pie
+      rrect(9, 3, 15, 14.5, 3);
+      arc(12, 11, 6, 0, 180);
+      line(12, 17, 12, 21);
+      line(8.5, 21, 15.5, 21);
+    case HoloGlyph.history:
+      // un reloj con la flecha hacia atrás
+      arc(12, 12, 8, -150, 300);
+      poly([3.4, 5.2, 5.1, 8, 8.2, 6.9]);
+      line(12, 12, 12, 7.5);
+      line(12, 12, 15.2, 14);
     case HoloGlyph.chat:
       p.moveTo(7, 4);
       p.lineTo(17, 4);
@@ -444,6 +461,12 @@ final _glyphPaths = <HoloGlyph, ({Path stroke, Path? fill})>{};
       line(8.5, 10.5, 15.5, 10.5);
       line(8.5, 14, 15.5, 14);
       line(8.5, 17.5, 12.5, 17.5);
+    case HoloGlyph.control:
+      // la pantalla de la PC con su pie y, dentro, el puntero
+      rrect(2.5, 3.5, 21.5, 16, 1.6);
+      line(12, 16, 12, 19.5);
+      line(7.5, 20.5, 16.5, 20.5);
+      poly([10, 6.5, 10, 13, 11.7, 11.4, 13, 14.2, 14.3, 13.6, 13, 10.9, 15.2, 10.7], close: true);
   }
   return (stroke: p, fill: fill);
 }

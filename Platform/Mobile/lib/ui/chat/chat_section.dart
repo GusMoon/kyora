@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../data/gesture_settings.dart';
 import '../../data/speech_input.dart';
 import '../../models/bridge.dart';
 import '../../state/bridge_controller.dart';
@@ -495,7 +496,7 @@ class _ChatSectionState extends State<ChatSection> {
         : b.reachable.isEmpty
         ? 'Claude está inactivo: al enviar, la PC reanuda la sesión'
         : (b.waiting.isEmpty ? 'Claude trabaja: lo recibirá al terminar su turno' : 'Escribe un prompt para Claude');
-    // los arrastres de lado dentro del compositor no abren el panel de estado
+    // los arrastres de lado dentro del compositor se quedan en él
     return GestureDetector(
       onHorizontalDragUpdate: (_) {},
       child: Padding(
@@ -549,7 +550,7 @@ class _ChatSectionState extends State<ChatSection> {
                   size: 36,
                   ring: true,
                   active: _listening,
-                  icon: HoloIcon(HoloGlyph.audio, size: 18, color: _listening ? c.accent : c.ink),
+                  icon: HoloIcon(HoloGlyph.mic, size: 18, color: _listening ? c.accent : c.ink),
                   onTap: canSend ? () => unawaited(_toggleMic()) : null,
                   tooltip: _listening ? 'Parar' : 'Dictar',
                 ),
@@ -654,7 +655,7 @@ class _Bubble extends StatelessWidget {
         constraints: const BoxConstraints(maxWidth: 620),
         child: GestureDetector(
           key: Key('chat-note-${note.id}'),
-          onLongPress: onMenu,
+          onLongPress: GestureScope.of(context).isOn(Gesture.chatHold) ? onMenu : null,
           child: Container(
             margin: const EdgeInsets.only(bottom: 8),
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),

@@ -11,31 +11,37 @@ Solo entran **cuentas de administrador verificadas**. Cualquier otra se rechaza 
 
 ## Cómo se ve
 
-Estilo **holograma**: fondo azul marino con líneas de barrido, tarjetas cuadradas de esquinas redondeadas con un filo luminoso, iconos propios de trazo y rótulos en mayúsculas anchas (Orbitron). No hay fondo de pantalla que elegir. **Mientras suena una canción, el color de su portada tiñe toda la app**; al pausar vuelve el azul.
+Estilo **holograma**: fondo azul marino con líneas de barrido, tarjetas cuadradas de esquinas redondeadas con un filo luminoso, iconos propios de trazo y rótulos en mayúsculas anchas (Orbitron). No hay fondo de pantalla que elegir. La app va siempre en su azul (ya no se tiñe con la portada de lo que suena).
 
-- Arriba a la izquierda, siempre, **KYORA ECOSYSTEM** (tocarlo vuelve al inicio), la hora y la sección abierta; a la derecha, Wi-Fi, datos, BT y batería.
-- Abajo en el centro, siempre, la **barra de 6 apps** que eliges (mantener un lugar para cambiarlo).
+- Arriba a la izquierda, siempre, **KYORA ECOSYSTEM** (tocarlo vuelve al inicio), la hora y la sección abierta; a la derecha, la **campana de avisos** (con los iconos de las apps que tienen notificaciones), Wi-Fi, datos, BT y batería.
+- **Avisos**: las notificaciones del teléfono y los de la propia app (subidas, errores…) salen arriba en una **tarjeta flotante** que se va sola a los pocos segundos (o deslizándola / con su ✕) y quedan en la campana; tocarla abre la lista (abrir, quitar uno, borrar todo). Las del teléfono necesitan activar «Kyora: notificaciones en la app» en Ajustes › Acceso a notificaciones (la lista lleva ahí con «Activar»).
+- **Teclado dividido**: en cualquier campo sale el teclado de Kyora, media teclado a cada lado y en el centro **solo el texto que se escribe** (fondo opaco). Mantener una vocal da su acento (á, é…, ñ en la n); dos espacios ponen «. »; ⇧ dos veces fija las mayúsculas; abajo del texto, mover el cursor, copiar, pegar y cerrar. «Atrás» lo cierra.
+- Abajo en el centro, siempre, la **barra de 6 apps** que eliges, pegada al borde de abajo sobre una **base de luz** y con su **reflejo**; cada app lleva un icono del **paquete de iconos de Mobile** (el que le pusiste o el que le va por su nombre). Se cambian en Config › Barra de apps; mantener la barra abre el reactor.
 - Fuera de Music, si hay una canción cargada, su **ficha** abajo a la izquierda: tocarla vuelve a Music.
-- El inicio son seis fichas: **Calendar, Notes, Music, Server, Chat y Config**. **Notes** guarda las notas solo en el teléfono, se pueden dictar por voz (micrófono) y deja subir cada una al servidor («Mi nube») como `.md`. En las esquinas de abajo hay dos botones invisibles: el de la izquierda retrocede y el de la derecha regresa a la sección de la que retrocediste.
+- El inicio son **solo las fichas de las funciones** (cada una, un recuadro transparente con su icono y, abajo, una banda con su nombre; las líneas del fondo pasan por encima de todo menos del nombre): **Calendar, Notes, Music, Archivos, Servidor, Chat y Config**, más **Control** cuando la PC está encendida. Al cambiar de pantalla, los componentes de la que se va **se van hacia sus bordes** y los de la que llega vienen desde los suyos; los títulos se **descifran** letra a letra y los modelos se **proyectan como un holograma**. **Notes** guarda las notas solo en el teléfono, agrupadas en **cápsulas** y con **páginas**; se pueden dictar por voz (también sin internet), subir al servidor como `.md` (el mismo botón la quita después), actualizar allí, y cada Subir/Actualizar deja una versión en su **historial** (se puede restaurar, borrar una o vaciarlo). El teclado de Kyora tiene un micrófono para dictar en cualquier campo. En las esquinas de abajo hay dos botones invisibles: el de la izquierda retrocede y el de la derecha regresa a la sección de la que retrocediste.
 
 ## Gestos (en cualquier sección)
 
 | Gesto | Qué hace |
 |---|---|
 | **Deslizar hacia arriba** | La **cuadrícula de todas las apps**. El riel A–Z de la derecha filtra por letra. **Dos toques en una zona vacía** crean una **división** con el nombre que quieras; mantén una app y suéltala sobre una división para meterla (o mantenla sin moverla para su menú). |
-| **Deslizar a la izquierda** | El **panel de estado** a la derecha: Wi-Fi, datos, BT, clima, batería, RAM, almacenamiento del teléfono y del servidor. |
+| **Mantener un momento la barra de abajo** (cualquier punto: iconos, huecos o esquinas) | El **reactor**: un semicírculo pegado al borde con el **brillo** (arco de arriba) y el **volumen** (arco de abajo) para arrastrar, los botones de Wi-Fi, datos, BT, linterna, brillo automático y red, la batería en el núcleo y, a la izquierda, toda la telemetría (nombre y señal del Wi-Fi, IP, compañía, temperatura de la batería, RAM, almacenamiento, servidor, clima). El brillo de todo el teléfono necesita el permiso «Modificar ajustes del sistema» (el reactor lleva ahí con «Permitir»); sin él solo cambia dentro de Kyora. |
 | «Atrás» | Cierra lo de encima, luego lo abierto en la sección, luego vuelve al inicio. |
 
 Dentro de una lista o un carrusel el deslizamiento mueve la lista; desde la barra de apps, la de arriba o los fondos, abre lo de arriba.
+
+**Config › Gestos** tiene un interruptor por cada gesto (agrupados por sección), todos encendidos de serie. **Selección con dos dedos:** en Archivos, Música y Notas, pasa dos dedos sobre las filas y se eligen las que van pasando; después la barra de arriba mueve, borra o sube las elegidas. En Música, «⋯» de Favoritas tiene **Mover todas a un álbum**.
 
 ## Las secciones
 
 | Sección | Qué |
 |---|---|
-| **Calendar** | La fecha y el clima, el mes en cuadrícula, la lista de calendarios (ocultar o mostrar, crear) y el día por horas con la línea de la hora actual. Tocar una hora crea un evento; tocar uno lo edita o lo borra. Se guarda en el teléfono y se sincroniza con Supabase (necesita `Server\supabase\calendar.sql`). |
-| **Music** | Carrusel de álbumes en paralelogramo con el título, la barra de avance y los controles. Tocar el del centro lo pone; **mantener uno abre su lista de canciones**. Al entrar empieza a sonar sola («Reproducir al entrar», en Config). Velocidad y tono, favoritas, mover, renombrar y borrar canciones. |
-| **Server** | Dos modelos de líneas: el **teléfono** (tu carpeta local) y los **servidores** (Supabase: Mi nube, Server PC y Música enviada). Tocar uno abre su navegador: fuentes, índice, pila de carpetas en perspectiva y ficha del archivo (abrir, compartir, subir, bajar, borrar, **enviar a la PC**). |
+| **Calendar** | La fecha y el clima, el mes en cuadrícula y, a la derecha, pestañas que se cambian deslizando: la Agenda del día por horas (eventos, recordatorios, tareas y hábitos con hora como tarjetas en su hora; la línea de la hora actual), Hábitos (con rutinas de pasos), Recordatorios y Tareas (con hora y subtareas), todo ordenado por lo que vence antes. Tocar una hora crea un evento; tocar uno lo edita o lo borra. Se guarda en el teléfono y se sincroniza con Supabase (necesita `Server\supabase\calendar.sql`). |
+| **Music** | A la izquierda, los **discos de los álbumes en una ruleta 3D** que se gira deslizando; el disco del álbum que suena **gira** y lleva el avance en el borde. Tocar el centro del disco lo pone, lo pausa o lo reanuda; un toque en un costado pasa a la anterior o a la siguiente; mantenerlo abre las opciones del álbum. A la derecha, un panel con pestañas **Álbum · Favoritas · Enviadas** (las del servidor y las sueltas de la carpeta). **Mover** una enviada a un álbum la guarda allí en el teléfono y la **borra del servidor**. Todas las opciones (canción, álbum, mover, velocidad y tono) se abren dentro de ese panel. Al entrar empieza a sonar sola («Reproducir al entrar», en Config). |
+| **Archivos** | Las carpetas del **teléfono** (con el modelo del teléfono de fondo): fuentes, favoritas, índice, ruleta de carpetas y ficha del archivo (abrir, compartir, subir al servidor, cambiar el nombre). |
+| **Servidor** | Los archivos del **servidor** (Supabase: Servidor y Música; con el modelo del servidor de fondo): por tipo, en qué dispositivos está cada uno, abrir, bajar, borrar, subir y **enviar a la PC**. |
 | **Chat** | Claude Code de tu PC como conversación. Arriba a la izquierda, **si la PC está encendida o apagada** (solo ese texto) y qué hace Claude. Los avisos por proyecto; el interruptor **«Control móvil»** y, con él, el **compositor**: escribe o dicta (micrófono) un prompt que entra en Claude cuando termine su turno (y su respuesta vuelve al Chat como aviso «terminó»), y contesta sus permisos con **Aceptar / Denegar / En la PC**. Necesita `Server\supabase\claude.sql` y `puente.sql` y los hooks de `Platform\Desktop\tools\instalar_hooks_claude.py`. |
+| **Control** | Solo con la PC encendida. Un **teclado curvo** (como el de JARVIS) que maneja la PC **por la Wi-Fi**, sin pasar por Supabase. A la izquierda, un abanico de comandos: **VENTANAS** (las de cada escritorio de Kyora, a la vista, minimizadas u ocultas en otro escritorio; tocar una la elige), **APPS** (las del Menú Inicio con índice A–Z; tocar una la abre), volumen, silencio, brillo, Ctrl/Alt/Esc/Tab/Supr y lo que se hace con la ventana elegida (o la que está al frente): **FOCO, MIN, MAX, CERRAR, IZQUIERDA, DERECHA** y pasarla al escritorio anterior, a uno **NUEVO** o al siguiente. A la derecha, las filas de caracteres: **cada tecla se escribe en la PC al momento** (mantener una vocal da su acento; Ctrl + letra hace el atajo). Necesita el móvil en la **misma Wi-Fi** que la PC y permitir a Kyora en el firewall de Windows (ver `Docs/Bridge-PC-Mobile.md` §10). |
 | **Config** | Cuenta, barra de apps, **iconos**, pantalla de inicio (launcher), clima, música, servidor (límites del plan), carpeta local, contraseñas (bóveda cifrada) y usuarios. |
 
 ## Iconos de las apps
@@ -71,7 +77,8 @@ El APK de *release* se firma con la llave de depuración de la PC (`%USERPROFILE
 |---|---|
 | `lib/ui/holo/` | El estilo holograma: colores y letras (`holo.dart`), fondo, tarjetas, iconos propios, iconos de apps teñidos, menús y la proyección isométrica. |
 | `lib/ui/mobile_shell.dart` | El contenedor: barra de arriba, inicio, barra de apps, ficha de lo que suena y gestos. |
-| `lib/ui/apps/`, `lib/ui/status/` | La cuadrícula de apps y el panel de estado. |
+| `lib/ui/apps/`, `lib/ui/status/` | La cuadrícula de apps, el reactor y los iconos de estado de la barra de arriba. |
+| `lib/ui/widgets/edge_motion.dart` | El cambio de pantalla: componentes hacia los bordes, textos que se descifran y modelos en holograma. |
 | `lib/ui/calendar/`, `music/`, `server/`, `chat/`, `config/` | Las secciones. |
 | `lib/data/`, `lib/state/` | Contrato con Supabase, almacenes locales y controladores. |
 | `android/` | `MainActivity.kt` (música, apps, sistema, Vault) y `ListenService.kt` (escuchar los avisos en segundo plano). |

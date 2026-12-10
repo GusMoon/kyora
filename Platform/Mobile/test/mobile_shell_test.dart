@@ -14,7 +14,9 @@ import 'package:kyora_mobile/state/player_controller.dart';
 import 'package:kyora_mobile/state/system_controller.dart';
 import 'package:kyora_mobile/theme.dart';
 import 'package:kyora_mobile/ui/holo/holo.dart';
+import 'package:kyora_mobile/ui/holo/app_icon_view.dart';
 import 'package:kyora_mobile/ui/holo/holo_icons.dart';
+import 'package:kyora_mobile/ui/holo/holo_panel.dart';
 import 'package:kyora_mobile/ui/mobile_shell.dart';
 
 import 'fake_apps.dart';
@@ -131,11 +133,17 @@ void main() {
       await swipeUp(tester);
       expect(find.byKey(const Key('app-grid')), findsOneWidget);
       expectDock();
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      await swipeLeft(tester);
-      expect(find.byKey(const Key('status-panel')), findsOneWidget);
-      expectDock();
+    });
+
+    testWidgets('cada app lleva un icono del paquete, de pie sobre la base y con su reflejo', (tester) async {
+      await open(tester);
+      final filled = dock.slots.whereType<Object>().length;
+      expect(filled, greaterThan(0));
+      // el icono y, debajo, su reflejo: dos dibujos por app
+      expect(find.descendant(of: find.byKey(const Key('app-dock')), matching: find.byType(PackTile)), findsNWidgets(filled * 2));
+      final screen = tester.getRect(find.byKey(MobileShell.screenKey));
+      final icon = tester.getRect(find.descendant(of: find.byKey(const Key('dock-0')), matching: find.byType(PackTile)).first);
+      expect(icon.bottom, greaterThan(screen.bottom - AppDock.below - 8), reason: 'pegado al borde de abajo');
     });
 
     testWidgets('tocar una app la abre', (tester) async {
@@ -160,17 +168,11 @@ void main() {
       expect(find.byKey(const Key('app-grid')), findsOneWidget);
     });
 
-    testWidgets('deslizar a la izquierda abre el panel de estado a la derecha; a la derecha lo cierra', (tester) async {
+    testWidgets('deslizar a la izquierda ya no abre nada (el panel de estado se quitó)', (tester) async {
       await open(tester);
       await swipeLeft(tester);
-      final panel = find.byKey(const Key('status-panel'));
-      expect(panel, findsOneWidget);
-      final screen = tester.getRect(find.byKey(MobileShell.screenKey));
-      expect(tester.getRect(panel).right, greaterThan(screen.width - 40));
-      expect(tester.getRect(panel).left, greaterThan(screen.width / 2));
-      await tester.dragFrom(tester.getCenter(panel), const Offset(300, 0));
-      await tester.pumpAndSettle();
       expect(find.byKey(const Key('status-panel')), findsNothing);
+      expect(homeCards(tester), ids.toSet());
     });
 
     testWidgets('un deslizamiento corto no abre nada', (tester) async {
@@ -188,11 +190,12 @@ void main() {
       await tester.tap(find.byKey(const Key('push-chat')));
       await tester.pumpAndSettle();
       expect(find.text('Encima'), findsOneWidget);
-      await swipeLeft(tester);
-      expect(find.byKey(const Key('status-panel')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('notice-bell')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('notice-panel')), findsOneWidget);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('status-panel')), findsNothing);
+      expect(find.byKey(const Key('notice-panel')), findsNothing);
       expect(find.text('Encima'), findsOneWidget);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
@@ -322,36 +325,106 @@ void main() {
   });
 
   group('el inicio nuevo', () {
-    testWidgets('el panel de estado en pequeño en la esquina izquierda, el árbol en medio y las fichas a la derecha, sin salirse', (tester) async {
-      await open(tester);
-      final info = tester.getRect(find.byKey(const Key('home-status')));
-      expect(info.left, lessThan(20));
-      final tree = tester.getRect(find.byKey(const Key('home-tree')));
+    /// Un punto del fondo del inicio, fuera de las fichas (a la izquierda de la primera).
+    Offset background(WidgetTester tester) {
       final card = tester.getRect(find.byKey(const Key('card-calendar')));
-      expect(info.right, lessThanOrEqualTo(tree.left + 1));
-      expect(tree.right, lessThanOrEqualTo(card.left + 1));
-      expect(find.byKey(const Key('status-battery')), findsOneWidget);
-      expect(find.text('64 %'), findsWidgets);
+      return Offset(card.left / 2, card.center.dy);
+    }
+
+    testWidgets('solo las fichas: todas del mismo tamaño, centradas y sin salirse; sin el árbol ni el estado del teléfono', (tester) async {
+      await open(tester);
+      expect(find.byKey(const Key('home-tree')), findsNothing);
+      expect(find.byKey(const Key('home-status')), findsNothing);
+      expect(find.byKey(const Key('status-battery')), findsNothing);
+      final rects = [for (final id in ids) tester.getRect(find.byKey(Key('card-$id')))];
+      for (final r in rects) {
+        expect(r.width, moreOrLessEquals(rects.first.width));
+        expect(r.height, moreOrLessEquals(rects.first.height));
+      }
+      final screen = tester.getRect(find.byKey(MobileShell.screenKey));
+      final left = rects.map((r) => r.left).reduce((a, b) => a < b ? a : b);
+      final right = rects.map((r) => r.right).reduce((a, b) => a > b ? a : b);
+      expect((left + right) / 2, moreOrLessEquals(screen.center.dx, epsilon: 2));
+      expect(rects.map((r) => r.bottom).reduce((a, b) => a > b ? a : b), lessThan(screen.bottom - Holo.dockHeight));
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('una ficha: el icono, una raya y el nombre, todo dentro del mismo recuadro', (tester) async {
+      await open(tester);
+      final card = tester.getRect(find.byKey(const Key('card-music')));
+      final icon = tester.getRect(find.descendant(of: find.byKey(const Key('card-music')), matching: find.byType(HoloIcon)));
+      final label = tester.getRect(find.descendant(of: find.byKey(const Key('card-music')), matching: find.text('MUSIC')));
+      expect(card.contains(icon.center) && card.contains(label.center), isTrue);
+      expect(icon.bottom, lessThan(label.top));
+    });
+
+    testWidgets('al abrir una sección las fichas se van hacia su borde y, al volver, vuelven desde él', (tester) async {
+      await open(tester);
+      final screen = tester.getRect(find.byKey(MobileShell.screenKey));
+      // lo de dentro de la ficha (la ficha se queda en su sitio y mueve lo de dentro)
+      final body = find.descendant(of: find.byKey(const Key('card-calendar')), matching: find.byType(HoloTap));
+      final start = tester.getRect(body); // la primera: a la izquierda
+      expect(start.center.dx, lessThan(screen.center.dx));
+      await tester.tap(find.byKey(const Key('card-music')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 120));
+      expect(tester.getRect(body).left, lessThan(start.left - 20), reason: 'se va por la izquierda');
+      await tester.pumpAndSettle();
+      expect(homeCards(tester), isEmpty);
+      expect(find.text('Pantalla music'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('brand')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(tester.getRect(body).left, lessThan(start.left), reason: 'aún llegando desde la izquierda');
+      await tester.pumpAndSettle();
+      expect(tester.getRect(body), start);
     });
 
     testWidgets('el inicio no se destruye: al volver de una sección sigue el mismo, y la última sección se guarda viva', (tester) async {
       await open(tester);
-      final home = tester.state(find.byKey(const Key('home-tree-view')));
+      final tap = find.descendant(of: find.byKey(const Key('card-calendar')), matching: find.byType(HoloTap));
+      final home = tester.state(tap);
       await goToSection(tester, 'chat');
       await tester.tap(find.byKey(const Key('push-chat')));
       await tester.pumpAndSettle();
       expect(find.text('Encima'), findsOneWidget);
       await tester.tap(find.byKey(const Key('brand')));
       await tester.pumpAndSettle();
-      expect(tester.state(find.byKey(const Key('home-tree-view'))), same(home));
+      expect(tester.state(tap), same(home));
       await goToSection(tester, 'chat');
       expect(find.text('Encima'), findsOneWidget, reason: 'la sección guardada sigue donde estaba');
     });
 
-    testWidgets('tocar dos veces el fondo apaga la pantalla; sobre las fichas o el estado, no', (tester) async {
+    testWidgets('una ficha que depende de algo (Control) sale y se va sola; sin pantalla, tocarla no abre nada', (tester) async {
+      final pc = ValueNotifier(false);
+      addTearDown(pc.dispose);
+      useLandscape(tester);
+      await tester.pumpWidget(MaterialApp(
+        theme: buildTheme(),
+        home: MobileShell(
+          dock: dock,
+          sections: [
+            for (final id in ids) ShellSection(id: id, label: id, glyph: HoloGlyph.apps, builder: (_) => _Page(id)),
+            ShellSection(id: 'control', label: 'Control', glyph: HoloGlyph.control, shown: () => pc.value, watch: pc),
+          ],
+        ),
+      ));
+      await tester.pumpAndSettle();
+      expect(homeCards(tester), ids.toSet());
+      pc.value = true;
+      await tester.pumpAndSettle();
+      expect(homeCards(tester), {...ids, 'control'});
+      await tester.tap(find.byKey(const Key('card-control')));
+      await tester.pumpAndSettle();
+      expect(homeCards(tester), {...ids, 'control'}, reason: 'sigue en el inicio');
+      expect(find.byKey(const Key('top-section')), findsNothing);
+      pc.value = false;
+      await tester.pumpAndSettle();
+      expect(homeCards(tester), ids.toSet());
+    });
+
+    testWidgets('tocar dos veces el fondo apaga la pantalla; entre las fichas, no', (tester) async {
       await open(tester);
-      final tree = tester.getCenter(find.byKey(const Key('home-tree')));
       Future<void> twice(Offset at) async {
         await tester.tapAt(at);
         await tester.pump(const Duration(milliseconds: 60));
@@ -359,19 +432,21 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      await twice(tester.getCenter(find.byKey(const Key('status-ram'))));
+      final a = tester.getRect(find.byKey(const Key('card-calendar')));
+      final b = tester.getRect(find.byKey(const Key('card-music')));
+      await twice(Offset((a.right + b.left) / 2, a.center.dy));
       expect(info.opened, isNot(contains('lock')));
-      await twice(tree);
+      await twice(background(tester));
       expect(info.opened, contains('lock'));
     });
 
     testWidgets('sin el servicio de accesibilidad lo avisa con un botón para activarlo', (tester) async {
       info.lockService = false;
       await open(tester);
-      final tree = tester.getCenter(find.byKey(const Key('home-tree')));
-      await tester.tapAt(tree);
+      final spot = background(tester);
+      await tester.tapAt(spot);
       await tester.pump(const Duration(milliseconds: 60));
-      await tester.tapAt(tree);
+      await tester.tapAt(spot);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.textContaining('Accesibilidad'), findsOneWidget);

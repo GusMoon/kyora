@@ -21,9 +21,15 @@ class Dictation {
   StreamSubscription<SpeechEvent>? _sub;
   bool _disposed = false;
 
-  /// Empieza a dictar en [target] o, si ya escuchaba, para.
+  /// Empieza a dictar en [target] o, si ya escuchaba, para. Al parar, lo que ya se oyó se queda en el campo y el botón se apaga en el acto
+  /// (Android, al cancelar, ya no avisa de nada: no se espera a que lo haga).
   Future<void> toggle(TextEditingController target) async {
     if (listening) {
+      listening = false;
+      final sub = _sub;
+      _sub = null;
+      onChange(text: false);
+      await sub?.cancel();
       await speech.stop();
       return;
     }

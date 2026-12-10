@@ -7,7 +7,7 @@ import 'move_sheet.dart' show MoveTarget;
 import '../models/album_entry.dart';
 
 /// Las preguntas y avisos que necesitan las acciones de música. Cada app las pone a su manera: Kyora Mobile con sus paneles sci-fi
-/// (`AdminMusicDialogs`). La lógica (`MusicActions`) no depende de ellos.
+/// (el panel de Música). La lógica (`MusicActions`) no depende de ellos.
 abstract class MusicDialogs {
   /// ¿Sigue a la vista quien pregunta? (si no, las acciones se paran a medias sin tocar nada más).
   bool get alive;

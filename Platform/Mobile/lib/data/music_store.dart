@@ -156,6 +156,7 @@ abstract class TrackSaver {
     required MusicBase base,
     required String folder,
     String? treeUri,
+    String? dirUri,
   });
 
   /// Abre el selector de carpetas de Android. `null` si la persona lo cierra sin elegir. Lanza `TrackSaveException` si no se pudo abrir.
@@ -226,6 +227,7 @@ class AndroidTrackSaver implements TrackSaver {
     required MusicBase base,
     required String folder,
     String? treeUri,
+    String? dirUri,
   }) async {
     try {
       final where = await _channel.invokeMethod<String>('save', {
@@ -234,6 +236,7 @@ class AndroidTrackSaver implements TrackSaver {
         'base': base.name,
         'folder': folder.trim(),
         'treeUri': treeUri ?? '',
+        'dirUri': dirUri ?? '',
       });
       return where ?? base.label;
     } on PlatformException catch (e) {

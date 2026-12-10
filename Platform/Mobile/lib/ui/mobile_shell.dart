@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -17,30 +18,40 @@ import '../state/weather_controller.dart';
 import '../theme.dart';
 import '../util/format.dart';
 import '../voice/voice_assistant.dart';
-import '../data/installed_apps.dart';
 import 'apps/app_grid.dart';
-import 'apps/icon_picker.dart';
 import 'holo/holo.dart';
 import 'holo/app_icon_view.dart';
 import 'holo/holo_icons.dart';
-import 'holo/holo_menu.dart';
 import 'holo/holo_panel.dart';
-import 'home/holo_tree.dart';
 import 'home/section_badge.dart';
+import 'keyboard/kyora_keyboard.dart';
 import 'music/top_bar_player.dart';
-import 'status/status_panel.dart';
+import 'notices/notice_layer.dart';
+import 'status/reactor_panel.dart';
+import 'status/status_icons.dart';
 import 'voice/voice_button.dart';
 import 'widgets/double_tap_listener.dart';
+import 'widgets/edge_motion.dart';
+import 'widgets/hack_text.dart';
 import 'widgets/quick_apps.dart';
 
-/// Una sección de Mobile (Calendar, Music, Server, Chat, Config): su ficha en el inicio y lo que se ve al abrirla.
+/// Una función de Mobile (Calendar, Notes, Music, Archivos, Servidor, Chat, Config, Control): su ficha en el inicio y lo que se ve al abrirla.
 class ShellSection {
-  const ShellSection({required this.id, required this.label, required this.glyph, required this.builder});
+  const ShellSection({required this.id, required this.label, required this.glyph, this.builder, this.shown, this.watch});
 
   final String id;
   final String label;
   final HoloGlyph glyph;
-  final WidgetBuilder builder;
+
+  /// Lo que se ve al abrirla. Sin esto, su ficha está pero tocarla no abre nada (todavía).
+  final WidgetBuilder? builder;
+
+  /// Si su ficha sale ahora en el inicio (sin esto, siempre); [watch] avisa cuando puede cambiar (la ficha Control solo sale con la PC
+  /// encendida).
+  final bool Function()? shown;
+  final Listenable? watch;
+
+  bool get visible => shown?.call() ?? true;
 }
 
 /// El contenedor de toda la app (en horizontal), por capas:
@@ -48,13 +59,16 @@ class ShellSection {
 /// 1. El fondo del holograma (lo pinta `AppBackdrop`).
 /// 2. La **barra de arriba**: «KYORA ECOSYSTEM» (tocarlo vuelve al inicio), la hora, la sección abierta, lo que suena (fuera de Music) y
 ///    los iconos del teléfono.
-/// 3. El **inicio** (el estado del teléfono, el árbol y las fichas de las secciones) o la **sección abierta**, en su propio navegador (lo que
-///    una sección abre encima se queda dentro de la pantalla). El inicio no se destruye nunca y la última sección que se dejó se guarda
-///    viva escondida: volver a ellas es inmediato.
-/// 4. Lo que se abre encima con los gestos: la **cuadrícula de apps** (deslizar hacia arriba) y el **panel de estado** (deslizar a la izquierda).
-/// 5. La **barra de las 6 apps**, centrada abajo, **siempre visible** (en todas las secciones y encima de todo).
+/// 3. El **inicio** (las fichas de las funciones) o la **sección abierta**, en su propio navegador (lo que una sección abre encima se queda
+///    dentro de la pantalla). El inicio no se destruye nunca y la última sección que se dejó se guarda viva escondida: volver a ellas es
+///    inmediato. Al cambiar de una a otra, los componentes de la que se va **se van hacia sus bordes** y los de la que llega vienen desde
+///    los suyos; los textos se descifran y los modelos se proyectan como un holograma (ver `PaneMotion`).
+/// 4. Lo que se abre encima: la **cuadrícula de apps** (deslizar hacia arriba) y la **lista de avisos** (la campana de la barra de arriba).
+/// 5. La **barra de las 6 apps**, centrada y pegada al borde de abajo sobre su base de luz, con su reflejo, **siempre visible**.
 /// 6. Dos **botones invisibles** en las esquinas de abajo: el de la izquierda retrocede (lo mismo que «atrás», salvo que en el inicio no
 ///    cierra la app) y el de la derecha **regresa** a la sección de la que acabas de retroceder.
+/// 7. La **barra de abajo** entera (iconos y esquinas): mantener el dedo un momento abre el **reactor** (brillo, volumen, conexiones y todo
+///    el estado del teléfono), encima de todo.
 ///
 /// Los gestos compiten con lo que se desplaza: dentro de una lista o un carrusel gana la lista; en lo que no se desplaza (la barra de apps,
 /// la barra de arriba, los fondos) gana el gesto. «Atrás» cierra primero lo de encima, luego lo abierto dentro de la sección, luego vuelve al
@@ -120,7 +134,7 @@ class MobileShell extends StatefulWidget {
   State<MobileShell> createState() => _MobileShellState();
 }
 
-enum _Overlay { none, apps, status }
+enum _Overlay { none, apps, notices, reactor }
 
 class _MobileShellState extends State<MobileShell> with WidgetsBindingObserver {
   String? _current;
@@ -138,7 +152,7 @@ class _MobileShellState extends State<MobileShell> with WidgetsBindingObserver {
   final List<String> _forward = [];
 
   // lo que lleva recorrido el dedo en el gesto actual
-  double _dx = 0, _dy = 0;
+  double _dy = 0;
 
   /// Cuánto hay que deslizar (o con qué velocidad) para que cuente como gesto.
   static const swipeDistance = 80.0;
@@ -163,6 +177,7 @@ class _MobileShellState extends State<MobileShell> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       unawaited(widget.dock?.refresh()); // pudo instalarse o quitarse alguna app
       unawaited(widget.system?.refresh());
+      if (_overlay == _Overlay.reactor) unawaited(widget.system?.refreshControls()); // pudo darse el permiso del brillo
       _hideSystemBars(); // Android suelta el modo inmersivo al volver de otra app
     }
   }
@@ -195,7 +210,13 @@ class _MobileShellState extends State<MobileShell> with WidgetsBindingObserver {
 
   void _open(String? id, {bool keepForward = false}) {
     if (!mounted) return;
-    if (id != null && _section(id) == null) return;
+    final target = _section(id);
+    if (id != null && target == null) return;
+    if (target != null && target.builder == null) {
+      // una ficha que aún no abre nada (Control): solo responde al dedo
+      unawaited(HapticFeedback.selectionClick());
+      return;
+    }
     setState(() {
       if (!keepForward) _forward.clear();
       _overlay = _Overlay.none;
@@ -219,25 +240,31 @@ class _MobileShellState extends State<MobileShell> with WidgetsBindingObserver {
     final system = widget.system;
     if (system == null || !(widget.gestures?.doubleTapOff ?? true)) return;
     if (await system.lockScreen() || !mounted) return;
-    ScaffoldMessenger.maybeOf(context)
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: const Text('Para apagar la pantalla con dos toques, activa «Kyora» en Ajustes > Accesibilidad.'),
-          duration: const Duration(seconds: 5),
-          action: SnackBarAction(label: 'Abrir', onPressed: () => unawaited(system.openLockSettings())),
-        ),
-      );
+    showNotice(
+      context,
+      'Para apagar la pantalla con dos toques, activa «Kyora» en Ajustes > Accesibilidad.',
+      actionLabel: 'Abrir',
+      action: () => unawaited(system.openLockSettings()),
+    );
   }
 
   void _setOverlay(_Overlay next) {
     if (_overlay == next) return;
-    if (next != _Overlay.none) unawaited(HapticFeedback.lightImpact());
+    if (next == _Overlay.reactor) {
+      unawaited(HapticFeedback.heavyImpact());
+    } else if (next != _Overlay.none) {
+      unawaited(HapticFeedback.lightImpact());
+    }
     setState(() => _overlay = next);
   }
 
   /// «Atrás»: lo de encima, lo abierto en la sección, el inicio y, por último, salir (`exit: false`: en el inicio no hace nada).
   Future<void> _back({bool exit = true}) async {
+    final keyboard = KyoraKeyboard.instance;
+    if (keyboard.visible) {
+      keyboard.close();
+      return;
+    }
     if (_overlay != _Overlay.none) return _setOverlay(_Overlay.none);
     final nav = _current == null ? null : _navigators[_current]?.currentState;
     if (nav != null && await nav.maybePop()) return;
@@ -261,17 +288,10 @@ class _MobileShellState extends State<MobileShell> with WidgetsBindingObserver {
   void _onVerticalEnd(DragEndDetails details) {
     final v = details.primaryVelocity ?? 0;
     final up = _dy < -swipeDistance || (v < -swipeVelocity && _dy < -24);
+    final swipeOn = GestureScope.read(context).isOn(Gesture.homeSwipeUp);
     final down = _dy > swipeDistance || (v > swipeVelocity && _dy > 24);
-    if (up && _overlay == _Overlay.none && widget.dock != null) _setOverlay(_Overlay.apps);
+    if (up && swipeOn && _overlay == _Overlay.none && widget.dock != null) _setOverlay(_Overlay.apps);
     if (down && _overlay == _Overlay.apps) _setOverlay(_Overlay.none);
-  }
-
-  void _onHorizontalEnd(DragEndDetails details) {
-    final v = details.primaryVelocity ?? 0;
-    final left = _dx < -swipeDistance || (v < -swipeVelocity && _dx < -24);
-    final right = _dx > swipeDistance || (v > swipeVelocity && _dx > 24);
-    if (left && _overlay == _Overlay.none) _setOverlay(_Overlay.status);
-    if (right && _overlay == _Overlay.status) _setOverlay(_Overlay.none);
   }
 
   @override
@@ -294,9 +314,6 @@ class _MobileShellState extends State<MobileShell> with WidgetsBindingObserver {
           onVerticalDragStart: (_) => _dy = 0,
           onVerticalDragUpdate: (d) => _dy += d.delta.dy,
           onVerticalDragEnd: _onVerticalEnd,
-          onHorizontalDragStart: (_) => _dx = 0,
-          onHorizontalDragUpdate: (d) => _dx += d.delta.dx,
-          onHorizontalDragEnd: _onHorizontalEnd,
           child: Stack(
             fit: StackFit.expand,
             children: [
@@ -315,6 +332,7 @@ class _MobileShellState extends State<MobileShell> with WidgetsBindingObserver {
                     now: now,
                     system: widget.system,
                     player: _current == widget.musicId ? null : widget.player,
+                    notices: NoticeBell(apps: widget.dock, onTap: () => _setOverlay(_overlay == _Overlay.notices ? _Overlay.none : _Overlay.notices)),
                     onHome: () => _open(null),
                     onMusic: () => _open(widget.musicId),
                     voice: widget.voice == null || widget.speech == null
@@ -337,18 +355,19 @@ class _MobileShellState extends State<MobileShell> with WidgetsBindingObserver {
                 right: 0,
                 top: typing ? 0 : Holo.topBarHeight,
                 bottom: typing ? keyboard : Holo.dockHeight,
-                child: Stack(
+                // lo que se va hacia los bordes desaparece en el borde de este hueco (no pasa por encima de las barras)
+                child: ClipRect(
+                  child: Stack(
                   fit: StackFit.expand,
                   children: [
                     // el inicio no se destruye: escondido no se pinta ni gira
                     _Pane(
                       key: const ValueKey('home'),
                       visible: section == null,
+                      intro: false,
                       child: _Home(
                         sections: widget.sections,
                         system: widget.system,
-                        weather: widget.weather,
-                        server: widget.server,
                         gestures: widget.gestures,
                         onOpen: _open,
                         onDoubleTap: () => unawaited(_lockScreen()),
@@ -362,14 +381,15 @@ class _MobileShellState extends State<MobileShell> with WidgetsBindingObserver {
                           child: _SectionNavigator(navigatorKey: _navigators.putIfAbsent(id, GlobalKey<NavigatorState>.new), section: alive),
                         ),
                   ],
+                  ),
                 ),
               ),
-              // 4. lo de encima: el velo (tocarlo cierra), la cuadrícula de apps y el panel de estado
+              // 4. lo de encima: el velo (tocarlo cierra), la cuadrícula de apps y la lista de avisos
               IgnorePointer(
-                ignoring: _overlay == _Overlay.none,
+                ignoring: _overlay == _Overlay.none || _overlay == _Overlay.reactor,
                 child: AnimatedOpacity(
                   duration: Holo.fast,
-                  opacity: _overlay == _Overlay.none ? 0 : 1,
+                  opacity: _overlay == _Overlay.none || _overlay == _Overlay.reactor ? 0 : 1,
                   child: GestureDetector(
                     key: const Key('overlay-scrim'),
                     onTap: () => _setOverlay(_Overlay.none),
@@ -406,15 +426,15 @@ class _MobileShellState extends State<MobileShell> with WidgetsBindingObserver {
                 right: 16,
                 top: Holo.topBarHeight + 4,
                 bottom: Holo.dockHeight + 6,
-                width: StatusPanel.width,
+                width: NoticePanel.width,
                 child: IgnorePointer(
-                  ignoring: _overlay != _Overlay.status,
+                  ignoring: _overlay != _Overlay.notices,
                   child: AnimatedSlide(
                     duration: Holo.medium,
                     curve: Curves.easeOutCubic,
-                    offset: _overlay == _Overlay.status ? Offset.zero : const Offset(1.1, 0),
-                    child: _overlay == _Overlay.status
-                        ? StatusPanel(system: widget.system, weather: widget.weather, server: widget.server, onClose: () => _setOverlay(_Overlay.none))
+                    offset: _overlay == _Overlay.notices ? Offset.zero : const Offset(1.1, 0),
+                    child: _overlay == _Overlay.notices
+                        ? NoticePanel(apps: widget.dock, onClose: () => _setOverlay(_Overlay.none))
                         : const SizedBox.shrink(),
                   ),
                 ),
@@ -428,7 +448,7 @@ class _MobileShellState extends State<MobileShell> with WidgetsBindingObserver {
                   right: 0,
                   bottom: typing ? -Holo.dockHeight : 0,
                   height: Holo.dockHeight,
-                  child: Center(child: FittedBox(fit: BoxFit.scaleDown, child: AppDock(dock: widget.dock!))),
+                  child: Align(alignment: Alignment.bottomCenter, child: FittedBox(fit: BoxFit.scaleDown, child: AppDock(dock: widget.dock!))),
                 ),
               // 6. los botones invisibles de las esquinas de abajo: retroceder (izquierda) y regresar (derecha)
               if (!typing) ...[
@@ -440,7 +460,7 @@ class _MobileShellState extends State<MobileShell> with WidgetsBindingObserver {
                   child: Semantics(
                     button: true,
                     label: 'Retroceder',
-                    child: GestureDetector(key: const Key('corner-back'), behavior: HitTestBehavior.opaque, onTap: () => unawaited(_back(exit: false))),
+                    child: GestureDetector(key: const Key('corner-back'), behavior: HitTestBehavior.opaque, onTap: GestureScope.of(context).isOn(Gesture.cornerButtons) ? () => unawaited(_back(exit: false)) : null),
                   ),
                 ),
                 Positioned(
@@ -451,7 +471,42 @@ class _MobileShellState extends State<MobileShell> with WidgetsBindingObserver {
                   child: Semantics(
                     button: true,
                     label: 'Regresar',
-                    child: GestureDetector(key: const Key('corner-forward'), behavior: HitTestBehavior.opaque, onTap: _goForward),
+                    child: GestureDetector(key: const Key('corner-forward'), behavior: HitTestBehavior.opaque, onTap: GestureScope.of(context).isOn(Gesture.cornerButtons) ? _goForward : null),
+                  ),
+                ),
+              ],
+              // 7. toda la barra de abajo (los iconos y las esquinas): mantener el dedo un momento abre el reactor. No tapa lo de debajo: un
+              //    toque sigue abriendo la app o retrocediendo.
+              if (!typing && _overlay != _Overlay.reactor && GestureScope.of(context).isOn(Gesture.reactorHold))
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  height: cornerHeight,
+                  child: RawGestureDetector(
+                    key: const Key('reactor-hold'),
+                    behavior: HitTestBehavior.translucent,
+                    gestures: {
+                      LongPressGestureRecognizer: GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
+                        () => LongPressGestureRecognizer(duration: reactorHold),
+                        (r) => r.onLongPress = () => _setOverlay(_Overlay.reactor),
+                      ),
+                    },
+                  ),
+                ),
+              if (_overlay == _Overlay.reactor) ...[
+                Positioned.fill(
+                  child: GestureDetector(
+                    key: const Key('reactor-scrim'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _setOverlay(_Overlay.none),
+                    child: ColoredBox(color: Colors.black.withValues(alpha: 0.55)),
+                  ),
+                ),
+                Positioned.fill(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 6, bottom: 6, left: 16),
+                    child: ReactorPanel(system: widget.system, weather: widget.weather, server: widget.server, onClose: () => _setOverlay(_Overlay.none)),
                   ),
                 ),
               ],
@@ -464,18 +519,23 @@ class _MobileShellState extends State<MobileShell> with WidgetsBindingObserver {
 
   /// El ancho y el alto de cada botón invisible de las esquinas: toda la esquina de la barra de abajo y un poco más arriba y adentro.
   static const cornerWidth = 88.0;
+
+  /// Cuánto hay que mantener el dedo en la barra de abajo para abrir el reactor (algo menos que una pulsación larga normal).
+  static const reactorHold = Duration(milliseconds: 350);
   static const cornerHeight = Holo.dockHeight + 10;
 
   /// Sin controlador de divisiones (solo en pruebas): uno en memoria.
   late final AppDivisionsController _fallbackDivisions = AppDivisionsController(MemoryAppDivisionsStore());
 }
 
-/// Una pantalla del contenedor (el inicio o una sección): escondida no se pinta, no recibe toques y sus animaciones se paran; al volver a
-/// verse aparece con un fundido corto (120 ms).
+/// Una pantalla del contenedor (el inicio o una sección). Al dejar de verse, sus componentes se van hacia sus bordes (`PaneMotion.exit`) y
+/// después se esconde: no se pinta, no recibe toques y sus animaciones se paran. Al volver a verse (o al crearse, con [intro]) sus
+/// componentes vuelven desde los bordes y sus textos se escriben otra vez.
 class _Pane extends StatefulWidget {
-  const _Pane({super.key, required this.visible, required this.child});
+  const _Pane({super.key, required this.visible, required this.child, this.intro = true});
 
   final bool visible;
+  final bool intro;
   final Widget child;
 
   @override
@@ -483,34 +543,95 @@ class _Pane extends StatefulWidget {
 }
 
 class _PaneState extends State<_Pane> with SingleTickerProviderStateMixin {
-  late final AnimationController _fade = AnimationController(vsync: this, duration: Holo.fast, value: widget.visible ? 0 : 1);
+  late final AnimationController _motion = AnimationController(
+    vsync: this,
+    duration: PaneMotion.total,
+    reverseDuration: PaneMotion.exit,
+    value: widget.visible && !widget.intro ? 1 : 0,
+  );
+  late final Animation<double> _fade = _PaneFade(_motion);
+  int _run = 0;
+
+  bool get _still => MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
   @override
   void initState() {
     super.initState();
-    if (widget.visible) unawaited(_fade.forward());
+    _motion.addStatusListener(_onStatus);
+    if (widget.visible && widget.intro) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (_still) {
+          _motion.value = 1;
+        } else {
+          unawaited(_motion.forward());
+        }
+      });
+    }
+  }
+
+  void _onStatus(AnimationStatus status) {
+    // al acabar de irse se esconde (y al empezar a volver, se enseña)
+    if (mounted && (status == AnimationStatus.dismissed || status == AnimationStatus.forward)) setState(() {});
   }
 
   @override
   void didUpdateWidget(covariant _Pane old) {
     super.didUpdateWidget(old);
-    if (widget.visible && !old.visible) unawaited(_fade.forward(from: 0));
+    if (widget.visible == old.visible) return;
+    if (widget.visible) {
+      _run++;
+      if (_still) {
+        _motion.value = 1;
+      } else {
+        unawaited(_motion.forward(from: 0));
+      }
+    } else if (_still) {
+      _motion.value = 0;
+    } else {
+      unawaited(_motion.reverse());
+    }
   }
 
   @override
   void dispose() {
-    _fade.dispose();
+    _motion.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => Offstage(
-    offstage: !widget.visible,
-    child: TickerMode(
-      enabled: widget.visible,
-      child: FadeTransition(opacity: _fade, child: RepaintBoundary(child: widget.child)),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final gone = !widget.visible && _motion.isDismissed;
+    return Offstage(
+      offstage: gone,
+      child: TickerMode(
+        enabled: !gone,
+        child: IgnorePointer(
+          ignoring: !widget.visible,
+          child: PaneMotion(
+            animation: _motion,
+            run: _run,
+            child: HackExit(
+              animation: _motion,
+              // lo que no es un componente (un texto suelto, un fondo) se enciende y se apaga con la pantalla
+              child: FadeTransition(opacity: _fade, child: RepaintBoundary(child: widget.child)),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Lo visible que está una pantalla entera: al irse, baja con el recorrido; al llegar, sube cuando empiezan a llegar sus componentes.
+class _PaneFade extends Animation<double> with AnimationWithParentMixin<double> {
+  _PaneFade(this.parent);
+
+  @override
+  final Animation<double> parent;
+
+  @override
+  double get value => parent.status == AnimationStatus.reverse ? parent.value : PaneMotion.progressOf(parent.value, 0, entering: true);
 }
 
 /// La sección abierta, en su propio navegador.
@@ -526,14 +647,14 @@ class _SectionNavigator extends StatelessWidget {
     onGenerateRoute: (settings) => PageRouteBuilder<void>(
       settings: settings,
       transitionDuration: Duration.zero,
-      pageBuilder: (context, _, _) => section.builder(context),
+      pageBuilder: (context, _, _) => section.builder!(context),
     ),
   );
 }
 
 /// La barra de arriba: la marca con su trazo, la hora, la sección abierta, lo que suena y los iconos del teléfono.
 class _TopBar extends StatelessWidget {
-  const _TopBar({required this.section, required this.now, required this.system, required this.player, required this.onHome, required this.onMusic, this.voice});
+  const _TopBar({required this.section, required this.now, required this.system, required this.player, required this.onHome, required this.onMusic, this.voice, this.notices});
 
   final ShellSection? section;
   final DateTime now;
@@ -546,6 +667,9 @@ class _TopBar extends StatelessWidget {
 
   /// El micrófono de los comandos de voz.
   final Widget? voice;
+
+  /// La campana de los avisos (con los iconos de las apps que tienen notificaciones).
+  final Widget? notices;
 
   @override
   Widget build(BuildContext context) {
@@ -574,13 +698,14 @@ class _TopBar extends StatelessWidget {
                     const SizedBox(width: 18),
                     Text('/', style: Holo.label(size: 14, color: c.accent)),
                     const SizedBox(width: 10),
-                    Text(section!.label.toUpperCase(), key: const Key('top-section'), style: Holo.label(size: 13, color: c.ink)),
+                    HackText(section!.label.toUpperCase(), textKey: const Key('top-section'), style: Holo.label(size: 13, color: c.ink)),
                   ],
                 ],
               ),
             ),
           ),
           if (player != null) ...[TopBarPlayer(player: player!, onOpen: onMusic), const SizedBox(width: 14)],
+          if (notices != null) ...[notices!, const SizedBox(width: 10)],
           if (voice != null) ...[voice!, const SizedBox(width: 12)],
           if (system != null) ListenableBuilder(listenable: system!, builder: (context, _) => StatusIcons(stats: system!.stats)),
         ],
@@ -640,29 +765,34 @@ class _SwooshPainter extends CustomPainter {
   bool shouldRepaint(covariant _SwooshPainter old) => old.color != color;
 }
 
-/// El inicio, de izquierda a derecha: **el panel de estado** en pequeño, pegado a la esquina, **el árbol** girando sobre su suelo de holograma y **las
-/// fichas de las secciones** en filas de 3. En una pantalla estrecha (no debería: Mobile va en horizontal) solo salen las fichas. Tocar dos
-/// veces el inicio (fuera del estado y de las fichas) apaga la pantalla.
+/// El inicio: **las fichas de las funciones**, centradas en filas (hasta 4 por fila con 8 o menos), del mismo tamaño y lo más grandes que
+/// quepan. Las que dependen de algo (Control, con la PC encendida) aparecen y desaparecen solas. Tocar dos veces el inicio fuera de las
+/// fichas apaga la pantalla.
 class _Home extends StatefulWidget {
-  const _Home({required this.sections, required this.onOpen, required this.onDoubleTap, this.system, this.weather, this.server, this.gestures});
+  const _Home({required this.sections, required this.onOpen, required this.onDoubleTap, this.system, this.gestures});
 
   final List<ShellSection> sections;
   final ValueChanged<String> onOpen;
   final VoidCallback onDoubleTap;
   final SystemController? system;
-  final WeatherController? weather;
-  final ServerController? server;
   final GestureSettings? gestures;
 
-  static const perRow = 3;
-  static const gap = 10.0;
+  /// El hueco entre fichas: ancho para que no vayan pegadas.
+  static const gap = 30.0;
+  static const rowGap = 24.0;
+
+  /// La medida más grande de una ficha (alto) y su proporción (ancho / alto), como las de la referencia.
+  static const maxHeight = 96.0;
+  static const aspect = 1.15;
+
+  /// Cuántas fichas van por fila con [count] fichas.
+  static int perRow(int count) => count <= 4 ? math.max(count, 1) : math.max(4, (count / 2).ceil());
 
   @override
   State<_Home> createState() => _HomeState();
 }
 
 class _HomeState extends State<_Home> {
-  final _info = GlobalKey();
   final _badges = GlobalKey();
 
   /// Si un punto de la pantalla cae sobre lo que tiene `key`.
@@ -673,105 +803,85 @@ class _HomeState extends State<_Home> {
   }
 
   void _onDoubleTap(Offset at) {
-    if (_over(_info, at) || _over(_badges, at)) return;
+    if (_over(_badges, at)) return;
     unawaited(HapticFeedback.mediumImpact());
     widget.onDoubleTap();
   }
 
   @override
   Widget build(BuildContext context) {
-    final sections = widget.sections;
     return ListenableBuilder(
-      listenable: Listenable.merge([?widget.gestures]),
-      builder: (context, _) => DoubleTapListener(
-        enabled: (widget.gestures?.doubleTapOff ?? true) && widget.system != null,
-        onDoubleTap: _onDoubleTap,
-        child: LayoutBuilder(
-          builder: (context, box) {
-            final rows = (sections.length / _Home.perRow).ceil().clamp(1, 99);
-            final height = ((box.maxHeight - 16 - _Home.gap * (rows - 1)) / rows).clamp(80.0, 124.0).toDouble();
-            final width = (height * 0.78).clamp(70.0, 96.0).toDouble();
-            final grid = Column(
-              key: _badges,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (var r = 0; r < rows; r++) ...[
-                  if (r > 0) const SizedBox(height: _Home.gap),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (var i = r * _Home.perRow; i < math.min((r + 1) * _Home.perRow, sections.length); i++) ...[
-                        if (i > r * _Home.perRow) const SizedBox(width: _Home.gap),
-                        SectionBadge(
-                          key: Key('card-${sections[i].id}'),
-                          glyph: sections[i].glyph,
-                          label: sections[i].label,
-                          width: width,
-                          height: height,
-                          onTap: () => widget.onOpen(sections[i].id),
-                        ),
+      listenable: Listenable.merge([?widget.gestures, for (final s in widget.sections) ?s.watch]),
+      builder: (context, _) {
+        final sections = [for (final s in widget.sections) if (s.visible) s];
+        return DoubleTapListener(
+          enabled: (widget.gestures?.doubleTapOff ?? true) && widget.system != null,
+          onDoubleTap: _onDoubleTap,
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final cols = _Home.perRow(sections.length);
+              final rows = (sections.length / cols).ceil().clamp(1, 99);
+              const pad = EdgeInsets.fromLTRB(24, 10, 24, 12);
+              final byHeight = (box.maxHeight - pad.vertical - _Home.rowGap * (rows - 1)) / rows;
+              final byWidth = (box.maxWidth - pad.horizontal - _Home.gap * (cols - 1)) / cols / _Home.aspect;
+              final height = math.min(_Home.maxHeight, math.min(byHeight, byWidth)).clamp(60.0, _Home.maxHeight).toDouble();
+              final width = height * _Home.aspect;
+              return Padding(
+                padding: pad,
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Column(
+                      key: _badges,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (var r = 0; r < rows; r++) ...[
+                          if (r > 0) const SizedBox(height: _Home.rowGap),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              for (var i = r * cols; i < math.min((r + 1) * cols, sections.length); i++) ...[
+                                if (i > r * cols) const SizedBox(width: _Home.gap),
+                                SectionBadge(
+                                  key: Key('card-${sections[i].id}'),
+                                  glyph: sections[i].glyph,
+                                  label: sections[i].label,
+                                  width: width,
+                                  height: height,
+                                  onTap: () => widget.onOpen(sections[i].id),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
-                ],
-              ],
-            );
-            final wide = box.maxWidth >= 600 && box.maxWidth > box.maxHeight;
-            if (!wide) return Center(child: FittedBox(fit: BoxFit.scaleDown, child: grid));
-            return Padding(
-              padding: const EdgeInsets.fromLTRB(10, 2, 22, 6),
-              child: Row(
-                children: [
-                  SizedBox(
-                    key: _info,
-                    width: StatusPanel.compactWidth,
-                    child: StatusPanel(compact: true, system: widget.system, weather: widget.weather, server: widget.server),
-                  ),
-                  const Expanded(child: HomeTree(key: Key('home-tree-view'))),
-                  FittedBox(fit: BoxFit.scaleDown, child: grid),
-                ],
-              ),
-            );
-          },
-        ),
-      ),
+                ),
+              );
+            },
+          ),
+        );
+      },
     );
   }
 }
 
-/// La barra de las 6 apps: cada icono suelto (sin ficha ni reflejo), translúcido y con su brillo de neón. Tocar abre la app; mantener cambia la app de ese lugar. Un lugar vacío
-/// lleva un `+`.
+/// La barra de las 6 apps, como la de la referencia: los iconos **pegados al borde de abajo**, de pie sobre **una base de luz** (una raya
+/// brillante con su resplandor) y, bajo ella, **su reflejo** apagado. Cada app lleva **un icono del paquete de Mobile** (el que se le eligió
+/// o, si no, el que le va por su nombre), en blanco azulado con su halo. Tocar abre la app; mantener (en cualquier punto de la barra) abre
+/// el reactor. Un lugar vacío lleva un `+`.
 class AppDock extends StatelessWidget {
   const AppDock({super.key, required this.dock});
 
   final DockController dock;
 
-  static const slotWidth = 68.0;
-  static const iconSize = 54.0;
+  /// Cada lugar, casi del ancho del icono: los iconos van juntos, como en la referencia.
+  static const slotWidth = 62.0;
+  static const iconSize = 52.0;
 
-  /// Mantener un lugar de la barra: con una app puesta, cambiarla, cambiarle el icono o dejarlo vacío; vacío, elegir una app.
-  Future<void> _slotMenu(BuildContext context, int slot, InstalledApp? app) async {
-    final icons = AppIconsScope.maybeOf(context);
-    if (app == null) return showQuickAppPicker(context, dock, slot);
-    final choice = await showHoloMenu<String>(
-      context,
-      title: app.label,
-      items: [
-        const HoloMenuItem(value: 'app', label: 'Cambiar de app…', glyph: HoloGlyph.apps),
-        if (icons != null) const HoloMenuItem(value: 'icon', label: 'Cambiar icono…', glyph: HoloGlyph.image),
-        const HoloMenuItem(value: 'clear', label: 'Dejar el lugar vacío', glyph: HoloGlyph.close, danger: true),
-      ],
-    );
-    if (!context.mounted) return;
-    switch (choice) {
-      case 'app':
-        await showQuickAppPicker(context, dock, slot);
-      case 'icon':
-        if (icons != null) await showIconPicker(context, app: app, icons: icons);
-      case 'clear':
-        await dock.clearSlot(slot);
-    }
-  }
+  /// Lo que queda bajo la base (el reflejo): poco, así los iconos casi tocan el borde de abajo.
+  static const below = 7.0;
 
   @override
   Widget build(BuildContext context) {
@@ -780,47 +890,120 @@ class AppDock extends StatelessWidget {
       listenable: dock,
       builder: (context, _) {
         final slots = dock.slots;
+        final width = slotWidth * slots.length + 40;
         return SizedBox(
           key: const Key('app-dock'),
-          width: slotWidth * slots.length + 40,
-          child: Stack(
-            alignment: Alignment.bottomCenter,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  for (var i = 0; i < slots.length; i++)
-                    SizedBox(
-                      width: slotWidth,
-                      height: Holo.dockHeight,
-                      child: HoloTap(
-                        key: Key('dock-$i'),
-                        onTap: slots[i] == null ? () => unawaited(showQuickAppPicker(context, dock, i)) : () async {
-                          final ok = await dock.open(i);
-                          if (!ok && context.mounted) unawaited(HapticFeedback.heavyImpact());
-                        },
-                        onLongPress: () => unawaited(_slotMenu(context, i, slots[i])),
-                        builder: (context, pressed) => Padding(
-                          padding: const EdgeInsets.only(top: 10),
-                          child: Align(
-                            alignment: Alignment.topCenter,
+          width: width,
+          height: Holo.dockHeight,
+          child: CustomPaint(
+            painter: _DockBasePainter(accent: c.accent, below: below),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                for (var i = 0; i < slots.length; i++)
+                  SizedBox(
+                    width: slotWidth,
+                    height: Holo.dockHeight,
+                    child: HoloTap(
+                      key: Key('dock-$i'),
+                      onTap: slots[i] == null ? () => unawaited(showQuickAppPicker(context, dock, i)) : () async {
+                        final ok = await dock.open(i);
+                        if (!ok && context.mounted) unawaited(HapticFeedback.heavyImpact());
+                      },
+                      builder: (context, pressed) => Align(
+                        alignment: Alignment.bottomCenter,
+                        child: Opacity(
+                          opacity: pressed ? 0.55 : 1,
+                          child: _Reflected(
+                            size: iconSize,
+                            below: below,
                             child: slots[i] == null
-                                ? SizedBox.square(dimension: iconSize, child: Center(child: HoloIcon(HoloGlyph.plus, size: 24, color: c.dim, glow: false)))
-                                : Opacity(
-                                    opacity: pressed ? 0.55 : 1,
-                                    child: AppIconView(package: slots[i]!.package, label: slots[i]!.label, bytes: slots[i]!.icon, size: iconSize, boxed: false),
-                                  ),
+                                ? SizedBox.square(dimension: iconSize, child: Center(child: HoloIcon(HoloGlyph.plus, size: 22, color: c.dim, glow: false)))
+                                : AppIconView(package: slots[i]!.package, label: slots[i]!.label, bytes: slots[i]!.icon, size: iconSize, boxed: false, pack: true),
                           ),
                         ),
                       ),
                     ),
-                ],
-              ),
-            ],
+                  ),
+              ],
+            ),
           ),
         );
       },
     );
   }
+}
+
+/// Un icono de pie sobre la base y, debajo, su reflejo boca abajo que se apaga hacia abajo.
+class _Reflected extends StatelessWidget {
+  const _Reflected({required this.size, required this.below, required this.child});
+
+  final double size;
+  final double below;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Padding(padding: const EdgeInsets.only(bottom: 1), child: child),
+      SizedBox(
+        height: below,
+        child: ClipRect(
+          child: OverflowBox(
+            alignment: Alignment.topCenter,
+            maxHeight: size,
+            child: IgnorePointer(
+              child: ShaderMask(
+                blendMode: BlendMode.dstIn,
+                shaderCallback: (rect) => LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Colors.white.withValues(alpha: 0.42), Colors.white.withValues(alpha: 0)],
+                  stops: [0, below / size],
+                ).createShader(rect),
+                child: Transform.flip(flipY: true, child: child),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ],
+  );
+}
+
+/// La base de la barra: un hilo de luz sutil a la altura de los pies de los iconos (apagándose hacia los lados) con un resplandor muy leve
+/// por encima.
+class _DockBasePainter extends CustomPainter {
+  _DockBasePainter({required this.accent, required this.below});
+
+  final Color accent;
+  final double below;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final y = size.height - below;
+    final w = size.width;
+    final light = Color.lerp(accent, Colors.white, 0.45)!;
+    // un resplandor muy leve sobre la raya (donde se apoyan los iconos)
+    canvas.drawRect(
+      Rect.fromLTRB(0, y - 12, w, y),
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [accent.withValues(alpha: 0), accent.withValues(alpha: 0.07)],
+        ).createShader(Rect.fromLTRB(0, y - 12, w, y)),
+    );
+    // la raya: un hilo fino y sutil que se apaga hacia los lados
+    final fade = LinearGradient(
+      colors: [accent.withValues(alpha: 0), light.withValues(alpha: 0.45), light.withValues(alpha: 0.45), accent.withValues(alpha: 0)],
+      stops: const [0, 0.2, 0.8, 1],
+    );
+    canvas.drawRect(Rect.fromLTRB(0, y - 0.4, w, y + 0.4), Paint()..shader = fade.createShader(Rect.fromLTWH(0, y, w, 1)));
+  }
+
+  @override
+  bool shouldRepaint(covariant _DockBasePainter old) => old.accent != accent || old.below != below;
 }

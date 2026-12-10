@@ -33,11 +33,16 @@
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:ignore="ScopedStorage"/>
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <!-- El reactor (mantener el borde derecho): cambiar el brillo de todo el teléfono. Android lo da en Ajustes > Modificar ajustes del
+         sistema; sin él, el brillo solo cambia dentro de Mobile. -->
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" tools:ignore="ProtectedPermissions"/>
+    <!-- usesCleartextTraffic: el Control habla con Kyora de escritorio por la Wi-Fi (ws://IP local, ver lib/data/control_link.dart). -->
     <application
         android:requestLegacyExternalStorage="true"
         android:label="${appLabel}"
         android:icon="@mipmap/ic_launcher"
-        android:roundIcon="@mipmap/ic_launcher_round">
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:usesCleartextTraffic="true">
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -98,6 +103,17 @@
             <meta-data
                 android:name="android.accessibilityservice"
                 android:resource="@xml/kyra_lock_service"/>
+        </service>
+        <!-- Las notificaciones del teléfono dentro de Mobile (campana de arriba y tarjeta flotante): KyoraNotificationListener.kt. Se activa a
+             mano en Ajustes > Notificaciones > Acceso a notificaciones (Mobile lleva ahí con un botón). -->
+        <service
+            android:name=".KyoraNotificationListener"
+            android:label="@string/kyora_notifications_label"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService"/>
+            </intent-filter>
         </service>
         <!-- El servicio y el receptor de botones del reproductor (just_audio_background / audio_service). -->
         <service

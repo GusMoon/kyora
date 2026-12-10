@@ -3,11 +3,12 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../theme.dart';
+import '../widgets/edge_motion.dart';
 import 'holo.dart';
 
 /// La tarjeta del holograma: un **cuadrado de esquinas redondeadas** con un relleno translúcido del acento (más denso arriba), un **filo
 /// luminoso** de 1 px y, encendida (`active`: lo elegido o lo pulsado), un halo alrededor. Sin animar y sin halo en reposo: hay muchas en
-/// pantalla y el halo es un difuminado.
+/// pantalla y el halo es un difuminado. Es un componente de su pantalla (`EdgeSlot`): al cambiar de pantalla se va hacia su borde.
 class HoloPanel extends StatelessWidget {
   const HoloPanel({
     super.key,
@@ -38,7 +39,8 @@ class HoloPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final accent = color ?? context.colors.accent;
     final shape = BorderRadius.circular(radius);
-    return Container(
+    // un componente de la pantalla: en un cambio de pantalla se va hacia su borde y vuelve desde él
+    return EdgeSlot(child: Container(
       padding: padding,
       decoration: BoxDecoration(
         borderRadius: shape,
@@ -54,7 +56,7 @@ class HoloPanel extends StatelessWidget {
         boxShadow: glow && active ? [BoxShadow(color: accent.withValues(alpha: 0.42), blurRadius: 18, spreadRadius: -2)] : null,
       ),
       child: child,
-    );
+    ));
   }
 }
 

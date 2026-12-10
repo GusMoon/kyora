@@ -22,6 +22,49 @@ class SystemController extends ChangeNotifier {
   /// Lo último que se leyó (`null` hasta la primera lectura o si no se pudo).
   SystemStats? get stats => _stats;
 
+  DeviceControls? _controls;
+
+  /// El volumen y el brillo (se leen con [refreshControls]; el reactor los pide al abrirse).
+  DeviceControls? get controls => _controls;
+
+  /// Lee el volumen y el brillo ahora.
+  Future<void> refreshControls() async {
+    final next = await _info.controls();
+    if (_disposed) return;
+    _controls = next;
+    notifyListeners();
+  }
+
+  /// Pone el volumen (de 0 a 1). Se ve al instante; Android lo redondea a sus pasos.
+  Future<void> setVolume(double value) async {
+    final c = _controls;
+    if (c != null && c.volumeMax != null) {
+      _controls = c.copyWith(volume: (value * c.volumeMax!).round());
+      notifyListeners();
+    }
+    await _info.setVolume(value);
+  }
+
+  /// Pone el brillo (de 0 a 1). `false` si solo cambió el de Mobile (falta el permiso de ajustes del sistema).
+  Future<bool> setBrightness(double value) async {
+    final c = _controls;
+    if (c != null) {
+      _controls = c.copyWith(brightness: value, autoBrightness: c.canWriteSettings ? false : c.autoBrightness);
+      notifyListeners();
+    }
+    return _info.setBrightness(value);
+  }
+
+  /// Enciende o apaga el brillo automático.
+  Future<bool> setAutoBrightness(bool on) async {
+    final ok = await _info.setAutoBrightness(on);
+    if (ok && !_disposed) await refreshControls();
+    return ok;
+  }
+
+  /// El ajuste de Android para dejar a Mobile cambiar el brillo del teléfono.
+  Future<bool> openWriteSettings() => _info.openWriteSettings();
+
   /// Lee el estado ahora.
   Future<void> refresh() async {
     final next = await _info.stats();

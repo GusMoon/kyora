@@ -26,6 +26,7 @@ import '../data/server_stats.dart';
 import '../models/profile.dart';
 import '../state/app_divisions_controller.dart';
 import '../data/bridge_backend.dart';
+import '../data/control_link.dart';
 import '../data/calendar_list_store.dart';
 import '../data/event_store.dart';
 import '../data/note_store.dart';
@@ -35,6 +36,7 @@ import '../data/speech_input.dart';
 import '../data/sync_rows.dart';
 import '../models/event.dart';
 import '../state/bridge_controller.dart';
+import '../state/control_controller.dart';
 import '../state/calendar_list_controller.dart';
 import '../state/agenda_controller.dart';
 import '../voice/voice_assistant.dart';
@@ -51,7 +53,6 @@ import '../state/player_controller.dart';
 import '../state/presence_beat.dart';
 import '../state/users_controller.dart';
 import '../state/server_controller.dart';
-import '../state/now_playing_backdrop.dart';
 import '../state/system_controller.dart';
 import '../state/vault_controller.dart';
 import '../state/weather_controller.dart';
@@ -60,6 +61,7 @@ import '../theme.dart';
 import 'calendar/calendar_section.dart';
 import 'chat/chat_section.dart';
 import 'config/config_section.dart';
+import 'control/control_section.dart';
 import 'holo/holo_icons.dart';
 import 'mobile_shell.dart';
 import 'login_page.dart';
@@ -97,8 +99,8 @@ class AuthGate extends StatefulWidget {
     this.system,
     this.vault,
     this.divisions,
-    this.nowPlaying,
     this.bridge,
+    this.controlLink = const SocketControlLink(),
     this.speech,
     this.speaker,
     this.eventBackend,
@@ -185,6 +187,9 @@ class AuthGate extends StatefulWidget {
   /// El puente con la PC (si está encendida, qué hace Claude Code, prompts y permisos). Sin esto el Chat solo enseña los avisos.
   final BridgeBackend? bridge;
 
+  /// Cómo habla el Control con la PC por la Wi-Fi (en las pruebas, uno falso).
+  final ControlLink controlLink;
+
   /// De dónde sale el dictado de prompts. Sin esto no hay micrófono en el Chat.
   final SpeechInput? speech;
 
@@ -204,9 +209,6 @@ class AuthGate extends StatefulWidget {
 
   /// Las divisiones de la cuadrícula de apps (deslizar hacia arriba). Sin esto se recuerdan solo mientras la app esté abierta.
   final AppDivisionsController? divisions;
-
-  /// La portada de lo que suena, para el fondo de toda la app: aquí se le da el reproductor. Sin esto el fondo no cambia al sonar.
-  final NowPlayingBackdrop? nowPlaying;
 
   /// El reloj de la barra de arriba (en las pruebas, uno fijo).
   final DateTime Function()? now;
@@ -375,6 +377,12 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
     return _bridgeCtl ??= BridgeController(backend);
   }
 
+  /// El Control de la PC por la Wi-Fi: se conecta solo con la sección abierta; la dirección sale del latido de la PC.
+  ControlController? _controlCtl;
+
+  ControlController _controlController(BridgeController bridge) =>
+      _controlCtl ??= ControlController(widget.controlLink, address: () => bridge.pcOnline ? bridge.pc?.lan : null);
+
   /// Los eventos de la cuenta abierta (se crean al abrir el calendario y viven toda la sesión).
   EventController? _events;
   late final CalendarListController _calendarList = widget.calendars ?? CalendarListController(MemoryCalendarListStore());
@@ -416,7 +424,7 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
     if (existing != null) return existing;
     final opener = widget.noteStore;
     final store = opener == null ? MemoryNoteStore() : _DeferredNoteStore(opener(owner));
-    return _notes = NotesController(store, uploader: cloud?.upload)..start().ignore();
+    return _notes = NotesController(store, server: cloud == null ? null : CloudNoteServer(cloud))..start().ignore();
   }
 
   /// La conversación con la PC (enviar archivos desde el Server): vive toda la sesión, así lo pendiente sigue enviándose al salir de la sección.
@@ -448,7 +456,6 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
     if (existing != null) return existing;
     final created = PlayerController(widget.music, widget.engine(), durations: _durations, art: local, levels: widget.levels, hooks: widget.background);
     _player = created;
-    widget.nowPlaying?.attach(created);
     return created;
   }
 
@@ -456,7 +463,6 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
       _local ??= LocalMusicController(music, widget.saver, durations: _durations, covers: widget.covers)..refresh();
 
   void _stopMusic() {
-    widget.nowPlaying?.attach(null);
     _player?.dispose(); // al cerrar sesión la música se para
     _player = null;
     _local?.dispose();
@@ -475,6 +481,8 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
     _events = null;
     _notes?.dispose();
     _notes = null;
+    _controlCtl?.dispose();
+    _controlCtl = null;
     _bridgeCtl?.dispose();
     _bridgeCtl = null;
     _claude?.dispose(); // también deja de escuchar en segundo plano
@@ -522,6 +530,9 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
             final server = _serverController();
             final cloud = _cloudController();
             final claude = _claudeController();
+            // el puente con la PC: dice si está encendida (la ficha Control solo sale entonces)
+            final bridge = _bridgeController();
+            if (bridge != null) unawaited(bridge.start());
             return MobileShell(
               key: ValueKey('home-$ownerId'),
               canExit: () => !(widget.dock?.isLauncher ?? false),
@@ -557,10 +568,12 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
                   builder: (_) => MusicSection(controller: music, player: player, local: local, favorites: widget.favorites),
                 ),
                 ShellSection(
-                  id: 'server',
-                  label: 'Server',
-                  glyph: HoloGlyph.server,
+                  id: 'files',
+                  label: 'Archivos',
+                  glyph: HoloGlyph.folder,
                   builder: (context) => ServerSection(
+                    focus: ServerFocus.local,
+                    onExit: () => MobileShell.goTo(context, null),
                     account: account,
                     server: server,
                     cloud: cloud,
@@ -571,7 +584,24 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
                     onSignIn: () => _openLogin(context),
                   ),
                 ),
-                ShellSection(id: 'chat', label: 'Chat', glyph: HoloGlyph.chat, builder: (_) => ChatSection(controller: claude, bridge: _bridgeController(), speech: widget.speech, now: widget.now, contacts: _contactsController())),
+                ShellSection(
+                  id: 'server',
+                  label: 'Servidor',
+                  glyph: HoloGlyph.server,
+                  builder: (context) => ServerSection(
+                    focus: ServerFocus.cloud,
+                    onExit: () => MobileShell.goTo(context, null),
+                    account: account,
+                    server: server,
+                    cloud: cloud,
+                    vault: widget.vault,
+                    chat: _pcChatController(),
+                    player: player,
+                    system: widget.system,
+                    onSignIn: () => _openLogin(context),
+                  ),
+                ),
+                ShellSection(id: 'chat', label: 'Chat', glyph: HoloGlyph.chat, builder: (_) => ChatSection(controller: claude, bridge: bridge, speech: widget.speech, now: widget.now, contacts: _contactsController())),
                 ShellSection(
                   id: 'config',
                   label: 'Config',
@@ -597,6 +627,16 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
                     appLock: widget.appLock,
                   ),
                 ),
+                // solo con la PC encendida: el teclado curvo que la maneja por la Wi-Fi
+                if (bridge != null)
+                  ShellSection(
+                    id: 'control',
+                    label: 'Control',
+                    glyph: HoloGlyph.control,
+                    shown: () => bridge.pcOnline,
+                    watch: bridge,
+                    builder: (context) => ControlSection(control: _controlController(bridge)),
+                  ),
               ],
             );
           },
@@ -827,7 +867,7 @@ class _GatedCloud implements CloudBackend {
   Future<CloudDeleteResult> deleteCloudFile(CloudFile file) => _account.signedIn ? _inner.deleteCloudFile(file) : Future<CloudDeleteResult>.error(_noSession);
 
   @override
-  Future<void> uploadCloudFile(String name, String mime, Uint8List bytes) => _account.signedIn ? _inner.uploadCloudFile(name, mime, bytes) : Future<void>.error(_noSession);
+  Future<String> uploadCloudFile(String name, String mime, Uint8List bytes) => _account.signedIn ? _inner.uploadCloudFile(name, mime, bytes) : Future<String>.error(_noSession);
 }
 
 /// Una tabla que se sincroniza (los eventos) habla con Supabase solo si hay sesión; sin ella avisa de que no hay conexión.
@@ -855,6 +895,12 @@ class _DeferredNoteStore implements NoteStore {
 
   @override
   Future<void> save(List<Note> notes) async => (await _store).save(notes);
+
+  @override
+  Future<List<Capsule>> loadCapsules() async => (await _store).loadCapsules();
+
+  @override
+  Future<void> saveCapsules(List<Capsule> capsules) async => (await _store).saveCapsules(capsules);
 }
 
 /// El almacén de los eventos, que se abre aparte (leer las preferencias tarda): mientras tanto, cada llamada lo espera.

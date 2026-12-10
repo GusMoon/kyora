@@ -3,9 +3,10 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../theme.dart';
+import '../widgets/edge_motion.dart';
 
 /// El **suelo del holograma**: una rejilla en perspectiva que se pierde hacia el horizonte (más tenue cuanto más lejos) y un halo de luz
-/// donde se apoya el modelo. Da profundidad a los modelos (el árbol del inicio, el cel y el servidor) y se pinta una sola vez: no se mueve.
+/// donde se apoya el modelo. Da profundidad a los modelos (el teléfono y el servidor) y se pinta una sola vez: no se mueve.
 class HoloFloor extends StatelessWidget {
   const HoloFloor({super.key, this.anchor = const Alignment(0, 0.62), this.horizon = 0.42, this.color, this.child});
 
@@ -22,11 +23,14 @@ class HoloFloor extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = color ?? context.colors.accent;
-    return RepaintBoundary(
-      child: CustomPaint(
-        key: const Key('holo-floor'),
-        painter: HoloFloorPainter(color: c, anchor: anchor, horizon: horizon),
-        child: child ?? const SizedBox.expand(),
+    // en un cambio de pantalla, el suelo y su modelo se proyectan como un holograma
+    return HoloMaterialize(
+      child: RepaintBoundary(
+        child: CustomPaint(
+          key: const Key('holo-floor'),
+          painter: HoloFloorPainter(color: c, anchor: anchor, horizon: horizon),
+          child: child ?? const SizedBox.expand(),
+        ),
       ),
     );
   }

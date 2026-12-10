@@ -4,7 +4,7 @@ library;
 
 /// Cómo está un dispositivo (la PC) según Supabase: contado por el servidor, así no importa la hora del móvil.
 class DeviceStatus {
-  const DeviceStatus({required this.device, required this.ageSeconds, required this.online, this.state = ''});
+  const DeviceStatus({required this.device, required this.ageSeconds, required this.online, this.state = '', this.lan});
 
   final String device;
 
@@ -17,6 +17,9 @@ class DeviceStatus {
   /// `on`, `bye`… lo que dijo el propio dispositivo.
   final String state;
 
+  /// Dónde encontrar el Control de esa PC en la red local (lo pone Kyora de escritorio en su latido); null si no escucha.
+  final LanAddress? lan;
+
   factory DeviceStatus.fromJson(Map<String, Object?> json) {
     final info = json['info'];
     return DeviceStatus(
@@ -24,8 +27,33 @@ class DeviceStatus {
       ageSeconds: (json['age_seconds'] as num?)?.toInt() ?? 0,
       online: json['online'] == true,
       state: info is Map ? ((info['state'] as String?) ?? '') : '',
+      lan: info is Map ? LanAddress.parse(info['lan']) : null,
     );
   }
+}
+
+/// La dirección del Control de la PC en la Wi-Fi y la clave para entrar (ver `Platform/Desktop/kyora/control/server.py`).
+class LanAddress {
+  const LanAddress({required this.host, required this.port, required this.key});
+
+  final String host;
+  final int port;
+  final String key;
+
+  static LanAddress? parse(Object? value) {
+    if (value is! Map) return null;
+    final host = value['host'];
+    final port = value['port'];
+    final key = value['key'];
+    if (host is! String || host.isEmpty || port is! num || key is! String || key.isEmpty) return null;
+    return LanAddress(host: host, port: port.toInt(), key: key);
+  }
+
+  @override
+  bool operator ==(Object other) => other is LanAddress && other.host == host && other.port == port && other.key == key;
+
+  @override
+  int get hashCode => Object.hash(host, port, key);
 }
 
 /// Lo que hace una sesión de Claude Code.

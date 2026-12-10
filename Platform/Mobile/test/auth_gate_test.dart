@@ -252,10 +252,11 @@ void main() {
       expect(find.text('SESIÓN CADUCADA'), findsOneWidget);
     });
 
-    testWidgets('el inicio ofrece las seis secciones; nada de lo retirado', (tester) async {
+    testWidgets('el inicio ofrece las siete funciones (Archivos y Servidor, cada una con su ficha); nada de lo retirado', (tester) async {
       await openGate(tester, FakeAccount(uid: 'user-1', profile: admin));
       final options = homeCards(tester);
-      expect(options, {'calendar', 'notes', 'music', 'server', 'chat', 'config'});
+      // sin el puente con la PC no hay ficha Control
+      expect(options, {'calendar', 'notes', 'music', 'files', 'server', 'chat', 'config'});
       final tiles = await settingsTiles(tester);
       expect(tiles, isNot(contains('wallpaper')));
       expect(tiles, isNot(contains('gestures')));
@@ -263,12 +264,13 @@ void main() {
       expect(tiles, isNot(contains('improvements')));
     });
 
-    testWidgets('el chat con la PC está en la sección Server', (tester) async {
+    testWidgets('el chat con la PC está en la ficha Servidor, que abre directamente el servidor', (tester) async {
       await openGate(tester, FakeAccount(uid: 'user-1', profile: admin));
-      expect(find.byKey(const Key('server-scene')), findsNothing);
+      expect(find.byKey(const Key('cloud-navigator')), findsNothing);
       await goToSection(tester, 'server');
       await settle(tester);
-      expect(find.byKey(const Key('server-scene')), findsOneWidget);
+      expect(find.byKey(const Key('cloud-navigator')), findsOneWidget);
+      expect(find.byKey(const Key('server-scene')), findsNothing);
       expect(chat.calls, contains('ensure')); // la conversación con la PC se abre para poder enviarle archivos
     });
 

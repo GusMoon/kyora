@@ -4,6 +4,8 @@ import '../data/music_store.dart';
 import '../state/local_music_controller.dart';
 import 'widgets/focus_space.dart';
 import 'widgets/pixel_glyph.dart';
+import 'notices/notice_layer.dart';
+import '../state/notice_center.dart';
 
 /// «Cambiar foto» de un álbum (`albumId`: `received`, `root` o la dirección de su carpeta): elegirle una imagen (solo en este teléfono) o
 /// quitársela. Lo usan el menú de la tarjeta del álbum y la barra de la vista del álbum.
@@ -53,6 +55,6 @@ Future<void> changeAlbumCover(
     if (path == null || !context.mounted) return;
     await local.setAlbumCover(albumId, path);
   } on TrackSaveException catch (error) {
-    messenger.showSnackBar(SnackBar(content: Text(error.message)));
+    noticeTo(messenger, error.message, kind: NoticeKind.error);
   }
 }

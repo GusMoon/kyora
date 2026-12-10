@@ -48,11 +48,12 @@ class FakeCloudBackend implements CloudBackend {
   ChatException? uploadError;
 
   @override
-  Future<void> uploadCloudFile(String name, String mime, Uint8List bytes) async {
+  Future<String> uploadCloudFile(String name, String mime, Uint8List bytes) async {
     final e = uploadError;
     if (e != null) throw e;
     uploads.add((name: name, mime: mime, length: bytes.length));
     files.insert(0, CloudFile(id: 'chat:$name', source: CloudSource.chat, path: 'u/c/m/0_$name', name: name, mime: mime, size: bytes.length, at: DateTime.utc(2026, 11, 16, 9), from: 'móvil', kind: kindOf(mime, name)));
+    return 'chat:$name';
   }
 
   @override

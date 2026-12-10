@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../theme.dart';
+import '../../state/notice_center.dart';
+import '../notices/notice_layer.dart';
 import 'holo.dart';
 import 'holo_icons.dart';
 import 'holo_panel.dart';
@@ -229,11 +231,12 @@ class HoloTextButton extends StatelessWidget {
   }
 }
 
-/// Un aviso corto abajo (lo que antes era un SnackBar): «No se pudo abrir la app», «División creada»…
-void holoToast(BuildContext context, String message) {
-  final messenger = ScaffoldMessenger.maybeOf(context);
-  if (messenger == null) return;
-  messenger
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(message), duration: const Duration(seconds: 3)));
+/// Un aviso corto: «No se pudo abrir la app», «División creada»… Sale en la tarjeta flotante de arriba y queda en la campana (ver
+/// `showNotice`).
+void holoToast(BuildContext context, String message) => showNotice(context, message, kind: _toneOf(message));
+
+/// Los avisos que empiezan por «No se pudo…» o «Error» son de error.
+NoticeKind _toneOf(String message) {
+  final m = message.toLowerCase();
+  return m.startsWith('no se pudo') || m.startsWith('no se puede') || m.startsWith('error') ? NoticeKind.error : NoticeKind.info;
 }

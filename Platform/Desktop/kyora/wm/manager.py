@@ -275,6 +275,69 @@ class WindowManager:
                 raise ActionError("unknown_window", "Esa ventana ya no existe")
             self.sys.close(hwnd)
 
+    def _desktop_of(self, hwnd):
+        index = next((i for i, d in enumerate(self.desktops) if hwnd in d.windows), None)
+        if index is None:
+            raise ActionError("unknown_window", "Esa ventana ya no existe")
+        return index
+
+    def minimize_window(self, hwnd):
+        """Minimiza una ventana concreta, esté en el escritorio que esté (el Control del móvil)."""
+        with self.lock:
+            self._desktop_of(hwnd)
+            if not self.sys.is_minimized(hwnd):
+                self._remember(hwnd)
+                self.sys.minimize(hwnd)
+                self.notify()
+
+    def move_window(self, hwnd, index):
+        """Pasa una ventana concreta a otro escritorio (uno más que los que hay = uno nuevo). Si sale del escritorio a
+        la vista, se oculta; si entra en él, aparece."""
+        with self.lock:
+            source = self._desktop_of(hwnd)
+            if index == source:
+                return
+            if index == len(self.desktops):
+                self._new_desktop()
+            self._check_index(index)
+            self._forget(self.desktops[source], hwnd)
+            self._add(self.desktops[index], hwnd)
+            self._changed()
+
+    def place_window(self, hwnd, where):
+        """Coloca una ventana: mitad izquierda, mitad derecha o maximizada (`left`, `right`, `max`)."""
+        if where not in ("left", "right", "max"):
+            raise ActionError("bad_place", f"Sitio no válido: {where}")
+        with self.lock:
+            self._desktop_of(hwnd)
+            if where == "max":
+                self.sys.maximize(hwnd)
+            else:
+                area = self._area()
+                middle = area.left + area.width // 2
+                rect = Rect(area.left, area.top, middle, area.bottom) if where == "left" else \
+                    Rect(middle, area.top, area.right, area.bottom)
+                if self.sys.is_maximized(hwnd) or self.sys.is_minimized(hwnd):
+                    self.sys.restore(hwnd)
+                self.sys.place(hwnd, rect)
+            self.notify()
+
+    def desktop_windows(self, timeout=0.5):
+        """Las ventanas de cada escritorio para el Control del móvil (visibles, minimizadas y las de los demás
+        escritorios). None si el gestor está ocupado más de `timeout` segundos."""
+        if not self.lock.acquire(timeout=timeout):
+            return None
+        try:
+            focused = self._focused()
+            return [
+                {"index": i, "name": d.name, "active": i == self.active,
+                 "windows": [{**self._info(h), "minimized": bool(self.sys.is_minimized(h)), "focused": h == focused}
+                             for h in d.windows]}
+                for i, d in enumerate(self.desktops)
+            ]
+        finally:
+            self.lock.release()
+
     def close_all(self):
         """Pide cerrarse a todas las ventanas de todos los escritorios. Es un cierre amable (la app puede preguntar si
         guardar)."""

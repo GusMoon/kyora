@@ -201,37 +201,91 @@ class LocalMusicController extends ChangeNotifier implements ArtSource {
   /// Mueve las canciones marcadas a `toUri` (`null` = la raíz). Quita la selección y vuelve a leer la carpeta.
   Future<MoveResult> moveSelected({required String? toUri}) => move(selectedSongs, toUri: toUri);
 
+  /// La carpeta (clave de lo leído: '' = la raíz) donde está cada canción: la de su álbum si se sabe; si no, la que se mira.
+  String _folderKeyOf(String uri) {
+    final album = _albumByUri[uri];
+    if (album == null) return currentUri ?? '';
+    return album == 'root' ? '' : album;
+  }
+
+  /// Mueve canciones a `toUri` (`null` = la raíz), **cada una desde la carpeta de su álbum** (no hace falta estar en ella). Las que ya
+  /// están ahí se saltan. Vuelve a leer las carpetas de origen y de destino, haya salido bien o a medias.
   Future<MoveResult> move(List<Track> songsToMove, {required String? toUri}) async {
     final tree = _music.settings.treeUri;
     if (tree == null || tree.isEmpty) throw const TrackSaveException('Primero elige una carpeta.');
-    if (toUri == currentUri) throw const TrackSaveException('Ya están en esa carpeta.');
-    if (songsToMove.isEmpty) return const MoveResult(moved: 0);
+    final byFolder = <String, List<String>>{};
+    for (final t in songsToMove) {
+      final uri = t.localUri;
+      if (uri == null) continue;
+      byFolder.putIfAbsent(_folderKeyOf(uri), () => []).add(uri);
+    }
+    byFolder.remove(toUri ?? '');
+    if (byFolder.isEmpty) {
+      if (songsToMove.isEmpty) return const MoveResult(moved: 0);
+      throw const TrackSaveException('Ya están en esa carpeta.');
+    }
+    var moved = 0;
+    final failures = <String, String>{};
     try {
-      return await _saver.moveSongs(tree, uris: [for (final t in songsToMove) t.localUri!], fromUri: currentUri, toUri: toUri);
+      for (final MapEntry(key: from, value: uris) in byFolder.entries) {
+        final result = await _saver.moveSongs(tree, uris: uris, fromUri: from.isEmpty ? null : from, toUri: toUri);
+        moved += result.moved;
+        failures.addAll(result.failures);
+      }
+      return MoveResult(moved: moved, failures: failures);
     } finally {
       _selected.clear();
-      _listings
-        ..remove(currentUri ?? '')
-        ..remove(toUri ?? '');
-      _prefetchRound++;
-      await refresh(); // se vea lo que quedó, haya salido bien o a medias
+      await _reread({...byFolder.keys, toUri ?? ''});
     }
   }
 
-  /// Borra de verdad estas canciones del almacenamiento (las del álbum que se mira). Vuelve a leer la carpeta, haya salido bien o a medias.
+  /// Borra de verdad estas canciones del almacenamiento (de su álbum, se mire el que se mire) y vuelve a leer esas carpetas: la canción
+  /// deja de salir en la lista, haya salido bien o a medias.
   Future<DeleteResult> delete(List<Track> doomed) async {
     final tree = _music.settings.treeUri;
     if (tree == null || tree.isEmpty) throw const TrackSaveException('Primero elige una carpeta.');
     final uris = [for (final t in doomed) if (t.localUri != null) t.localUri!];
     if (uris.isEmpty) return const DeleteResult(deleted: 0);
+    final folders = {for (final uri in uris) _folderKeyOf(uri)};
     try {
       return await _saver.deleteSongs(uris);
     } finally {
       _selected.removeAll(uris);
-      _listings.remove(currentUri ?? '');
-      _prefetchRound++;
-      await refresh();
+      for (final uri in uris) {
+        _art.remove(uri);
+      }
+      await _reread(folders);
     }
+  }
+
+  /// Se guardó una canción en ese álbum desde fuera (al mover una enviada): se vuelve a leer.
+  Future<void> afterExternalSave(String? albumUri) => _reread({albumUri ?? ''});
+
+  /// Olvida lo leído de esas carpetas y las vuelve a leer (la que se mira, con [refresh]; las demás, en silencio).
+  Future<void> _reread(Set<String> keys) async {
+    final tree = _music.settings.treeUri;
+    for (final key in keys) {
+      _listings.remove(key);
+    }
+    _albumArt.clear();
+    _prefetchRound++;
+    if (tree != null && tree.isNotEmpty) {
+      for (final key in keys) {
+        if (key == (currentUri ?? '')) continue;
+        try {
+          final listing = await _saver.listDir(tree, dirUri: key.isEmpty ? null : key);
+          if (_disposed || tree != _music.settings.treeUri) return;
+          _store(key, listing);
+          if (key.isEmpty) {
+            rootFolders = [...listing.folders]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+            rootSongCount = listing.songs.length;
+          }
+        } on TrackSaveException {
+          // se volverá a leer al entrar
+        }
+      }
+    }
+    await refresh();
   }
 
   // ---------- cambiar el nombre y borrar álbumes y canciones ----------

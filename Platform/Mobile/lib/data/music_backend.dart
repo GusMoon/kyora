@@ -17,6 +17,10 @@ abstract class MusicBackend {
   /// Avisa a Supabase de que la canción ya está guardada en este teléfono («Recibido»). Solo después de esto puede borrarse de allí.
   Future<void> confirmReceived(String trackId);
 
+  /// Borra la canción del servidor (su fila y su MP3) porque ya quedó en un álbum del teléfono. `true` si se borró; `false` si la cuenta no
+  /// puede borrarla (solo el administrador puede): entonces solo se marca como recibida.
+  Future<bool> deleteTrack(Track track);
+
   /// Avisa cada vez que la tabla de canciones cambia (y al conectarse): hay que volver a pedir la lista.
   Stream<void> trackChanges();
 }

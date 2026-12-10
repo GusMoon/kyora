@@ -1,10 +1,8 @@
-import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kyora_mobile/ui/holo/holo3d.dart';
 import 'package:kyora_mobile/ui/holo/holo_floor.dart';
-import 'package:kyora_mobile/ui/home/holo_tree.dart';
 
 void main() {
   group('el 3D del holograma (el del escritorio)', () {
@@ -58,34 +56,6 @@ void main() {
       expect(rows[0] - rows[1], greaterThan(rows[rows.length - 2] - rows[rows.length - 1]));
       expect(rows.first, closeTo(size.height, 0.01));
       expect(rows.last, greaterThan(size.height * 0.42));
-    });
-  });
-
-  group('el árbol', () {
-    test('cabe en su hueco gire como gire (también los adornos y la estrella)', () {
-      const size = Size(320, 260);
-      final (:scale, :origin) = treeFit(size);
-      final points = <P3>[for (final s in treeStrokes) ...s.points, for (final (p, _) in treeBaubles) p, (0, treeTop, 0)];
-      for (var yaw = 0.0; yaw < 360; yaw += 15) {
-        for (final p in points) {
-          final o = project3(p, scale, origin, yaw, treePitch);
-          expect(o.dx, inInclusiveRange(0, size.width));
-          expect(o.dy, inInclusiveRange(0, size.height));
-        }
-      }
-    });
-
-    test('tiene sus pisos, la espiral y las esferas en rojo y dorado', () {
-      expect(treeTiers, hasLength(4));
-      expect(treeStrokes.where((s) => s.ink == TreeInk.red), isNotEmpty);
-      expect(treeBaubles.map((b) => b.$2).toSet(), {TreeInk.red, TreeInk.gold});
-      expect(treeSegmentCount, greaterThan(100));
-    });
-
-    test('lo de delante y lo de detrás cambian al girar media vuelta', () {
-      const p = (1.0, 2.0, 1.0);
-      expect(treeFront(p, 0), isNot(treeFront(p, 180)));
-      expect(math.pi, greaterThan(3));
     });
   });
 }

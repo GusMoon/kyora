@@ -91,6 +91,41 @@ class SystemStats {
   );
 }
 
+/// El volumen de la música y el brillo de la pantalla (el reactor del borde derecho). Lo que no se pudo leer va en `null`.
+class DeviceControls {
+  const DeviceControls({this.volume, this.volumeMax, this.brightness, this.autoBrightness, this.canWriteSettings = false});
+
+  /// El volumen de la música, en pasos de Android (de 0 a [volumeMax]).
+  final int? volume;
+  final int? volumeMax;
+
+  /// El brillo de 0 a 1 y si va en automático.
+  final double? brightness;
+  final bool? autoBrightness;
+
+  /// ¿Hay permiso para cambiar el brillo de todo el teléfono? (sin él, solo el de Mobile).
+  final bool canWriteSettings;
+
+  /// El volumen de 0 a 1.
+  double? get volumeLevel => volume == null || volumeMax == null || volumeMax! <= 0 ? null : (volume! / volumeMax!).clamp(0.0, 1.0);
+
+  DeviceControls copyWith({int? volume, double? brightness, bool? autoBrightness}) => DeviceControls(
+    volume: volume ?? this.volume,
+    volumeMax: volumeMax,
+    brightness: brightness ?? this.brightness,
+    autoBrightness: autoBrightness ?? this.autoBrightness,
+    canWriteSettings: canWriteSettings,
+  );
+
+  factory DeviceControls.fromMap(Map<Object?, Object?> map) => DeviceControls(
+    volume: (map['volume'] as num?)?.toInt(),
+    volumeMax: (map['volumeMax'] as num?)?.toInt(),
+    brightness: (map['brightness'] as num?)?.toDouble(),
+    autoBrightness: map['autoBrightness'] as bool?,
+    canWriteSettings: map['canWriteSettings'] == true,
+  );
+}
+
 /// De dónde sale el estado del teléfono y cómo se abren los paneles de conexión del sistema (una app no puede encender el Wi-Fi ni los
 /// datos por su cuenta: desde Android 10 solo se abre el panel o los ajustes).
 abstract class SystemInfo {
@@ -135,6 +170,21 @@ abstract class SystemInfo {
 
   /// Pide el permiso de ubicación.
   Future<bool> askLocation();
+
+  /// El volumen y el brillo ahora, o `null` si no se pudieron leer.
+  Future<DeviceControls?> controls();
+
+  /// Pone el volumen de la música (de 0 a 1).
+  Future<bool> setVolume(double value);
+
+  /// Pone el brillo (de 0 a 1). `true` si cambió el de todo el teléfono; `false` si solo el de Mobile (falta el permiso).
+  Future<bool> setBrightness(double value);
+
+  /// Enciende o apaga el brillo automático (necesita el permiso de ajustes del sistema).
+  Future<bool> setAutoBrightness(bool on);
+
+  /// Abre el ajuste de Android que da permiso para cambiar el brillo del teléfono.
+  Future<bool> openWriteSettings();
 }
 
 /// El real: la parte de Android está en `MainActivity.kt` (canal `kyora/system`).
@@ -209,6 +259,40 @@ class AndroidSystemInfo implements SystemInfo {
 
   @override
   Future<bool> askLocation() => _open('askLocation');
+
+  @override
+  Future<DeviceControls?> controls() async {
+    try {
+      final raw = await _channel.invokeMapMethod<Object?, Object?>('controls');
+      return raw == null ? null : DeviceControls.fromMap(raw);
+    } on PlatformException {
+      return null;
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
+  Future<bool> _call(String method, Map<String, Object?> args) async {
+    try {
+      return (await _channel.invokeMethod<bool>(method, args)) ?? false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> setVolume(double value) => _call('setVolume', {'value': value});
+
+  @override
+  Future<bool> setBrightness(double value) => _call('setBrightness', {'value': value});
+
+  @override
+  Future<bool> setAutoBrightness(bool on) => _call('setAutoBrightness', {'on': on});
+
+  @override
+  Future<bool> openWriteSettings() => _open('openWriteSettings');
 }
 
 /// Un teléfono de mentira, para las pruebas.
@@ -306,6 +390,45 @@ class FakeSystemInfo implements SystemInfo {
   @override
   Future<bool> askLocation() async {
     opened.add('location');
+    return true;
+  }
+
+  /// El volumen y el brillo (en las pruebas).
+  DeviceControls? knobs = const DeviceControls(volume: 5, volumeMax: 15, brightness: 0.5, autoBrightness: false, canWriteSettings: true);
+
+  @override
+  Future<DeviceControls?> controls() async => knobs;
+
+  @override
+  Future<bool> setVolume(double value) async {
+    final k = knobs;
+    if (k == null) return false;
+    knobs = k.copyWith(volume: (value * (k.volumeMax ?? 15)).round());
+    opened.add('volume');
+    return true;
+  }
+
+  @override
+  Future<bool> setBrightness(double value) async {
+    final k = knobs;
+    if (k == null) return false;
+    knobs = k.copyWith(brightness: value, autoBrightness: false);
+    opened.add('brightness');
+    return k.canWriteSettings;
+  }
+
+  @override
+  Future<bool> setAutoBrightness(bool on) async {
+    final k = knobs;
+    if (k == null || !k.canWriteSettings) return false;
+    knobs = k.copyWith(autoBrightness: on);
+    opened.add(on ? 'auto-on' : 'auto-off');
+    return true;
+  }
+
+  @override
+  Future<bool> openWriteSettings() async {
+    opened.add('write-settings');
     return true;
   }
 }

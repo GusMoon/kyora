@@ -4,11 +4,14 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../data/gesture_settings.dart';
 import '../../theme.dart';
 import '../holo/holo.dart';
 import '../holo/holo_icons.dart';
 import '../holo/holo_menu.dart';
 import '../holo/holo_panel.dart';
+import '../widgets/hack_text.dart';
+import '../widgets/two_finger_sweep.dart';
 
 /// Una carpeta o un archivo del navegador (del teléfono o del servidor), ya en palabras.
 class NavEntry {
@@ -80,6 +83,10 @@ class FileNavigator extends StatefulWidget {
     required this.onBack,
     this.onSource,
     this.onSourceHold,
+    this.picked = const {},
+    this.onPick,
+    this.onSweep,
+    this.onReset,
     this.modes = const [],
     this.mode = 0,
     this.onMode,
@@ -100,6 +107,14 @@ class FileNavigator extends StatefulWidget {
 
   /// Mantener una fuente (quitar una favorita, cambiarle el orden…).
   final ValueChanged<int>? onSourceHold;
+
+  /// Las filas elegidas (por `id`): con alguna, tocar una la elige o la quita (`onPick`), y dos dedos eligen las que pasan (`onSweep`).
+  final Set<String> picked;
+  final ValueChanged<NavEntry>? onPick;
+  final ValueChanged<NavEntry>? onSweep;
+
+  /// Cuando cambia la carpeta o la fuente: las elegidas ya no valen.
+  final VoidCallback? onReset;
 
   /// Los modos entre los que se cambia desde el panel de la derecha («LOCAL», «SERVIDOR»), el de ahora y qué hacer al tocar otro.
   final List<String> modes;
@@ -150,6 +165,7 @@ class _FileNavigatorState extends State<FileNavigator> {
     super.didUpdateWidget(old);
     // en otra carpeta (o fuente) se empieza por el primero; si solo cambió la lista, se queda dentro de lo que hay
     if (_place != _shownPlace) {
+      if (widget.picked.isNotEmpty) widget.onReset?.call();
       _shownPlace = _place;
       _selected = 0;
       if (_wheel.hasClients) _wheel.jumpToItem(0);
@@ -172,6 +188,7 @@ class _FileNavigatorState extends State<FileNavigator> {
 
   /// Tocar una fila: la del centro se abre; otra se trae al centro.
   void _tapRow(int index) {
+    if (widget.picked.isNotEmpty && widget.onPick != null) return widget.onPick!(widget.entries[index]);
     if (index == _selected) return widget.onOpen(widget.entries[index]);
     if (_wheel.hasClients) {
       unawaited(_wheel.animateToItem(index, duration: Holo.fast, curve: Curves.easeOutCubic));
@@ -272,7 +289,10 @@ class _FileNavigatorState extends State<FileNavigator> {
         // la franja del elegido, entre dos marcas
         Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _BandPainter(color: context.colors.accent, height: FileNavigator.rowHeight)))),
         Positioned.fill(
-          child: ListWheelScrollView.useDelegate(
+          child: TwoFingerSweep(
+            enabled: widget.onSweep != null && GestureScope.of(context).isOn(Gesture.filesMultiSelect),
+            onSweep: (i) => widget.onSweep!(widget.entries[i]),
+            child: ListWheelScrollView.useDelegate(
             key: const Key('nav-wheel'),
             controller: _wheel,
             itemExtent: FileNavigator.rowHeight,
@@ -284,8 +304,9 @@ class _FileNavigatorState extends State<FileNavigator> {
             onSelectedItemChanged: _onWheel,
             childDelegate: ListWheelChildBuilderDelegate(
               childCount: entries.length,
-              builder: (context, i) => _WheelRow(key: Key('nav-row-$i'), number: i + 1, entry: entries[i], selected: i == _selected, onTap: () => _tapRow(i)),
+              builder: (context, i) => SweepRow(index: i, child: _WheelRow(key: Key('nav-row-$i'), number: i + 1, entry: entries[i], selected: i == _selected, picked: widget.picked.contains(entries[i].id), onTap: () => _tapRow(i))),
             ),
+          ),
           ),
         ),
       ],
@@ -384,7 +405,7 @@ class _FileNavigatorState extends State<FileNavigator> {
             child: HoloTap(
               key: Key('nav-source-$i'),
               onTap: widget.onSource == null ? null : () => widget.onSource!(i),
-              onLongPress: widget.onSourceHold == null ? null : () => widget.onSourceHold!(i),
+              onLongPress: widget.onSourceHold == null || !GestureScope.of(context).isOn(Gesture.sourceHold) ? null : () => widget.onSourceHold!(i),
               builder: (context, pressed) => Container(
                 padding: const EdgeInsets.fromLTRB(8, 0, 10, 0),
                 decoration: BoxDecoration(
@@ -482,17 +503,18 @@ class _FileNavigatorState extends State<FileNavigator> {
 
 /// Una fila de la ruleta: número, icono, nombre y lo que mide (o cuántas cosas tiene). La del centro va encendida.
 class _WheelRow extends StatelessWidget {
-  const _WheelRow({super.key, required this.number, required this.entry, required this.selected, required this.onTap});
+  const _WheelRow({super.key, required this.number, required this.entry, required this.selected, required this.onTap, this.picked = false});
 
   final int number;
   final NavEntry entry;
   final bool selected;
+  final bool picked;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final color = selected ? c.accent : c.ink;
+    final color = selected || picked ? c.accent : c.ink;
     final meta = entry.isDir ? (entry.count == null ? null : '${entry.count}') : entry.size;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -513,6 +535,7 @@ class _WheelRow extends StatelessWidget {
               ),
             ),
             if (meta != null) ...[const SizedBox(width: 8), Text(meta, style: Holo.mono(size: 11, color: selected ? c.accent : c.dim))],
+            if (picked) ...[const SizedBox(width: 6), HoloIcon(HoloGlyph.check, key: Key('nav-picked-$number'), size: 14, color: c.accent, glow: false)],
             if (entry.isDir) ...[const SizedBox(width: 6), HoloIcon(HoloGlyph.forward, size: 12, color: selected ? c.accent : c.dim, glow: false)],
           ],
         ),
@@ -559,7 +582,7 @@ class _Crumb extends StatelessWidget {
     final c = context.colors;
     return GestureDetector(
       onTap: last ? null : onTap,
-      child: Text(label.toUpperCase(), style: Holo.label(size: 11.5, color: last ? c.ink : c.dim, glow: last)),
+      child: HackText(label.toUpperCase(), style: Holo.label(size: 11.5, color: last ? c.ink : c.dim, glow: last)),
     );
   }
 }

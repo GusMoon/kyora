@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:audio_session/audio_session.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -28,6 +30,7 @@ import 'data/app_lock_store.dart';
 import 'data/contacts_store.dart';
 import 'data/speaker.dart';
 import 'data/local_notifier.dart';
+import 'data/phone_notifications.dart';
 import 'data/music_store.dart';
 import 'data/role_cache.dart';
 import 'data/server_stats.dart';
@@ -40,7 +43,7 @@ import 'state/calendar_list_controller.dart';
 import 'state/dock_controller.dart';
 import 'state/vault_controller.dart';
 import 'data/vault_source.dart';
-import 'state/now_playing_backdrop.dart';
+import 'state/notice_center.dart';
 import 'state/system_controller.dart';
 import 'data/system_info.dart';
 import 'state/claude_controller.dart';
@@ -49,8 +52,13 @@ import 'theme.dart';
 import 'ui/lock/lock_screen.dart';
 import 'ui/auth_gate.dart';
 import 'ui/holo/app_icon_view.dart';
-import 'ui/holo/holo.dart';
+import 'ui/keyboard/kyora_keyboard.dart';
+import 'ui/keyboard/split_keyboard.dart';
+import 'ui/notices/notice_layer.dart';
 import 'ui/widgets/app_backdrop.dart';
+
+/// El reconocimiento de voz de toda la app (uno solo: el teclado, Notes, el Chat y el asistente comparten el micrófono).
+final SpeechInput appSpeech = AndroidSpeechInput();
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -62,6 +70,9 @@ Future<void> main() async {
     runApp(const _MissingConfigApp());
     return;
   }
+  // el teclado dividido de Kyora en vez del del sistema (y «atrás» lo cierra: tiene que apuntarse antes que la app)
+  KyoraKeyboard.install();
+  KyoraKeyboard.instance.speech = appSpeech; // el botón de dictar del teclado
   // Todo lo que no depende de lo demás arranca a la vez (antes iba una cosa tras otra y la primera pantalla tardaba la suma de todas).
   // La sesión de audio: música (así Android sabe qué es, baja el volumen ante un aviso y la respeta en segundo plano).
   final audioReady = AudioSession.instance.then((session) => session.configure(const AudioSessionConfiguration.music()));
@@ -93,6 +104,8 @@ Future<void> main() async {
     GestureSettings.open(),
   ).wait;
   await Future.wait([audioReady, backgroundReady, supabaseReady]);
+  // las notificaciones del teléfono dentro de la app (la campana y las tarjetas flotantes)
+  unawaited(NoticeCenter.main.connect(AndroidPhoneNotifications()));
   final favorites = FavoritesController(favoritesStore);
   final weather = WeatherController(OpenMeteoWeather(), weatherStore);
   runApp(
@@ -171,10 +184,7 @@ class KyoraChatApp extends StatefulWidget {
 }
 
 class _KyoraChatAppState extends State<KyoraChatApp> {
-  /// La portada de lo que suena: mientras suena algo, su color tiñe toda la app.
-  final NowPlayingBackdrop _nowPlaying = NowPlayingBackdrop();
-
-  /// El estado del teléfono (la barra de arriba y el panel de estado).
+  /// El estado del teléfono (la barra de arriba y el reactor).
   final SystemController _system = SystemController(AndroidSystemInfo());
 
   /// El PIN de la app: encima de todo (también de la pantalla de entrada).
@@ -194,18 +204,38 @@ class _KyoraChatAppState extends State<KyoraChatApp> {
 
   @override
   void dispose() {
-    _nowPlaying.dispose();
     _system.dispose();
     _lock.dispose();
     super.dispose();
   }
 
+  /// Los interruptores de los gestos, para toda la app (Configuración › Gestos).
+  Widget _gestures(Widget child) => widget.gestures == null ? child : GestureScope(settings: widget.gestures!, child: child);
+
   @override
   Widget build(BuildContext context) {
-    // la pantalla de entrada se construye una vez; solo el tema cambia con la carátula (con una transición suave entre colores)
-    return ListenableBuilder(
-      listenable: _nowPlaying,
-      child: AuthGate(
+    // el holograma va siempre en su azul (ya no se tiñe con la portada de lo que suena)
+    return MaterialApp(
+        title: 'Kyora Mobile',
+        debugShowCheckedModeBanner: false,
+        scrollBehavior: const MobileScrollBehavior(),
+        theme: buildAccentTheme(holoBlue),
+        themeMode: ThemeMode.dark,
+        // de dentro afuera: la app, las tarjetas de los avisos (debajo del PIN: con la app bloqueada no se ven), el PIN y, encima de todo,
+        // el teclado dividido (también escribe el PIN)
+        builder: (context, child) => _gestures(AppIconsScope(
+          notifier: widget.icons,
+          child: AppBackdrop(
+            child: SplitKeyboardHost(
+              child: AppLockGate(
+                controller: _lock,
+                escapes: LockEscapes(openAppDetails: _system.openAppDetails, chooseLauncher: widget.dock?.chooseLauncher, checkPassword: _checkPassword),
+                child: NoticeHost(apps: widget.dock, child: child ?? const SizedBox.shrink()),
+              ),
+            ),
+          ),
+        )),
+        home: AuthGate(
         account: widget.repository,
         chat: widget.repository,
         music: widget.repository,
@@ -222,7 +252,7 @@ class _KyoraChatAppState extends State<KyoraChatApp> {
         divisions: widget.divisions,
         calendars: widget.calendars,
         bridge: widget.repository,
-        speech: AndroidSpeechInput(),
+        speech: appSpeech,
         speaker: AndroidSpeaker(),
         eventBackend: widget.repository.eventBackend,
         eventStore: PrefsEventStore.open,
@@ -236,7 +266,6 @@ class _KyoraChatAppState extends State<KyoraChatApp> {
         cloud: widget.repository,
         serverStore: widget.serverStore,
         gestures: widget.gestures,
-        nowPlaying: _nowPlaying,
         background: AndroidBackgroundPlayback(),
         levels: AndroidAudioLevels(),
         notifier: AndroidLocalNotifier(),
@@ -244,28 +273,6 @@ class _KyoraChatAppState extends State<KyoraChatApp> {
         keepAlive: AndroidListenService(),
         passwords: widget.repository.passwordBackend,
         appLock: _lock,
-      ),
-      builder: (context, home) => MaterialApp(
-        title: 'Kyora Mobile',
-        debugShowCheckedModeBanner: false,
-        scrollBehavior: const MobileScrollBehavior(),
-        // mientras haya una canción puesta, el holograma toma el color de su portada (siempre luminoso); si no, el azul de siempre
-        theme: buildAccentTheme(holoAccent(_nowPlaying.accent)),
-        themeMode: ThemeMode.dark,
-        // sin fundido: un cambio de tema animado repinta toda la app durante muchos fotogramas
-        themeAnimationDuration: Duration.zero,
-        builder: (context, child) => AppIconsScope(
-          notifier: widget.icons,
-          child: AppBackdrop(
-            nowPlaying: _nowPlaying,
-            child: AppLockGate(
-              controller: _lock,
-              escapes: LockEscapes(openAppDetails: _system.openAppDetails, chooseLauncher: widget.dock?.chooseLauncher, checkPassword: _checkPassword),
-              child: child ?? const SizedBox.shrink(),
-            ),
-          ),
-        ),
-        home: home,
       ),
     );
   }
