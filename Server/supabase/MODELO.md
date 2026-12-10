@@ -7,13 +7,13 @@ Versión del 28/11/2026. Describe lo que crea [`schema.sql`](schema.sql) despué
 | Elemento | Cantidad | Cuáles |
 |---|---|---|
 | Tablas (`public`) | 8 | `profiles`, `conversations`, `messages`, `attachments`, `music_tracks`, `chat_commands`, `vault_meta`, `vault_entries` |
-| Funciones SQL | 19 | cuentas (8), chat (6), música (3), `sync_guard`, `server_stats` |
+| Funciones SQL | 20 | cuentas (8), chat (7, con `is_claude_conversation`), música (3), `sync_guard`, `server_stats` |
 | Tipos | 2 | `message_kind`, `message_status` |
-| Triggers | 2 | `on_auth_user_created`, `vault_entries_sync_guard` |
+| Triggers | 3 | `on_auth_user_created`, `vault_entries_sync_guard`, `messages_no_text` |
 | Buckets de Storage | 1 | `chat-files` (privado, 50 MB por archivo) |
 | Realtime | 3 tablas | `messages`, `attachments`, `music_tracks` |
-| Edge Functions | 2 | `admin-users`, `cleanup-expired` |
-| Tareas programadas | 1 | `kyora-cleanup-expired` (cada hora) |
+| Edge Functions | 1 | `admin-users` |
+| Tareas programadas | 0 | Nada se borra solo (desde el 29/11/2026) |
 
 ### Archivos de esta carpeta
 
@@ -21,7 +21,8 @@ Versión del 28/11/2026. Describe lo que crea [`schema.sql`](schema.sql) despué
 |---|---|---|
 | `schema.sql` | Crea todo lo anterior. Idempotente y **no borra nada**. | Al instalar y tras cada cambio. |
 | `vaciado.sql` | Borra lo que se dejó de usar. **Destructivo.** | Una sola vez, en una base ya existente. |
-| `cleanup.sql` | Programa la limpieza con `pg_cron`. | Una vez. |
+| `server.sql` | Server solo de archivos y sin borrado automático. No borra datos. | Una vez, en una base ya existente. |
+| `claude.sql` | La conversación por nombre y el texto solo en «Claude» (avisos de Claude Code). No borra datos. | Una vez, en una base ya existente, después de `server.sql`. |
 | `functions/` | Código de las Edge Functions. | Se despliegan. |
 | `endpoints.md` | Ejemplos de las peticiones HTTP. | Referencia. |
 | `README.md` | Puesta en marcha. | Referencia. |
@@ -54,14 +55,13 @@ select tabla, jsonb_array_length(filas) as cuantas, filas::text as filas from re
 
 ```
 supabase functions deploy admin-users
-supabase functions deploy cleanup-expired --no-verify-jwt
 ```
 
-Sin la CLI, pega el contenido de cada `index.ts` en **Edge Functions** del panel (`admin-users` necesita además `rules.ts`). `CLEANUP_SECRET` y la tarea de `pg_cron` no cambian.
+Sin la CLI, pega el contenido de `index.ts` en **Edge Functions** del panel (`admin-users` necesita además `rules.ts`).
 
 ### Paso 3. Actualizar las apps
 
-Instala la nueva KyraAdmin (`scripts\Kyra\compilar_admin.bat`) y abre Kyora desde `Platform\Kyora`.
+Instala la nueva Kyora Mobile (`scripts\Mobile\compilar_admin.bat`) y abre Kyora desde `Platform\Desktop`.
 
 ### Paso 4. Vaciar Storage (a mano)
 
@@ -172,13 +172,13 @@ La primera vez que se ejecuta `schema.sql` con la tabla vacía, **todos** los us
 | `conversation_id` | uuid | FK `conversations`, cascada | |
 | `owner_id` | uuid | FK `auth.users` | |
 | `sender_device` | text | `'unknown'` | `pc`, `movil`… |
-| `kind` | message_kind | `text` | Un mensaje de tipo texto exige `body`. |
-| `body` | text | | Texto o pie del archivo. |
+| `kind` | message_kind | `text` | Sale del primer archivo. Solo la conversación «Claude» admite mensajes de texto (`messages_no_text`). |
+| `body` | text | | Vacío en lo nuevo; guarda los textos de antes. |
 | `status` | message_status | `sent` | |
 | `sent_at` | timestamptz | `now()` | Hora del dispositivo. |
 | `created_at` | timestamptz | `now()` | Hora de llegada al servidor. |
 | `edited_at`, `deleted_at` | timestamptz | | Borrado suave. |
-| `received_at` | timestamptz | | El destino confirmó que lo guardó; 24 h después se borra. |
+| `received_at` | timestamptz | | Informativo: otro dispositivo confirmó que lo guardó. No borra nada. |
 | `metadata` | jsonb | `{}` | Reservado. |
 
 Índices: `(conversation_id, sent_at desc, id desc)`, `(conversation_id, created_at)` y `(received_at)` parcial.
@@ -237,8 +237,9 @@ Se llaman con `POST /rest/v1/rpc/<nombre>`. *Invoker*: se ejecuta con los permis
 
 | Función | Parámetros | Devuelve | Notas y errores | La usan |
 |---|---|---|---|---|
-| `ensure_default_conversation` | — | `uuid` | La conversación más antigua; la crea como *General* (solo admin). | PC, móvil |
-| `send_message` | `p_id`, `p_conversation_id`, `p_body`, `p_sent_at`, `p_device`, `p_attachments` (jsonb) | mensaje con adjuntos | Atómica e idempotente. `kind` sale del primer adjunto. Errores: `empty_message`, `attachments_must_be_an_array`, `message_id_taken`. | PC, móvil |
+| `ensure_default_conversation` | `p_name` (`'General'`) | `uuid` | La conversación de ese nombre; la crea si falta (solo admin). Sin nombre, *General* (y en cuentas antiguas, la más antigua). | PC, móvil, aviso de Claude |
+| `is_claude_conversation` | `p_conversation_id` | `boolean` | Si es la conversación «Claude». | interna |
+| `send_message` | `p_id`, `p_conversation_id`, `p_body` (solo en «Claude», hasta 4000), `p_sent_at`, `p_device`, `p_attachments` (jsonb) | mensaje con adjuntos | Atómica e idempotente. `kind` sale del primer adjunto (`text` sin adjuntos). Errores: `attachments_required`, `body_required`, `attachments_must_be_an_array`, `message_id_taken`. | PC, móvil, aviso de Claude |
 | `list_messages` | `p_conversation_id`, `p_before`, `p_after`, `p_limit` (1–200, 50) | arreglo, del más antiguo al más nuevo | Omite borrados. `p_before` usa `sent_at`; `p_after`, `created_at`. | PC, móvil |
 | `delete_message` | `p_id` | el mensaje | Borrado suave. | PC, móvil |
 | `confirm_messages_received` | `p_ids uuid[]`, `p_device` | cuántos se marcaron | Solo mensajes propios enviados por **otro** dispositivo. | PC |
@@ -314,14 +315,9 @@ Privado, 50 MB por archivo. La primera carpeta de la ruta es el id del dueño.
 
 Reglas (`rules.ts`, probadas con `node --test Server/supabase/functions/admin-users/rules.test.ts`): nombre de 3–24 caracteres en minúsculas, contraseña de 6–72, código de 6 dígitos sin sesgo, hash `sha256(código + id)`, caducidad de 72 h. Errores: `unauthorized`, `not_admin`, `bad_request`, `unknown_action`, `invalid_username`, `invalid_password`, `invalid_role`, `username_taken`, `create_failed`, `cannot_change_self`, `user_not_found`, `server_error`.
 
-### 11.2 `cleanup-expired`
+### 11.2 Borrado
 
-La llama `pg_cron` cada hora con la cabecera `x-cleanup-secret` (secreto `CLEANUP_SECRET`). Se despliega sin verificación de JWT.
-
-1. **Mensajes** con `received_at` de hace más de 24 h: borra archivos y luego filas (200 por pasada).
-2. **Canciones** confirmadas por **todos** sus destinatarios: borra el MP3 y las filas.
-
-Nunca borra algo sin `received_at` y **no toca `cloud/`**: eso solo se borra a mano desde la Nube o el panel.
+No hay limpieza automática (se retiró `cleanup-expired` el 29/11/2026). Las apps borran a mano: primero los objetos de Storage y después la fila de `messages`, con los permisos de su dueño. Las canciones y `cloud/` solo se borran desde el panel o la Nube del móvil.
 
 ## 12. Problemas conocidos (no corregidos)
 
@@ -332,7 +328,7 @@ Nunca borra algo sin `received_at` y **no toca `cloud/`**: eso solo se borra a m
 | `username_available` responde sin sesión. | Permite averiguar qué nombres existen. El registro público está apagado, así que ya no hace falta. | Quitar el permiso a `anon`. |
 | `server_stats` la puede llamar cualquier cuenta. | Un visitante ve tamaños y nombres de tablas. | Exigir `is_admin()`. |
 | Las tablas del chat, música y comandos dependen de los permisos por defecto de Supabase (no hay `grant` explícito). | En un proyecto nuevo con otra configuración podrían no verse desde la API. | Añadir los `grant`. |
-| `cleanup.sql` guarda el secreto en claro en `cron.job`. | Lo ve quien tenga acceso a la base. | Usar Vault de Supabase. |
+| Nada se borra solo y las canciones no tienen botón de borrado en las apps. | El 1 GB gratuito se va llenando. | Borrarlas en el panel (`chat-files/<tu id>/music/`) o añadir el botón. |
 
 ## 13. Qué se eliminó
 

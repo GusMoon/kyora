@@ -10,7 +10,7 @@
 3. [Decisiones](#3-decisiones)
 4. [Stack](#4-stack)
 5. [Kyora, la PC](#5-kyora-la-pc)
-6. [Kyra, el móvil](#6-kyra-el-móvil)
+6. [Mobile, el móvil](#6-kyra-el-móvil)
 7. [Backend](#7-backend)
 8. [Datos: dónde vive cada cosa](#8-datos-dónde-vive-cada-cosa)
 9. [Seguridad](#9-seguridad)
@@ -34,7 +34,7 @@ Un entorno personal de Gustavo: un escritorio para Windows 11 y su app de Androi
 ```
  ┌──────────────────────┐        ┌──────────────────────────────┐        ┌──────────────────────┐
  │ KYORA (PC, Windows)  │◄──────►│ SUPABASE                     │◄──────►│ KYRA (Android)       │
- │ Python + PySide6     │ HTTPS  │ Postgres + RLS · Auth        │ HTTPS  │ Flutter · KyraAdmin  │
+ │ Python + PySide6     │ HTTPS  │ Postgres + RLS · Auth        │ HTTPS  │ Flutter · Kyora Mobile  │
  │ ventanas, buscador,  │  WS    │ Storage · Realtime           │  WS    │ chat, música, nube,  │
  │ notas, chat, música  │        │ Edge Functions · pg_cron     │        │ contraseñas, inicio  │
  └──────────────────────┘        └──────────────────────────────┘        └──────────────────────┘
@@ -50,7 +50,7 @@ Un entorno personal de Gustavo: un escritorio para Windows 11 y su app de Androi
 | Tema | Decisión |
 |---|---|
 | PC | Se conserva el escritorio (ventanas, escritorios, buscador, explorador, notas, Wi‑Fi, Bluetooth, energía, calendario local, clima), chat, música, configuración y visual. Se quitan las **tareas**. |
-| Móvil | Solo **KyraAdmin**: chat, música, configuración, contraseñas, Inicio, launcher, apps, gestos, clima y la Nube completa. |
+| Móvil | Solo **Kyora Mobile**: chat, música, configuración, contraseñas, Inicio, launcher, apps, gestos, clima y la Nube completa. |
 | Archivado | IA local, avatar y Segundo Cerebro (`ideas/ia`); voz (`ideas/voz`). |
 | Retirado | Merida, KyraFamily, chat familiar y privado, calendario compartido, finanzas, alarmas, hábitos, recordatorios, mejoras y contactos. |
 | Cuentas | Se dejan de desarrollar; no se elimina su código de servidor ni sus tablas. |
@@ -83,7 +83,7 @@ Un entorno personal de Gustavo: un escritorio para Windows 11 y su app de Androi
 
 | Parte | Tecnología |
 |---|---|
-| PC | Python 3.12 (`Platform\Kyora\.venv`), PySide6 6.12 (Essentials y Addons), pywin32, psutil, websockets, yt-dlp + yt-dlp-ejs + FFmpeg, pypdfium2, winrt (Bluetooth), Open-Meteo, pytest y ruff. |
+| PC | Python 3.12 (`Platform\Desktop\.venv`), PySide6 6.12 (Essentials y Addons), pywin32, psutil, websockets, yt-dlp + yt-dlp-ejs + FFmpeg, pypdfium2, winrt (Bluetooth), Open-Meteo, pytest y ruff. |
 | Móvil | Flutter 3.47+ (Dart 3.13.7), `supabase_flutter`, `just_audio` y `just_audio_background`, `audio_session`, `video_player`, `shared_preferences`, `flutter_local_notifications`, `cryptography`, `file_picker`, `image_picker`, `url_launcher`, `http`; Kotlin propio. |
 | Backend | PostgreSQL de Supabase, Auth, Storage, Realtime, Edge Functions (Deno), `pg_cron` y `pg_net`. |
 
@@ -91,7 +91,7 @@ Un entorno personal de Gustavo: un escritorio para Windows 11 y su app de Androi
 
 Entrada: `kyora/__main__.py` → `kyora/app.py`, que une interfaz, gestor de ventanas, atajos y acciones. Instancia única. Los hilos de Windows hablan con la interfaz por señales de Qt.
 
-| Módulo | Qué hace | Código (`Platform/Kyora/kyora/`) |
+| Módulo | Qué hace | Código (`Platform/Desktop/kyora/`) |
 |---|---|---|
 | Gestor de ventanas y escritorios | Mosaico de 3, ventanas en espera, escritorios con holograma, arrastre a huecos. | `wm/`, `ui/switcher.py`, `ui/dropzones.py` |
 | Escritorio de Kyora (HUD) | Reactor con hora, clima, apps, escritorios y medidores. | `ui/hudscreen.py`, `ui/reactor.py` |
@@ -108,7 +108,7 @@ Entrada: `kyora/__main__.py` → `kyora/app.py`, que une interfaz, gestor de ven
 
 **Atajos principales:** `Ctrl+Shift+Espacio` (buscador), `Ctrl+Shift+` `N` (notas), `C` (chat), `M` (música), `W` (fondos), `H` (escritorio de Kyora), `E` (escritorio nuevo), `X` (energía); `Ctrl+Alt+Q` (cerrar) y `Ctrl+Alt+Shift+Q` (emergencia). Lista completa: `COMANDOS.md`. Un `config.json` antiguo descarta solo el atajo retirado de las tareas.
 
-## 6. Kyra, el móvil
+## 6. Mobile, el móvil
 
 | Parte | Notas |
 |---|---|
@@ -120,7 +120,7 @@ Entrada: `kyora/__main__.py` → `kyora/app.py`, que une interfaz, gestor de ven
 | Contraseñas (en Configuración) | Bóveda cifrada. |
 | Usuarios (en Configuración) | Gestión de cuentas con `admin-users`. |
 
-Código en `Platform/Kyra/lib/` (`data/`, `state/`, `ui/`, `models/`, `util/`); `data/chat_repository.dart` es quien habla con Supabase. Detalle: `Platform/Kyra/README.md`.
+Código en `Platform/Mobile/lib/` (`data/`, `state/`, `ui/`, `models/`, `util/`); `data/chat_repository.dart` es quien habla con Supabase. Detalle: `Platform/Mobile/README.md`.
 
 ## 7. Backend
 
@@ -137,7 +137,7 @@ Código en `Platform/Kyra/lib/` (`data/`, `state/`, `ui/`, `models/`, `util/`); 
 | Restos que Kyora ya no usa (no se borran) | `%APPDATA%\Kyora\tasks.db`, `brain.json`, la carpeta del Segundo Cerebro y `Documentos Kyora` (IA) |
 | Supabase | Ver §7. |
 | Teléfono | Preferencias, carpeta de música y carpeta Vault. |
-| Nunca en git | `.env`, `Platform/Kyra/env.json`, `.venv`, compilados y APKs. |
+| Nunca en git | `.env`, `Platform/Mobile/env.json`, `.venv`, compilados y APKs. |
 
 ## 9. Seguridad
 
@@ -150,7 +150,7 @@ Código en `Platform/Kyra/lib/` (`data/`, `state/`, `ui/`, `models/`, `util/`); 
 
 ## 10. Diseño
 
-Norma en [`DISEÑO.md`](DISEÑO.md): grafito `#08090B`, cuadrícula, esquinas rectas, un solo acento sacado del fondo, rojo solo para avisar, Space Grotesk 15 px para leer e IBM Plex Mono 12 px para rótulos, y el efecto holograma de aparición. Kyra usa el mismo lenguaje (estilo «Cyber»).
+Norma en [`DISEÑO.md`](DISEÑO.md): grafito `#08090B`, cuadrícula, esquinas rectas, un solo acento sacado del fondo, rojo solo para avisar, Space Grotesk 15 px para leer e IBM Plex Mono 12 px para rótulos, y el efecto holograma de aparición. Mobile usa el mismo lenguaje (estilo «Cyber»).
 
 ## 11. Scripts y puesta en marcha
 
@@ -160,12 +160,12 @@ Norma en [`DISEÑO.md`](DISEÑO.md): grafito `#08090B`, cuadrícula, esquinas re
 | `Kyora\iniciar_kyora.bat`, `cerrar_kyora.bat`, `rescate_kyora.bat`, `actualizar_kyora.bat` | Depurar, cerrar, rescatar, actualizar. |
 | `Kyora\instalar_inicio.bat`, `quitar_inicio.bat` | Arranque con Windows. |
 | `Kyora\probar_chat.bat` | Probar el chat. |
-| `Kyra\preparar_movil.bat`, `compilar_movil.bat`, `compilar_admin.bat`, `iniciar_movil.bat` | App del móvil. |
+| `Mobile\preparar_movil.bat`, `compilar_movil.bat`, `compilar_admin.bat`, `iniciar_movil.bat` | App del móvil. |
 
 Entorno de la PC:
 
 ```
-cd Platform\Kyora
+cd Platform\Desktop
 py -3.12 -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 ```
@@ -194,7 +194,7 @@ Antes de la reducción la app del móvil **no compilaba** (faltaba un `import` e
 ### Pendiente de hacer a mano
 
 1. Seguir `MODELO.md`, «Aplicar los cambios» (respaldo, desplegar funciones, instalar apps, Storage, `vaciado.sql`, `schema.sql`).
-2. Compilar e instalar KyraAdmin; desinstalar KyraFamily.
+2. Compilar e instalar Kyora Mobile; desinstalar KyraFamily.
 3. Revisar la rama `limpieza/new-day` y fusionarla en `main`.
 
 ### Problemas conocidos
@@ -216,9 +216,9 @@ kyora/
 ├── Docs/                  Contexto, guía, comandos, diseño, cambios (e históricos)
 ├── Platform/
 │   ├── Kyora/             PC: kyora/ (core, wm, system, ui, search, directory, notes, chat, music), tests/, tools/
-│   └── Kyra/              Móvil: lib/, android/, test/, assets/
+│   └── Mobile/              Móvil: lib/, android/, test/, assets/
 ├── Server/supabase/       schema.sql · vaciado.sql · MODELO.md · cleanup.sql · functions/ · endpoints.md
-├── scripts/               Kyora/ y Kyra/
+├── scripts/               Kyora/ y Mobile/
 └── globalAssets/          Fuentes e imágenes de marca
 ```
 
@@ -228,7 +228,7 @@ kyora/
 |---|---|
 | `respaldo-2026-11-28` (etiqueta) y `respaldo/2026-11-28` | Todo, antes de la reducción. |
 | `ideas/ia` | Ese mismo estado, para recuperar la IA local, el avatar y el Segundo Cerebro. |
-| `ideas/voz` | Ese mismo estado, para recuperar la voz de Kyra y sus herramientas de entrenamiento. |
+| `ideas/voz` | Ese mismo estado, para recuperar la voz de Mobile y sus herramientas de entrenamiento. |
 | `limpieza/new-day` | El proyecto reducido. |
 
 ## 15. Glosario
@@ -236,7 +236,7 @@ kyora/
 | Término | Significado |
 |---|---|
 | **Kyora** | La aplicación de Windows. |
-| **Kyra / KyraAdmin** | La app de Android. |
+| **Mobile / Kyora Mobile** | La app de Android. |
 | **Administrador / visitante (`intern`)** | Los dos roles de cuenta. |
 | **Acción** | Función con nombre del catálogo de la PC. |
 | **Mosaico** | Hasta 3 ventanas visibles por escritorio. |

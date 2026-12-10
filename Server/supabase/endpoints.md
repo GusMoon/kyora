@@ -16,16 +16,16 @@ El `access_token` caduca (normalmente en 1 h): Kyora lo renueva antes de que pas
 ## 2. Funciones (RPC): `POST /rest/v1/rpc/<nombre>`
 
 ### `ensure_default_conversation`
-Cuerpo `{}` → el `uuid` de tu conversación *General* (la crea si no existe).
+Cuerpo `{}` → el `uuid` de tu conversación *General* (la crea si no existe). Con `{"p_name": "Claude"}`, la de los avisos de Claude Code (desde `claude.sql`).
 
 ### `send_message`
-Envía un mensaje. Se puede repetir con el mismo `p_id` sin duplicar: devuelve el mensaje que ya existía.
+Registra un envío de archivos ya subidos a Storage. Solo en la conversación «Claude» se admite texto sin archivos (`p_body`, `p_attachments: []`; lo usa el aviso de Claude Code, `p_device: "claude"`). Se puede repetir con el mismo `p_id` sin duplicar: devuelve el que ya existía.
 
 ```json
 {
   "p_id": "0b9e...-uuid generado por el dispositivo",
   "p_conversation_id": "uuid",
-  "p_body": "Hola",
+  "p_body": null,
   "p_sent_at": "2026-10-30T09:12:44.120Z",
   "p_device": "pc",
   "p_attachments": [
@@ -35,8 +35,8 @@ Envía un mensaje. Se puede repetir con el mismo `p_id` sin duplicar: devuelve e
 }
 ```
 Respuesta: el mensaje con sus adjuntos, `{"id", "conversation_id", "owner_id", "sender_device", "kind", "body", "status": "sent", "sent_at", "created_at", "edited_at", "deleted_at", "metadata", "attachments": [ {"id", "storage_path", "file_name", "mime_type", "size_bytes", "width", "height", "duration_ms", "thumb_path", ...} ]}`.
-`kind` lo calcula la función: `image/*` → `image`, `audio/*` → `audio`, `video/*` → `video`, otro tipo → `file`, sin tipo → `other`, sin adjuntos → `text`.
-Errores: `empty_message` (ni texto ni adjuntos, 22023), `attachments_must_be_an_array` (22023), `message_id_taken` (ese id es de otra cuenta, 42501), `not_authenticated` (28000).
+`kind` lo calcula la función: `image/*` → `image`, `audio/*` → `audio`, `video/*` → `video`, otro tipo → `file`, sin tipo → `other`.
+Errores: `attachments_required` (22023), `body_required` (22023), `attachments_must_be_an_array` (22023), `text_not_allowed` (22023), `message_id_taken` (ese id es de otra cuenta, 42501), `not_authenticated` (28000).
 
 ### `list_messages`
 ```json
@@ -48,7 +48,11 @@ Devuelve un arreglo de mensajes (como arriba, con `received_at`) **del más anti
 `{"p_id": "uuid"}` → el mensaje con `deleted_at` puesto (borrado suave).
 
 ### `confirm_messages_received`
-`{"p_ids": ["uuid", ...], "p_device": "pc"}` → cuántos mensajes se marcaron ahora (`integer`). Lo llama el dispositivo de destino (la PC) cuando ya guardó los mensajes que llegaron de otro dispositivo: pone `received_at = now()` solo en mensajes de la cuenta cuyo `sender_device` es distinto de `p_device` y que aún no tenían confirmación. Repetirlo no cambia nada. **24 horas después** la limpieza automática (`functions/cleanup-expired`) borra el mensaje y sus archivos.
+`{"p_ids": ["uuid", ...], "p_device": "pc"}` → cuántos se marcaron ahora (`integer`). Pone `received_at`. Es solo informativo: nada se borra solo. La PC lo llama cuando ya guardó en su carpeta del Server todos los archivos de un envío que mandó otro dispositivo (una sola vez por envío); el móvil lo lee para decir «Servidor + PC» o «Solo servidor».
+
+### Borrar un envío (sin RPC)
+1. `DELETE /storage/v1/object/chat-files` con `{"prefixes": ["<owner>/<conv>/<msg>/0_foto.jpg"]}`.
+2. `DELETE /rest/v1/messages?id=eq.<uuid>` (los adjuntos caen en cascada).
 
 ### Cuentas y música
 
@@ -60,9 +64,9 @@ Devuelve un arreglo de mensajes (como arriba, con `received_at`) **del más anti
 | `touch_presence` | con sesión | `{}` → nada. «Sigo aquí» (cada ~30 s) |
 | `list_presence` | solo administrador | `{}` → `[{"id", "username", "role", "verified", "last_seen", "online", "code_pending", "me"}]` |
 | `list_recipients` | solo admin | `{}` → `[{"id", "username", "role", "me"}]`, primero el propio (`me: true`, la PC lo muestra como «Yo») |
-| `add_music_track` | solo admin | `{"p_id", "p_title", "p_file_name", "p_storage_path", "p_mime_type", "p_size_bytes", "p_playlist", "p_recipient_id", "p_cover_url"}` → la fila de `music_tracks`. `p_recipient_id` vacío = quien llama. Repetir el mismo `p_id` no duplica. Error `file_missing` si el MP3 ya no está en Storage (la limpieza lo borró tras recibirse): hay que volver a subirlo. |
+| `add_music_track` | solo admin | `{"p_id", "p_title", "p_file_name", "p_storage_path", "p_mime_type", "p_size_bytes", "p_playlist", "p_recipient_id", "p_cover_url"}` → la fila de `music_tracks`. `p_recipient_id` vacío = quien llama. Repetir el mismo `p_id` no duplica. Error `file_missing` si el MP3 ya no está en Storage (se borró): hay que volver a subirlo. |
 | `list_music_tracks` | con sesión | `{"p_limit": 100}` → las canciones que **recibe** quien llama, de la más nueva a la más antigua; cada fila trae `received_at` (`null` hasta que se confirme) |
-| `confirm_track_received` | con sesión (el destinatario) | `{"p_id": "<uuid de la canción>"}` → la fila con `received_at` puesto. Es el botón «Recibido» de la app móvil: solo se llama cuando la canción ya está guardada en el teléfono. Solo el destinatario puede, sobre sus canciones; repetirlo no cambia la hora. Error `unknown_track` si no existe o no es suya. Nada se borra de Supabase mientras `received_at` sea `null`. |
+| `confirm_track_received` | con sesión (el destinatario) | `{"p_id": "<uuid de la canción>"}` → la fila con `received_at` puesto. Es el botón «Recibido» de la app móvil: solo se llama cuando la canción ya está guardada en el teléfono. Solo el destinatario puede, sobre sus canciones; repetirlo no cambia la hora. Error `unknown_track` si no existe o no es suya. Nada se borra solo. |
 
 **Ya no hay registro público** (`/auth/v1/signup` debe estar apagado en Supabase). Las cuentas las crea el administrador con la función `POST /functions/v1/admin-users` (cabecera `Authorization: Bearer <sesión del administrador>`) y `{"action": "create", "username", "password", "role": "intern" | "admin"}` → `{"id", "username", "role", "code"}` (el código de 6 dígitos sale una sola vez). Otras acciones: `set_role` (`user_id`, `role`), `regenerate_code` (`user_id`) → `{"code"}` y `remove` (`user_id`). Errores: `invalid_username`, `invalid_password`, `username_taken`, `not_admin` (403), `unauthorized` (401), `cannot_change_self`, `user_not_found`. Se entra con `POST /auth/v1/token?grant_type=password` y el correo `<nombre>@kyra.local`.
 

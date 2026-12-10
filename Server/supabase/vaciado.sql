@@ -11,7 +11,7 @@
 --
 -- ANTES de ejecutarlo (en este orden; ver MODELO.md, «Aplicar los cambios»):
 --   1. Haz el respaldo de los datos (la consulta de exportación de MODELO.md) y descarga los archivos que quieras guardar.
---   2. Despliega las funciones nuevas: cleanup-expired y admin-users (la versión anterior consulta tablas que aquí se borran).
+--   2. Despliega la función nueva admin-users (la versión anterior consulta tablas que aquí se borran).
 --   3. Instala la app nueva en el teléfono y abre la versión nueva de Kyora en la PC.
 --
 -- Los ARCHIVOS de Storage no se pueden borrar con SQL (Supabase lo bloquea y dejaría archivos huérfanos). Hazlo en el panel:

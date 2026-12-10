@@ -31,7 +31,8 @@ exception when duplicate_object then null; end $$;
 -- 2. Tablas
 -- ---------------------------------------------------------------------------------------------------------------------
 
--- Conversaciones (canales). Kyora crea una llamada "General" la primera vez (ensure_default_conversation).
+-- Conversaciones (canales). Kyora crea "General" (el Server) y "Claude" (los avisos de Claude Code) la primera vez
+-- que se piden (ensure_default_conversation).
 create table if not exists public.conversations (
   id          uuid        primary key default gen_random_uuid(),
   owner_id    uuid        not null default auth.uid() references auth.users (id) on delete cascade,
@@ -58,8 +59,8 @@ create table if not exists public.messages (
 );
 create index if not exists messages_conversation_sent_idx on public.messages (conversation_id, sent_at desc, id desc);
 create index if not exists messages_conversation_created_idx on public.messages (conversation_id, created_at);
--- Cuándo confirmó el dispositivo de destino que ya guardó el mensaje (confirm_messages_received). La limpieza automática
--- (Server/supabase/functions/cleanup-expired) borra el mensaje y sus archivos 24 horas después. Mientras sea null no se borra nada.
+-- Cuándo confirmó otro dispositivo que ya guardó el envío (confirm_messages_received). Es solo informativo: nada se borra
+-- solo; los archivos se quedan hasta que el dueño los borra.
 alter table public.messages add column if not exists received_at timestamptz;
 create index if not exists messages_received_idx on public.messages (received_at) where received_at is not null;
 
@@ -293,37 +294,54 @@ as $$
    where m.id = p_message_id;
 $$;
 
--- La conversación "General": la crea la primera vez y devuelve su id.
-create or replace function public.ensure_default_conversation()
+-- La conversación de tu cuenta por nombre ("General", la del Server, si no se dice; "Claude", la de los avisos de
+-- Claude Code): la crea la primera vez y devuelve su id. (Antes no tenía parámetro: esa versión se quita.)
+drop function if exists public.ensure_default_conversation();
+
+create or replace function public.ensure_default_conversation(p_name text default 'General')
 returns uuid
 language plpgsql security invoker set search_path = public
 as $$
 declare
-  v_id uuid;
+  v_name text := coalesce(nullif(btrim(p_name), ''), 'General');
+  v_id   uuid;
 begin
   if auth.uid() is null then
     raise exception 'not_authenticated' using errcode = '28000';
   end if;
-  select id into v_id from public.conversations where owner_id = auth.uid() order by created_at, id limit 1;
+  if length(v_name) > 40 then
+    raise exception 'conversation_name_too_long' using errcode = '22023';
+  end if;
+  select id into v_id from public.conversations where owner_id = auth.uid() and name = v_name;
+  if v_id is null and v_name = 'General' then   -- cuentas antiguas: la primera conversación es la del Server
+    select id into v_id from public.conversations where owner_id = auth.uid() order by created_at, id limit 1;
+  end if;
   if v_id is null then
-    insert into public.conversations (name) values ('General')
+    insert into public.conversations (name) values (v_name)
       on conflict (owner_id, name) do nothing
       returning id into v_id;
     if v_id is null then
-      select id into v_id from public.conversations where owner_id = auth.uid() order by created_at, id limit 1;
+      select id into v_id from public.conversations where owner_id = auth.uid() and name = v_name;
     end if;
   end if;
   return v_id;
 end;
 $$;
 
--- Envía un mensaje (texto y/o adjuntos ya subidos a Storage). Es atómico y se puede repetir con el mismo p_id sin duplicar:
--- el segundo intento devuelve el mensaje que ya existe. p_attachments es un arreglo JSON de
---   {"storage_path", "file_name", "mime_type", "size_bytes", "width", "height", "duration_ms", "thumb_path"}.
+-- ¿Es la conversación de los avisos de Claude Code?
+create or replace function public.is_claude_conversation(p_conversation_id uuid)
+returns boolean
+language sql stable security invoker set search_path = public
+as $$
+  select exists (select 1 from public.conversations c where c.id = p_conversation_id and c.name = 'Claude');
+$$;
+
+-- Registra un envío. En el Server son archivos ya subidos a Storage; en la conversación "Claude" también puede ser solo
+-- texto (p_body, hasta 4000 caracteres). Es atómico y se puede repetir con el mismo p_id sin duplicar.
 create or replace function public.send_message(
   p_id               uuid,
   p_conversation_id  uuid,
-  p_body             text        default null,
+  p_body             text        default null,   -- solo en la conversación "Claude"
   p_sent_at          timestamptz default now(),
   p_device           text        default 'unknown',
   p_attachments      jsonb       default '[]'::jsonb
@@ -333,8 +351,9 @@ language plpgsql security invoker set search_path = public
 as $$
 declare
   v_attachments jsonb := coalesce(p_attachments, '[]'::jsonb);
-  v_kind        public.message_kind := 'text';
+  v_kind        public.message_kind;
   v_mime        text;
+  v_body        text := null;
   v_rows        integer := 0;
 begin
   if auth.uid() is null then
@@ -343,12 +362,17 @@ begin
   if jsonb_typeof(v_attachments) <> 'array' then
     raise exception 'attachments_must_be_an_array' using errcode = '22023';
   end if;
-  if coalesce(length(btrim(p_body)), 0) = 0 and jsonb_array_length(v_attachments) = 0 then
-    raise exception 'empty_message' using errcode = '22023';
-  end if;
-
-  if jsonb_array_length(v_attachments) > 0 then   -- la clase del mensaje la da su primer adjunto
-    v_mime := lower(coalesce(v_attachments -> 0 ->> 'mime_type', ''));
+  if jsonb_array_length(v_attachments) = 0 then
+    if not public.is_claude_conversation(p_conversation_id) then
+      raise exception 'attachments_required' using errcode = '22023';
+    end if;
+    v_body := left(nullif(btrim(coalesce(p_body, '')), ''), 4000);
+    if v_body is null then
+      raise exception 'body_required' using errcode = '22023';
+    end if;
+    v_kind := 'text';
+  else
+    v_mime := lower(coalesce(v_attachments -> 0 ->> 'mime_type', ''));   -- la clase la da el primer archivo
     v_kind := case
                 when v_mime like 'image/%' then 'image'
                 when v_mime like 'audio/%' then 'audio'
@@ -359,7 +383,7 @@ begin
   end if;
 
   insert into public.messages (id, conversation_id, kind, body, status, sent_at, sender_device)
-  values (p_id, p_conversation_id, v_kind, nullif(btrim(p_body), ''), 'sent',
+  values (p_id, p_conversation_id, v_kind, v_body, 'sent',
           coalesce(p_sent_at, now()), coalesce(nullif(btrim(p_device), ''), 'unknown'))
   on conflict (id) do nothing;
   get diagnostics v_rows = row_count;
@@ -384,6 +408,23 @@ begin
   return public.message_json(p_id);
 end;
 $$;
+
+-- Tampoco se puede escribir texto saltándose la función, salvo en "Claude".
+create or replace function public.messages_no_text()
+returns trigger
+language plpgsql set search_path = public
+as $$
+begin
+  if (new.body is not null or new.kind = 'text') and not public.is_claude_conversation(new.conversation_id) then
+    raise exception 'text_not_allowed' using errcode = '22023';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists messages_no_text on public.messages;
+create trigger messages_no_text before insert or update of body, kind on public.messages
+  for each row execute function public.messages_no_text();
 
 -- El historial de una conversación, del más antiguo al más nuevo, con sus adjuntos.
 --   p_before: solo lo enviado antes de esa hora (para cargar más hacia atrás)
@@ -452,12 +493,14 @@ $$;
 revoke all on function public.confirm_messages_received(uuid[], text)                     from public, anon;
 grant execute on function public.confirm_messages_received(uuid[], text)                  to authenticated;
 revoke all on function public.message_json(uuid)                                          from public, anon;
-revoke all on function public.ensure_default_conversation()                               from public, anon;
+revoke all on function public.ensure_default_conversation(text)                           from public, anon;
+revoke all on function public.is_claude_conversation(uuid)                                from public, anon;
 revoke all on function public.send_message(uuid, uuid, text, timestamptz, text, jsonb)    from public, anon;
 revoke all on function public.list_messages(uuid, timestamptz, timestamptz, integer)      from public, anon;
 revoke all on function public.delete_message(uuid)                                        from public, anon;
 grant execute on function public.message_json(uuid)                                       to authenticated;
-grant execute on function public.ensure_default_conversation()                            to authenticated;
+grant execute on function public.ensure_default_conversation(text)                        to authenticated;
+grant execute on function public.is_claude_conversation(uuid)                             to authenticated;
 grant execute on function public.send_message(uuid, uuid, text, timestamptz, text, jsonb) to authenticated;
 grant execute on function public.list_messages(uuid, timestamptz, timestamptz, integer)   to authenticated;
 grant execute on function public.delete_message(uuid)                                    to authenticated;
@@ -555,7 +598,7 @@ begin
   if not exists (select 1 from public.profiles where id = v_recipient) then
     raise exception 'unknown_recipient' using errcode = '22023';
   end if;
-  -- El MP3 se sube una vez y la limpieza automática lo borra cuando todos lo confirmaron: no se registra una canción cuyo archivo ya no está.
+  -- El MP3 se sube una vez y lo comparten sus destinatarios: no se registra una canción cuyo archivo ya no está.
   if not exists (select 1 from storage.objects where bucket_id = 'chat-files' and name = p_storage_path) then
     raise exception 'file_missing' using errcode = '22023';
   end if;
@@ -912,5 +955,11 @@ $$;
 
 revoke all on function public.server_stats() from public, anon;
 grant execute on function public.server_stats() to authenticated;
+
+-- Nada se borra solo: si este proyecto tenía la limpieza automática programada, se quita.
+do $$ begin
+  perform cron.unschedule('kyora-cleanup-expired');
+exception when others then null;
+end $$;
 
 -- Fin. Ahora crea tu usuario en Authentication > Users (ver Server/supabase/README.md).

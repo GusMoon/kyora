@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="kyra_lock_service_label">Kyra: apagar la pantalla</string>
-    <string name="kyra_lock_service_description">Permite que Kyra apague la pantalla cuando tocas dos veces el fondo de Inicio. Kyra no lee lo que hay en la pantalla ni lo que escribes.</string>
-</resources>

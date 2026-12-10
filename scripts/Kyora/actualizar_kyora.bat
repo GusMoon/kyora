@@ -2,10 +2,11 @@
 rem Actualiza Kyora despues de reemplazar sus archivos: cierra Kyora, instala dependencias, pasa las pruebas y la vuelve a abrir.
 rem Si algo falla se detiene y NO abre una version rota.
 setlocal
-cd /d "%~dp0..\..\Platform\Kyora"
+cd /d "%~dp0..\..\Platform\Desktop"
 echo [1/4] Cerrando Kyora...
-".venv\Scripts\python.exe" -c "import win32gui,win32con;h=win32gui.FindWindow(None,'KyoraBar');h and win32gui.PostMessage(h,win32con.WM_CLOSE,0,0)"
-timeout /t 4 /nobreak >nul
+rem (igual que cerrar_kyora.bat: Kyora ya no tiene barra a la que pedirle que se cierre)
+powershell -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match '-m kyora' -and $_.ProcessId -ne $PID } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"
+timeout /t 2 /nobreak >nul
 ".venv\Scripts\python.exe" -m kyora --rescue
 echo [2/4] Instalando dependencias...
 ".venv\Scripts\python.exe" -m pip install -r requirements-dev.txt

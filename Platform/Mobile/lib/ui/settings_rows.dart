@@ -1,0 +1,437 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../data/background_playback.dart';
+import '../data/server_stats.dart';
+import '../data/contacts_source.dart';
+import '../state/contacts_controller.dart';
+import '../state/dock_controller.dart';
+import '../state/music_controller.dart';
+import '../state/server_controller.dart';
+import '../state/weather_controller.dart';
+import '../theme.dart';
+import 'widgets/pixel_glyph.dart';
+
+// Las filas de Configuración: lo que hay dentro de cada ficha del mosaico cuando se expande.
+
+/// «Usar Mobile como pantalla de inicio»: dice si ya lo es y, al tocar, pide a Android que lo sea (o abre la lista para cambiarlo).
+class LauncherRow extends StatelessWidget {
+  const LauncherRow({super.key, required this.dock});
+
+  final DockController dock;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return ListenableBuilder(
+      listenable: dock,
+      builder: (context, _) => SettingsRow(
+        key: const Key('settings-launcher'),
+        icon: dock.isLauncher ? Icons.check_circle_outline : Icons.home_outlined,
+        title: dock.isLauncher ? 'Mobile es tu pantalla de inicio' : 'Usar Mobile como pantalla de inicio',
+        subtitle: dock.isLauncher ? 'Toca para cambiarla por otra.' : 'Al abrir el teléfono o pulsar el botón de inicio saldrá Mobile.',
+        subtitleColor: dock.isLauncher ? c.accent : null,
+        trailing: LcdIcon(Icons.chevron_right, color: c.dim),
+        onTap: () => dock.chooseLauncher(),
+      ),
+    );
+  }
+}
+
+/// «Reproducir al entrar»: al abrir Music, si no suena nada, arranca el aleatorio entre todos los álbumes (y si estaba en pausa, sigue).
+class AutoShuffleRow extends StatelessWidget {
+  const AutoShuffleRow({super.key, required this.music});
+
+  final MusicController music;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return ListenableBuilder(
+      listenable: music,
+      builder: (context, _) {
+        final on = music.settings.autoShuffle;
+        return SettingsRow(
+          icon: Icons.shuffle_rounded,
+          title: 'Reproducir al entrar',
+          subtitle: on ? 'Al abrir Music suena el aleatorio entre todos los álbumes (o sigue lo que estaba en pausa).' : 'Al abrir Music no suena nada hasta que elijas.',
+          trailing: Switch(
+            key: const Key('settings-auto-shuffle'),
+            value: on,
+            activeThumbColor: c.onAccent,
+            activeTrackColor: c.accent,
+            onChanged: (value) => music.updateSettings(music.settings.copyWith(autoShuffle: value)),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// «Dos toques en un álbum»: en Music, tocar dos veces un álbum lo pone en aleatorio o en orden.
+class AlbumDoubleTapRow extends StatelessWidget {
+  const AlbumDoubleTapRow({super.key, required this.music});
+
+  final MusicController music;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return ListenableBuilder(
+      listenable: music,
+      builder: (context, _) {
+        final on = music.settings.albumShuffle;
+        return SettingsRow(
+          icon: Icons.touch_app_outlined,
+          title: 'Dos toques en un álbum: aleatorio',
+          subtitle: on ? 'Tocar dos veces un álbum lo pone en aleatorio.' : 'Tocar dos veces un álbum lo pone en orden, desde la primera canción.',
+          trailing: Switch(
+            key: const Key('settings-album-shuffle'),
+            value: on,
+            activeThumbColor: c.onAccent,
+            activeTrackColor: c.accent,
+            onChanged: (value) => music.updateSettings(music.settings.copyWith(albumShuffle: value)),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// El prefijo del país que Contactos pone a los números nacionales al abrir WhatsApp (52 = México).
+class CountryCodeRow extends StatefulWidget {
+  const CountryCodeRow({super.key, required this.contacts});
+
+  final ContactsController contacts;
+
+  @override
+  State<CountryCodeRow> createState() => _CountryCodeRowState();
+}
+
+class _CountryCodeRowState extends State<CountryCodeRow> {
+  late final TextEditingController _code = TextEditingController(text: widget.contacts.countryCode);
+  String? _error;
+
+  @override
+  void dispose() {
+    _code.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final digits = _code.text.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.isEmpty || digits.length > 4) {
+      setState(() => _error = 'Escribe el prefijo con cifras (de 1 a 4), por ejemplo 52.');
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    setState(() => _error = null);
+    _code.text = digits;
+    await widget.contacts.setCountryCode(digits);
+  }
+
+  Future<void> _reset() async {
+    _code.text = defaultCountryCode;
+    setState(() => _error = null);
+    await widget.contacts.setCountryCode(defaultCountryCode);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return SettingsRow(
+      key: const Key('settings-country-code'),
+      icon: Icons.public,
+      title: 'Prefijo del país',
+      subtitle: _error ?? 'Ahora: +${widget.contacts.countryCode}. Los números que ya empiezan con «+» no se tocan.',
+      subtitleColor: _error == null ? null : c.warn,
+      below: Column(
+        children: [
+          TextField(
+            key: const Key('settings-country-code-field'),
+            controller: _code,
+            keyboardType: TextInputType.number,
+            textInputAction: TextInputAction.done,
+            style: const TextStyle(fontSize: 16),
+            decoration: const InputDecoration(labelText: 'Prefijo', prefixText: '+', isDense: true),
+            onSubmitted: (_) => _save(),
+          ),
+          Wrap(
+            children: [
+              TextButton(key: const Key('settings-country-code-save'), onPressed: _save, child: Text('Guardar', style: TextStyle(color: c.accent))),
+              TextButton(key: const Key('settings-country-code-reset'), onPressed: _reset, child: Text('México (+52)', style: TextStyle(color: c.dim))),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Los límites del plan de Supabase con los que la Nube compara cuánto ocupa tu proyecto (base de datos y archivos, en MB). Por defecto los del
+/// plan gratuito (500 MB y 1 GB); se cambian si cambias de plan. Se guarda con «Guardar» o al enviar un campo.
+class ServerLimitsRow extends StatefulWidget {
+  const ServerLimitsRow({super.key, required this.controller});
+
+  final ServerController controller;
+
+  @override
+  State<ServerLimitsRow> createState() => _ServerLimitsRowState();
+}
+
+class _ServerLimitsRowState extends State<ServerLimitsRow> {
+  late final TextEditingController _db = TextEditingController(text: '${widget.controller.limits.dbMb}');
+  late final TextEditingController _files = TextEditingController(text: '${widget.controller.limits.filesMb}');
+  String? _error;
+
+  @override
+  void dispose() {
+    _db.dispose();
+    _files.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final db = int.tryParse(_db.text.trim());
+    final files = int.tryParse(_files.text.trim());
+    if (validMb(db, 0) == 0 || validMb(files, 0) == 0) {
+      setState(() => _error = 'Escribe un número entero de MB (de 1 a $maxLimitMb).');
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    setState(() => _error = null);
+    await widget.controller.setLimits(QuotaLimits(dbMb: db!, filesMb: files!));
+  }
+
+  Future<void> _reset() async {
+    _db.text = '$freeDbMb';
+    _files.text = '$freeFilesMb';
+    setState(() => _error = null);
+    await widget.controller.setLimits(const QuotaLimits());
+  }
+
+  Widget _field(String key, String label, TextEditingController controller) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: TextField(
+      key: Key(key),
+      controller: controller,
+      keyboardType: TextInputType.number,
+      textInputAction: TextInputAction.done,
+      style: const TextStyle(fontSize: 16),
+      decoration: InputDecoration(labelText: label, suffixText: 'MB', isDense: true),
+      onSubmitted: (_) => _save(),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return SettingsRow(
+      key: const Key('settings-limits'),
+      icon: Icons.storage_outlined,
+      title: 'Límites del plan',
+      subtitle: _error ?? 'La Nube avisa al llegar al 80 % de cada uno. Gratis: $freeDbMb MB de base de datos y $freeFilesMb MB de archivos.',
+      subtitleColor: _error == null ? null : c.warn,
+      below: Column(
+        children: [
+          _field('settings-limit-db', 'Base de datos', _db),
+          _field('settings-limit-files', 'Archivos (Storage)', _files),
+          Wrap(
+            children: [
+              TextButton(key: const Key('settings-limits-save'), onPressed: _save, child: Text('Guardar', style: TextStyle(color: c.accent))),
+              TextButton(key: const Key('settings-limits-reset'), onPressed: _reset, child: Text('Volver al plan gratuito', style: TextStyle(color: c.dim))),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Una fila de un grupo: un icono (o algo en su lugar), el título, una línea de explicación y, si hace falta, algo a la derecha.
+class SettingsRow extends StatelessWidget {
+  const SettingsRow({
+    super.key,
+    this.icon,
+    this.leading,
+    required this.title,
+    this.subtitle,
+    this.trailing,
+    this.onTap,
+    this.danger = false,
+    this.below,
+    this.subtitleColor,
+  });
+
+  final IconData? icon;
+  final Widget? leading;
+  final String title;
+  final String? subtitle;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+  final bool danger;
+
+  /// El color de la línea de explicación (por defecto, el atenuado).
+  final Color? subtitleColor;
+
+  /// Algo bajo el texto, a todo el ancho (los colores, por ejemplo).
+  final Widget? below;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final tint = danger ? c.warn : c.ink;
+    final content = Padding(
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              if (leading != null || icon != null) ...[leading ?? LcdIcon(icon!, color: danger ? c.warn : c.accent, size: 24), const SizedBox(width: 14)],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(fontFamily: bodyFont, color: tint, fontSize: 16, fontWeight: FontWeight.w600),
+                    ),
+                    if (subtitle != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(subtitle!, style: TextStyle(fontFamily: bodyFont, color: subtitleColor ?? c.dim, fontSize: 15, height: 1.3)),
+                      ),
+                  ],
+                ),
+              ),
+              ?trailing,
+            ],
+          ),
+          if (below != null) Padding(padding: const EdgeInsets.only(top: 12), child: below),
+        ],
+      ),
+    );
+    if (onTap == null) return content;
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(onTap: onTap, child: content),
+    );
+  }
+}
+
+/// La ciudad del clima: se escribe y se guarda al enviar; debajo dice si la encontró.
+class CityRow extends StatefulWidget {
+  const CityRow({super.key, required this.weather});
+
+  final WeatherController weather;
+
+  @override
+  State<CityRow> createState() => _CityRowState();
+}
+
+class _CityRowState extends State<CityRow> {
+  late final TextEditingController _text = TextEditingController(text: widget.weather.city ?? '');
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save(String value) async {
+    FocusScope.of(context).unfocus();
+    await widget.weather.setCity(value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return ListenableBuilder(
+      listenable: widget.weather,
+      builder: (context, _) {
+        final status = widget.weather.status;
+        final (String line, Color color) = switch (status) {
+          WeatherStatus.noCity => ('Escribe tu ciudad y pulsa enviar.', c.dim),
+          WeatherStatus.loading => ('Buscando…', c.dim),
+          WeatherStatus.ready => ('Encontrada: ${widget.weather.weather?.city ?? widget.weather.city}.', c.accent),
+          WeatherStatus.unknownCity => ('No encontré esa ciudad. Prueba con otro nombre.', c.warn),
+          WeatherStatus.offline => ('Sin conexión: se guardó la ciudad y el clima saldrá al volver internet.', c.dim),
+        };
+        return SettingsRow(
+          key: const Key('settings-city'),
+          icon: Icons.location_city_outlined,
+          title: 'Ciudad',
+          subtitle: line,
+          subtitleColor: color,
+          below: TextField(
+            key: const Key('settings-city-field'),
+            controller: _text,
+            textInputAction: TextInputAction.search,
+            textCapitalization: TextCapitalization.words,
+            style: const TextStyle(fontSize: 16),
+            decoration: const InputDecoration(hintText: 'Tu ciudad', isDense: true),
+            onSubmitted: _save,
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// «Música en segundo plano»: dice si Android puede detener la app al salir de ella (la optimización de batería) y deja quitar esa
+/// restricción. Sin esto, algunos teléfonos (Xiaomi, Samsung, Huawei…) cortan la música a los pocos minutos con la pantalla apagada.
+class BackgroundRow extends StatefulWidget {
+  const BackgroundRow({super.key, required this.background});
+
+  final BackgroundPlayback background;
+
+  @override
+  State<BackgroundRow> createState() => _BackgroundRowState();
+}
+
+class _BackgroundRowState extends State<BackgroundRow> with WidgetsBindingObserver {
+  bool? _free;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _check();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _check(); // al volver del aviso del sistema
+  }
+
+  Future<void> _check() async {
+    final free = await widget.background.batteryUnrestricted();
+    if (mounted) setState(() => _free = free);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final free = _free;
+    return SettingsRow(
+      key: const Key('settings-background'),
+      leading: LcdIcon(free == true ? Icons.battery_charging_full_rounded : Icons.battery_alert_rounded, color: free == true ? c.accent : c.warn, size: 24),
+      title: 'Música en segundo plano',
+      subtitle: free == null
+          ? 'Comprobando…'
+          : free
+          ? 'Sin restricciones de batería: la música sigue sonando con la app en segundo plano.'
+          : 'Android puede detener la música al salir de la app. Toca para quitar la restricción.',
+      trailing: free == true ? null : LcdIcon(Icons.chevron_right, color: c.dim),
+      onTap: free == true ? null : () async => widget.background.requestBatteryExemption(),
+    );
+  }
+}

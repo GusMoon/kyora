@@ -9,7 +9,7 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $raiz = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent  # Scripts\Kyora -> raiz del repositorio
-$codigo = Join-Path $raiz 'Platform\Kyora'
+$codigo = Join-Path $raiz 'Platform\Desktop'
 $pythonw = Join-Path $codigo '.venv\Scripts\pythonw.exe'
 $usuario = "$env:USERDOMAIN\$env:USERNAME"
 $atajoViejo = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Startup\Kyora.lnk'

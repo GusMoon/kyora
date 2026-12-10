@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lo que Kyora puede pasar a otra app desde Server › Local: el almacenamiento y las tarjetas (por su ruta). -->
+<paths>
+    <external-path name="storage" path="."/>
+    <root-path name="root" path="."/>
+</paths>
