@@ -1,8 +1,8 @@
 import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/ui/mobile_shell.dart';
-import 'package:kyora_mobile/ui/widgets/pixel_glyph.dart';
+import 'package:kyora_mobile/KYORA/ui/mobile_shell.dart';
+import 'package:kyora_mobile/KYORA/ui/widgets/pixel_glyph.dart';
 
 /// La pantalla de pruebas en horizontal, del tamaño de un teléfono de verdad (2400 × 1080 a 2,75): 873 × 393 lógicos.
 void useLandscape(WidgetTester tester, {Size size = const Size(873, 393)}) {

@@ -7,10 +7,10 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/data/chat_backend.dart';
-import 'package:kyora_mobile/data/chat_repository.dart';
-import 'package:kyora_mobile/models/message.dart';
-import 'package:kyora_mobile/util/format.dart';
+import 'package:kyora_mobile/KYORA/data/chat_backend.dart';
+import 'package:kyora_mobile/KYORA/data/chat_repository.dart';
+import 'package:kyora_mobile/KYORA/models/message.dart';
+import 'package:kyora_mobile/KYORA/util/format.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 

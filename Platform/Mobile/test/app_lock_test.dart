@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/data/app_lock_store.dart';
-import 'package:kyora_mobile/state/app_lock_controller.dart';
-import 'package:kyora_mobile/theme.dart';
-import 'package:kyora_mobile/ui/lock/app_lock_settings.dart';
-import 'package:kyora_mobile/ui/lock/lock_screen.dart';
+import 'package:kyora_mobile/KYORA/data/app_lock_store.dart';
+import 'package:kyora_mobile/KYORA/state/app_lock_controller.dart';
+import 'package:kyora_mobile/KYORA/theme.dart';
+import 'package:kyora_mobile/KYORA/ui/lock/app_lock_settings.dart';
+import 'package:kyora_mobile/KYORA/ui/lock/lock_screen.dart';
 
 import 'sections.dart';
 

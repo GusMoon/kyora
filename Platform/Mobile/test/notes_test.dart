@@ -4,12 +4,12 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/data/note_store.dart';
-import 'package:kyora_mobile/data/speech_input.dart';
-import 'package:kyora_mobile/models/note.dart';
-import 'package:kyora_mobile/state/notes_controller.dart';
-import 'package:kyora_mobile/theme.dart';
-import 'package:kyora_mobile/ui/notes/notes_section.dart';
+import 'package:kyora_mobile/KYORA/data/note_store.dart';
+import 'package:kyora_mobile/KYORA/data/speech_input.dart';
+import 'package:kyora_mobile/KYORA/models/note.dart';
+import 'package:kyora_mobile/KYORA/state/notes_controller.dart';
+import 'package:kyora_mobile/KYORA/theme.dart';
+import 'package:kyora_mobile/KYORA/ui/notes/notes_section.dart';
 
 import 'sections.dart';
 

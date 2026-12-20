@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/data/gesture_settings.dart';
-import 'package:kyora_mobile/theme.dart';
-import 'package:kyora_mobile/ui/config/gestures_panel.dart';
-import 'package:kyora_mobile/ui/widgets/two_finger_sweep.dart';
+import 'package:kyora_mobile/KYORA/data/gesture_settings.dart';
+import 'package:kyora_mobile/KYORA/theme.dart';
+import 'package:kyora_mobile/KYORA/ui/config/gestures_panel.dart';
+import 'package:kyora_mobile/KYORA/ui/widgets/two_finger_sweep.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {

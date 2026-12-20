@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { describe, it } from "node:test";
-import { emailFor, hashCode, newCode, normalizeUsername, parseRole, validPassword } from "./rules.ts";
+import { emailFor, hashCode, newCode, normalizeEmail, normalizeUsername, parseRole, validPassword } from "./rules.ts";
 
 describe("nombre de usuario", () => {
   it("acepta minúsculas, números, punto, guion y guion bajo, y pasa a minúsculas", () => {
@@ -44,5 +44,14 @@ describe("código de 6 dígitos", () => {
     const expected = createHash("sha256").update("123456" + id, "utf8").digest("hex");
     assert.equal(await hashCode("123456", id), expected);
     assert.notEqual(await hashCode("123457", id), expected);
+  });
+});
+
+describe("correo escrito a mano", () => {
+  it("se pasa a minúsculas y lo que no es un correo se rechaza", () => {
+    assert.equal(normalizeEmail("  Tia.Ana@Correo.COM "), "tia.ana@correo.com");
+    assert.equal(normalizeEmail("ana"), null);
+    assert.equal(normalizeEmail("ana@correo"), null);
+    assert.equal(normalizeEmail("a b@correo.com"), null);
   });
 });

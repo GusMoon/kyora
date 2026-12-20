@@ -2,11 +2,11 @@ import 'dart:ui';
 
 import 'package:flutter/animation.dart' show AnimationController;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/data/cloud_files.dart';
-import 'package:kyora_mobile/ui/holo/holo3d.dart';
-import 'package:kyora_mobile/ui/holo/model_parts.dart';
-import 'package:kyora_mobile/ui/server/server_model.dart';
-import 'package:kyora_mobile/ui/server/server_section.dart';
+import 'package:kyora_mobile/KYORA/data/cloud_files.dart';
+import 'package:kyora_mobile/KYORA/ui/holo/holo3d.dart';
+import 'package:kyora_mobile/KYORA/ui/holo/model_parts.dart';
+import 'package:kyora_mobile/KYORA/ui/server/server_model.dart';
+import 'package:kyora_mobile/KYORA/ui/server/server_section.dart';
 
 void main() {
   for (final (size, labels) in const [(Size(520, 260), true), (Size(190, 150), false)]) {

@@ -1,0 +1,118 @@
+/// Arranque de **HERA**, la app de Kyora para la familia y los amigos (flavor `hera`). Aquí se arma con qué habla de verdad:
+///
+/// `flutter run --flavor hera -t lib/HERA/main.dart --dart-define-from-file=env.json`
+library;
+
+import 'package:audio_session/audio_session.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:just_audio_background/just_audio_background.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../KYORA/config.dart';
+import '../KYORA/data/app_lock_store.dart';
+import '../KYORA/data/background_playback.dart';
+import '../KYORA/data/chat_repository.dart';
+import '../KYORA/data/duration_cache.dart';
+import '../KYORA/data/hera_chat.dart';
+import '../KYORA/data/installed_apps.dart';
+import '../KYORA/data/just_audio_engine.dart';
+import '../KYORA/data/local_notifier.dart';
+import '../KYORA/data/location_sharing.dart';
+import '../KYORA/data/music_store.dart';
+import '../KYORA/data/system_info.dart';
+import '../KYORA/data/tv/tv_discovery.dart';
+import '../KYORA/data/tv/tv_network.dart';
+import '../KYORA/data/tv/tv_store.dart';
+import '../KYORA/data/tv/wake_on_lan.dart';
+import '../KYORA/data/vault_source.dart';
+import '../KYORA/state/claude_controller.dart' show AndroidListenService;
+import '../KYORA/state/tv_directory.dart';
+import 'app.dart';
+import 'data/location.dart';
+import 'data/store.dart';
+import 'state/hera_state.dart';
+import 'theme/theme.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  SystemChrome.setSystemUIOverlayStyle(heraOverlay);
+
+  if (!AppConfig.isConfigured) {
+    runApp(const _Broken('Falta la configuración: compila HERA con scripts/Mobile/compilar_hera.bat (usa env.json).'));
+    return;
+  }
+
+  try {
+    runApp(HeraApp(services: await _services()));
+  } on Object catch (e) {
+    runApp(_Broken('No se pudo arrancar HERA.\n\n$e'));
+  }
+}
+
+Future<HeraServices> _services() async {
+  await Supabase.initialize(url: AppConfig.supabaseUrl, publishableKey: AppConfig.supabaseAnonKey);
+  final client = Supabase.instance.client;
+
+  final session = await AudioSession.instance;
+  await session.configure(const AudioSessionConfiguration.music());
+  await JustAudioBackground.init(
+    androidNotificationChannelId: 'com.kyora.hera.audio',
+    androidNotificationChannelName: 'Música de HERA',
+    androidNotificationIcon: 'drawable/ic_hera_foreground',
+    androidNotificationOngoing: false,
+    androidStopForegroundOnPause: false,
+  );
+
+  final repository = ChatRepository(client);
+  final notifier = AndroidLocalNotifier();
+  const network = ChannelTvNetwork();
+
+  return HeraServices(
+    account: repository,
+    chat: SupabaseHeraChat(client),
+    music: repository,
+    musicStore: await PrefsMusicStore.open(),
+    saver: AndroidTrackSaver(),
+    engine: JustAudioEngine.new,
+    background: AndroidBackgroundPlayback(),
+    durations: await PrefsDurationCache.open(),
+    store: await PrefsHeraStore.open(),
+    vault: AndroidVaultSource(),
+    system: AndroidSystemInfo(),
+    apps: AndroidInstalledApps(),
+    lockStore: await PrefsAppLockStore.open(),
+    notifier: notifier,
+    alarms: notifier,
+    listen: AndroidListenService(),
+    tvDirectory: TvDirectory(
+      discovery: CombinedTvDiscovery([SsdpTvDiscovery(network: network), MdnsTvDiscovery(network: network)]),
+      store: await PrefsTvStore.open(),
+    ),
+    tvWaker: UdpWaker(broadcast: network.broadcast),
+    locationDevice: const AndroidLocationDevice(url: AppConfig.supabaseUrl, apiKey: AppConfig.supabaseAnonKey),
+    locationBackend: SupabaseLocationSharing(client),
+    downloadDir: () async => '${(await getApplicationSupportDirectory()).path}/chat',
+    cacheDir: () async => (await getTemporaryDirectory()).path,
+  );
+}
+
+/// Cuando falta la configuración o algo no arranca: se dice qué pasa en vez de quedarse en blanco.
+class _Broken extends StatelessWidget {
+  const _Broken(this.message);
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    theme: heraTheme(),
+    home: Scaffold(
+      body: Center(
+        child: Padding(padding: const EdgeInsets.all(28), child: Text(message, textAlign: TextAlign.center, style: hBody(14))),
+      ),
+    ),
+  );
+}

@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/data/chat_backend.dart';
-import 'package:kyora_mobile/data/claude_model_store.dart';
-import 'package:kyora_mobile/data/speech_input.dart';
-import 'package:kyora_mobile/models/bridge.dart';
-import 'package:kyora_mobile/state/bridge_controller.dart';
-import 'package:kyora_mobile/state/claude_controller.dart';
-import 'package:kyora_mobile/theme.dart';
-import 'package:kyora_mobile/ui/chat/chat_section.dart';
-import 'package:kyora_mobile/ui/holo/holo_menu.dart';
+import 'package:kyora_mobile/KYORA/data/chat_backend.dart';
+import 'package:kyora_mobile/KYORA/data/claude_model_store.dart';
+import 'package:kyora_mobile/KYORA/data/speech_input.dart';
+import 'package:kyora_mobile/KYORA/models/bridge.dart';
+import 'package:kyora_mobile/KYORA/state/bridge_controller.dart';
+import 'package:kyora_mobile/KYORA/state/claude_controller.dart';
+import 'package:kyora_mobile/KYORA/theme.dart';
+import 'package:kyora_mobile/KYORA/ui/chat/chat_section.dart';
+import 'package:kyora_mobile/KYORA/ui/holo/holo_menu.dart';
 
 import 'fake_backend.dart';
 import 'fake_bridge.dart';

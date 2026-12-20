@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:kyora_mobile/data/audio_engine.dart';
-import 'package:kyora_mobile/data/audio_levels.dart';
+import 'package:kyora_mobile/KYORA/data/audio_engine.dart';
+import 'package:kyora_mobile/KYORA/data/audio_levels.dart';
 
 /// La fuerza del sonido de mentira: las pruebas dicen cuánto suena.
 class FakeLevels implements AudioLevels {

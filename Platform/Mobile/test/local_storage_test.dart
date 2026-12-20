@@ -1,9 +1,9 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/data/fs_vault.dart';
-import 'package:kyora_mobile/data/vault_source.dart';
-import 'package:kyora_mobile/state/vault_controller.dart';
+import 'package:kyora_mobile/KYORA/data/fs_vault.dart';
+import 'package:kyora_mobile/KYORA/data/vault_source.dart';
+import 'package:kyora_mobile/KYORA/state/vault_controller.dart';
 
 void main() {
   group('las carpetas por su ruta', () {

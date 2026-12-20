@@ -6,9 +6,9 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/data/chat_backend.dart';
-import 'package:kyora_mobile/data/chat_repository.dart';
-import 'package:kyora_mobile/models/profile.dart';
+import 'package:kyora_mobile/KYORA/data/chat_backend.dart';
+import 'package:kyora_mobile/KYORA/data/chat_repository.dart';
+import 'package:kyora_mobile/KYORA/models/profile.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 Map<String, String> readEnv() {

@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/data/audio_engine.dart';
-import 'package:kyora_mobile/data/chat_backend.dart';
-import 'package:kyora_mobile/models/track.dart';
-import 'package:kyora_mobile/state/player_controller.dart';
-import 'package:kyora_mobile/util/format.dart';
+import 'package:kyora_mobile/KYORA/data/audio_engine.dart';
+import 'package:kyora_mobile/KYORA/data/chat_backend.dart';
+import 'package:kyora_mobile/KYORA/models/track.dart';
+import 'package:kyora_mobile/KYORA/state/player_controller.dart';
+import 'package:kyora_mobile/KYORA/util/format.dart';
 
 import 'fake_engine.dart';
 import 'music_test.dart' show FakeMusicBackend;

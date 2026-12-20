@@ -5,15 +5,15 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/data/audio_engine.dart';
-import 'package:kyora_mobile/data/background_playback.dart';
-import 'package:kyora_mobile/data/just_audio_engine.dart';
-import 'package:kyora_mobile/models/profile.dart';
-import 'package:kyora_mobile/state/music_controller.dart';
-import 'package:kyora_mobile/state/player_controller.dart';
-import 'package:kyora_mobile/theme.dart';
-import 'package:kyora_mobile/ui/auth_gate.dart';
-import 'package:kyora_mobile/ui/config/config_section.dart';
+import 'package:kyora_mobile/KYORA/data/audio_engine.dart';
+import 'package:kyora_mobile/KYORA/data/background_playback.dart';
+import 'package:kyora_mobile/KYORA/data/just_audio_engine.dart';
+import 'package:kyora_mobile/KYORA/models/profile.dart';
+import 'package:kyora_mobile/KYORA/state/music_controller.dart';
+import 'package:kyora_mobile/KYORA/state/player_controller.dart';
+import 'package:kyora_mobile/KYORA/theme.dart';
+import 'package:kyora_mobile/KYORA/ui/auth_gate.dart';
+import 'package:kyora_mobile/KYORA/ui/config/config_section.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'auth_gate_test.dart' show FakeAccount, MemoryRoleCache;
@@ -352,7 +352,7 @@ void notificationTests() {
     });
 
     test('main usa ese icono, y el servicio sigue en primer plano también en pausa', () {
-      final main = File('lib/main.dart').readAsStringSync();
+      final main = File('lib/KYORA/main.dart').readAsStringSync();
       expect(main, contains("androidNotificationIcon: 'drawable/ic_mobile_notification'"));
       expect(main, contains('androidStopForegroundOnPause: false'));
     });

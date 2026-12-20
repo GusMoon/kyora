@@ -3,14 +3,14 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/data/tv/lg_pairing.dart';
-import 'package:kyora_mobile/data/tv/lg_webos_driver.dart';
-import 'package:kyora_mobile/data/tv/tv_device.dart';
-import 'package:kyora_mobile/data/tv/tv_discovery.dart';
-import 'package:kyora_mobile/data/tv/tv_store.dart';
-import 'package:kyora_mobile/data/tv/wake_on_lan.dart';
-import 'package:kyora_mobile/state/tv_controller.dart';
-import 'package:kyora_mobile/state/tv_directory.dart';
+import 'package:kyora_mobile/KYORA/data/tv/lg_pairing.dart';
+import 'package:kyora_mobile/KYORA/data/tv/lg_webos_driver.dart';
+import 'package:kyora_mobile/KYORA/data/tv/tv_device.dart';
+import 'package:kyora_mobile/KYORA/data/tv/tv_discovery.dart';
+import 'package:kyora_mobile/KYORA/data/tv/tv_store.dart';
+import 'package:kyora_mobile/KYORA/data/tv/wake_on_lan.dart';
+import 'package:kyora_mobile/KYORA/state/tv_controller.dart';
+import 'package:kyora_mobile/KYORA/state/tv_directory.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fake_tv.dart';

@@ -23,6 +23,7 @@ Versión del 28/11/2026. Describe lo que crea [`schema.sql`](schema.sql) despué
 | `vaciado.sql` | Borra lo que se dejó de usar. **Destructivo.** | Una sola vez, en una base ya existente. |
 | `server.sql` | Server solo de archivos y sin borrado automático. No borra datos. | Una vez, en una base ya existente. |
 | `claude.sql` | La conversación por nombre y el texto solo en «Claude» (avisos de Claude Code). No borra datos. | Una vez, en una base ya existente, después de `server.sql`. |
+| `hera.sql` | HERA: chat familiar, contraseñas guardadas y ubicación. No borra datos. | Una vez, en una base ya existente. |
 | `functions/` | Código de las Edge Functions. | Se despliegan. |
 | `endpoints.md` | Ejemplos de las peticiones HTTP. | Referencia. |
 | `README.md` | Puesta en marcha. | Referencia. |
@@ -227,6 +228,18 @@ Una fila por canción y destinatario; el MP3 se sube una sola vez. Índices por 
 
 Cifrado en el teléfono con PBKDF2-SHA-256 y AES-GCM. **Sin la contraseña maestra no hay recuperación.**
 
+### 6.9 `hera_messages` — el chat familiar (`hera.sql`)
+
+`id` (PK), `member_id` (el familiar dueño del hilo), `sender_id` (quien escribe), `body` (≤ 4000), `file_path`, `file_name`, `mime_type`, `size_bytes`, `created_at`, `read_at`. Índice por `(member_id, created_at)`. Cada quien lee y escribe en su hilo y el administrador en todos; solo borra quien envió; nadie modifica (leído se marca con `hera_mark_read(p_member)`). `hera_threads()` da la lista de conversaciones. Los archivos van al bucket privado `hera-files` (25 MB), en una carpeta por hilo.
+
+### 6.10 `account_passwords` — contraseñas a la vista del administrador (`hera.sql`)
+
+`user_id` (PK), `password` (**legible**), `updated_at`. Sin permisos para nadie: solo se llega con `admin_set_password(p_user, p_password)` (cambia la contraseña en Auth y guarda la copia; no vale para la propia) y `admin_credentials()` (correo y contraseña de cada cuenta; vacío si no eres administrador). Se borra con la cuenta.
+
+### 6.11 `locations` y `location_tokens` — ubicación en tiempo real (`hera.sql`)
+
+`locations`: una fila por persona con la **última** posición (`sharing`, `lat`, `lng`, `accuracy`, `battery`, `recorded_at`, `updated_at`), sin historial; la leen su dueño y el administrador, y está en Realtime. `location_tokens`: la huella de la clave con la que escribe el teléfono, sin permisos para nadie. `location_start()` (con sesión) da la clave; `location_report(...)` y `location_off(p_token)` las usa el servicio de Android **sin sesión**; `location_stop()` borra la posición y anula la clave.
+
 ## 7. Funciones SQL
 
 Se llaman con `POST /rest/v1/rpc/<nombre>`. *Invoker*: se ejecuta con los permisos de quien llama (manda la RLS). *Definer*: con los del dueño, y comprueba dentro quién llama.
@@ -308,12 +321,12 @@ Privado, 50 MB por archivo. La primera carpeta de la ruta es el id del dueño.
 
 | `action` | Cuerpo | Respuesta |
 |---|---|---|
-| `create` | `username`, `password`, `role` | `{id, username, role, code}`; el código se enseña **una vez** |
+| `create` | `username`, `password`, `role`, `email?` | `{id, username, email, role, code}`; el código se enseña **una vez** |
 | `set_role` | `user_id`, `role` | `{ok: true}` |
 | `regenerate_code` | `user_id` | `{code}`; la cuenta vuelve a quedar sin verificar |
 | `remove` | `user_id` | `{ok: true}` |
 
-Reglas (`rules.ts`, probadas con `node --test Server/supabase/functions/admin-users/rules.test.ts`): nombre de 3–24 caracteres en minúsculas, contraseña de 6–72, código de 6 dígitos sin sesgo, hash `sha256(código + id)`, caducidad de 72 h. Errores: `unauthorized`, `not_admin`, `bad_request`, `unknown_action`, `invalid_username`, `invalid_password`, `invalid_role`, `username_taken`, `create_failed`, `cannot_change_self`, `user_not_found`, `server_error`.
+Reglas (`rules.ts`, probadas con `node --test Server/supabase/functions/admin-users/rules.test.ts`): nombre de 3–24 caracteres en minúsculas, contraseña de 6–72, código de 6 dígitos sin sesgo, hash `sha256(código + id)`, caducidad de 72 h. Errores: `unauthorized`, `not_admin`, `bad_request`, `unknown_action`, `invalid_username`, `invalid_password`, `invalid_role`, `invalid_email`, `email_taken`, `username_taken`, `create_failed`, `cannot_change_self`, `user_not_found`, `server_error`.
 
 ### 11.2 Borrado
 
@@ -324,7 +337,6 @@ No hay limpieza automática (se retiró `cleanup-expired` el 29/11/2026). Las ap
 | Problema | Efecto | Arreglo posible |
 |---|---|---|
 | `claim_account` aumenta `code_attempts` y después lanza el error, lo que deshace el aumento. Comprobado en un Postgres de prueba. | El bloqueo tras 5 fallos nunca actúa. Para probar códigos hace falta antes la contraseña de la cuenta. | Devolver `false` en vez de lanzar, o registrar el intento aparte. |
-| Ninguna app tiene ya pantalla para canjear el código. | Las cuentas nuevas quedan sin verificar. | Añadir el campo en el acceso, o retirar el paso del código. |
 | `username_available` responde sin sesión. | Permite averiguar qué nombres existen. El registro público está apagado, así que ya no hace falta. | Quitar el permiso a `anon`. |
 | `server_stats` la puede llamar cualquier cuenta. | Un visitante ve tamaños y nombres de tablas. | Exigir `is_admin()`. |
 | Las tablas del chat, música y comandos dependen de los permisos por defecto de Supabase (no hay `grant` explícito). | En un proyecto nuevo con otra configuración podrían no verse desde la API. | Añadir los `grant`. |

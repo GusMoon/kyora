@@ -3,17 +3,17 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/data/cloud_files.dart';
-import 'package:kyora_mobile/data/server_stats.dart';
-import 'package:kyora_mobile/data/vault_source.dart';
-import 'package:kyora_mobile/state/chat_controller.dart';
-import 'package:kyora_mobile/state/cloud_controller.dart';
-import 'package:kyora_mobile/state/server_controller.dart';
-import 'package:kyora_mobile/state/vault_controller.dart';
-import 'package:kyora_mobile/theme.dart';
-import 'package:kyora_mobile/ui/server/file_navigator.dart';
-import 'package:kyora_mobile/ui/server/file_stage.dart';
-import 'package:kyora_mobile/ui/server/server_section.dart';
+import 'package:kyora_mobile/KYORA/data/cloud_files.dart';
+import 'package:kyora_mobile/KYORA/data/server_stats.dart';
+import 'package:kyora_mobile/KYORA/data/vault_source.dart';
+import 'package:kyora_mobile/KYORA/state/chat_controller.dart';
+import 'package:kyora_mobile/KYORA/state/cloud_controller.dart';
+import 'package:kyora_mobile/KYORA/state/server_controller.dart';
+import 'package:kyora_mobile/KYORA/state/vault_controller.dart';
+import 'package:kyora_mobile/KYORA/theme.dart';
+import 'package:kyora_mobile/KYORA/ui/server/file_navigator.dart';
+import 'package:kyora_mobile/KYORA/ui/server/file_stage.dart';
+import 'package:kyora_mobile/KYORA/ui/server/server_section.dart';
 
 import 'auth_gate_test.dart' show FakeAccount;
 import 'fake_backend.dart';

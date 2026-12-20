@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/data/agenda_store.dart';
-import 'package:kyora_mobile/data/alarm_scheduler.dart';
-import 'package:kyora_mobile/data/calendar_list_store.dart';
-import 'package:kyora_mobile/models/agenda.dart';
-import 'package:kyora_mobile/state/agenda_controller.dart';
-import 'package:kyora_mobile/state/calendar_list_controller.dart';
-import 'package:kyora_mobile/state/event_controller.dart';
-import 'package:kyora_mobile/data/event_store.dart';
-import 'package:kyora_mobile/theme.dart';
-import 'package:kyora_mobile/ui/calendar/agenda_panes.dart';
-import 'package:kyora_mobile/ui/calendar/calendar_section.dart';
+import 'package:kyora_mobile/KYORA/data/agenda_store.dart';
+import 'package:kyora_mobile/KYORA/data/alarm_scheduler.dart';
+import 'package:kyora_mobile/KYORA/data/calendar_list_store.dart';
+import 'package:kyora_mobile/KYORA/models/agenda.dart';
+import 'package:kyora_mobile/KYORA/state/agenda_controller.dart';
+import 'package:kyora_mobile/KYORA/state/calendar_list_controller.dart';
+import 'package:kyora_mobile/KYORA/state/event_controller.dart';
+import 'package:kyora_mobile/KYORA/data/event_store.dart';
+import 'package:kyora_mobile/KYORA/theme.dart';
+import 'package:kyora_mobile/KYORA/ui/calendar/agenda_panes.dart';
+import 'package:kyora_mobile/KYORA/ui/calendar/calendar_section.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'sections.dart';

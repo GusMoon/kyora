@@ -1,9 +1,9 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/data/chat_backend.dart';
-import 'package:kyora_mobile/models/message.dart';
-import 'package:kyora_mobile/state/chat_controller.dart';
+import 'package:kyora_mobile/KYORA/data/chat_backend.dart';
+import 'package:kyora_mobile/KYORA/models/message.dart';
+import 'package:kyora_mobile/KYORA/state/chat_controller.dart';
 
 import 'fake_backend.dart';
 

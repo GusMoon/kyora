@@ -1,12 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/data/chat_backend.dart';
-import 'package:kyora_mobile/data/chat_repository.dart' show explainPostgrest;
-import 'package:kyora_mobile/data/cloud_files.dart';
-import 'package:kyora_mobile/data/server_stats.dart';
-import 'package:kyora_mobile/state/cloud_controller.dart';
-import 'package:kyora_mobile/state/server_controller.dart';
+import 'package:kyora_mobile/KYORA/data/chat_backend.dart';
+import 'package:kyora_mobile/KYORA/data/chat_repository.dart' show explainPostgrest;
+import 'package:kyora_mobile/KYORA/data/cloud_files.dart';
+import 'package:kyora_mobile/KYORA/data/server_stats.dart';
+import 'package:kyora_mobile/KYORA/state/cloud_controller.dart';
+import 'package:kyora_mobile/KYORA/state/server_controller.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 

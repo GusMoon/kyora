@@ -13,9 +13,48 @@ El modelo completo (tablas, funciones, permisos y Storage) está en **[`MODELO.m
 | `claude.sql` | En una base ya existente, después de `server.sql`: los **avisos de Claude Code** (texto solo en la conversación «Claude»). No borra datos. |
 | `puente.sql` | En una base ya existente: el **puente PC ↔ móvil** con Claude Code (presencia por dispositivo, sesiones, prompts, permisos, el interruptor «Control móvil» y, para la sección Claude, los proyectos abiertos (un chat por proyecto), los chats nuevos con modelo y las órdenes del móvil a la PC). No borra datos. |
 | `calendar.sql` | En una base ya existente: el **calendario** de Kyora Mobile (tabla `events`). No borra datos. |
+| `hera.sql` | Lo de **HERA**: el chat familiar (cada quien ve solo su hilo), las **contraseñas guardadas** para verlas en el panel y la **ubicación en tiempo real** de quien la acepta. No borra datos ni toca el chat de Kyora. |
 | `functions/admin-users/` | Alta y gestión de cuentas. |
 | `endpoints.md` | Los endpoints que usan las apps, con ejemplos. |
 | `.env` | Tus credenciales. Lo rellenas tú. No se sube a git. |
+
+## Desplegar la función `admin-users` (cómo repetirlo)
+
+La función crea las cuentas con correo propio y guarda las contraseñas. Hay que volver a desplegarla cada vez que cambie `functions/admin-users/`. No hace falta Docker ni instalar nada global: se usa `npx`, que viene con Node.js.
+
+**Requisitos (una vez):** Node.js LTS (comprueba con `node -v`) y el *Reference ID* de tu proyecto (Supabase → Project Settings → General; es la parte `XXXX` de `https://XXXX.supabase.co`).
+
+**Pasos, en PowerShell:**
+
+1. Entrar en tu cuenta (abre el navegador para autorizar):
+   ```
+   npx supabase login
+   ```
+2. Vincular la carpeta con tu proyecto (te pide la contraseña de la base de datos):
+   ```
+   cd c:\repositories\kyora\Server
+   npx supabase link --project-ref XXXX
+   ```
+   Si dice que no encuentra `config.toml`, ejecuta una sola vez `npx supabase init` desde `Server` (si pregunta por la configuración de VS Code, responde que no). Solo crea `supabase/config.toml`; no toca `functions/` ni los `.sql`. Luego repite el `link`.
+3. Desplegar:
+   ```
+   npx supabase functions deploy admin-users
+   ```
+4. Comprobar: en Supabase → **Edge Functions**, `admin-users` aparece activa. En Kyora, al crear una cuenta con un correo propio ya no sale el aviso de «hay que volver a desplegar admin-users».
+
+**Si algo falla:**
+- `npx` no se reconoce → instala Node.js LTS y abre una terminal nueva.
+- «Access token not provided» o caducó → vuelve al paso 1.
+- Pide la contraseña y no la tienes → Project Settings → Database → *Reset database password*, y úsala en el `link`. No borra datos.
+- El despliegue sale bien pero Kyora sigue avisando → instala la `KyoraMobile.apk` nueva y revisa que `functions/admin-users/index.ts` tenga el campo `email`.
+
+Los secretos (`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`) los pone Supabase; no van en ningún archivo tuyo. La carpeta `.temp/` que crea la CLI está en `.gitignore`.
+
+## HERA: chat, contraseñas y ubicación (20/12/2026): haz esto en tu proyecto
+
+1. **SQL Editor** → pega todo `hera.sql` → **Run**. Se puede ejecutar varias veces (si ya ejecutaste la versión anterior, vuelve a hacerlo).
+2. Despliega `admin-users` (sección de arriba).
+3. Instala la Kyora Mobile nueva (sección **Familia** y Config › Usuarios) y pasa `HeraMobile.apk` a tu familia, con una cuenta de visitante para cada quien.
 
 ## Cambios del Server (29/11/2026): haz esto en tu proyecto
 
@@ -56,11 +95,11 @@ Se retiraron las tareas, hábitos, calendario, finanzas, mejoras, el chat famili
 4. En *Authentication → Sign In / Providers* desactiva **Allow new users to sign up**. Si no, cualquiera con la clave pública podría crearse una cuenta.
 5. **Despliega las funciones** desde la carpeta `Server` ([CLI de Supabase](https://supabase.com/docs/guides/cli)):
    ```
-   supabase login
-   supabase link --project-ref TU_PROYECTO
-   supabase functions deploy admin-users
+   npx supabase login
+   npx supabase link --project-ref TU_PROYECTO
+   npx supabase functions deploy admin-users
    ```
-   (`SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` los pone Supabase solo: la clave `service_role` **no** va en ningún archivo tuyo.)
+   Detalle paso a paso en «Desplegar la función admin-users». (`SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` los pone Supabase solo: la clave `service_role` **no** va en ningún archivo tuyo.)
 6. **Settings → API**: copia la *Project URL* y la clave **anon public** y rellena `Server/supabase/.env`:
    ```
    SUPABASE_URL=https://xxxxxxxx.supabase.co
@@ -89,9 +128,9 @@ Cada envío de archivos nace **en espera** en el dispositivo (se guarda en local
 
 ### Cuentas
 
-Solo las crea el administrador (Kyora Mobile → Configuración → **Usuarios**) con la función `admin-users`: nombre de 3 a 24 caracteres, contraseña de al menos 6 y rol. El correo es `<nombre>@kyra.local` y nunca se usa para escribir a nadie. Al crearla se devuelve un **código de 6 dígitos** que se enseña una vez (caduca a las 72 horas).
+Solo las crea el administrador (Kyora Mobile → Configuración → **Usuarios**) con la función `admin-users`: nombre de 3 a 24 caracteres, contraseña de al menos 6 y rol. El correo es el que escribas o, si solo pones un nombre, `<nombre>@kyra.local`; nunca se usa para escribir a nadie. Con `hera.sql`, la contraseña se guarda además legible para que la veas en el panel. Al crearla se devuelve un **código de 6 dígitos** que se enseña una vez (caduca a las 72 horas).
 
-El desarrollo del sistema de cuentas está **detenido**. Hoy ninguna app tiene pantalla para canjear el código, así que una cuenta nueva queda sin verificar; ver «Problemas conocidos» en `MODELO.md`.
+La persona canjea el código en HERA la primera vez que entra.
 
 ### Añadir estados o tipos después
 

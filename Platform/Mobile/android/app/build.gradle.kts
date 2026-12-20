@@ -30,13 +30,19 @@ android {
         versionName = flutter.versionName
     }
 
-    // Un solo flavor, `admin` (Kyora Mobile): conserva el identificador de siempre, así que la app se actualiza encima de la instalada.
+    // Dos apps del mismo proyecto. `admin` (Kyora Mobile) conserva el identificador de siempre, así que se actualiza encima de la instalada.
+    // `hera` (HERA, la de familia y amigos) es otra app: se instala al lado. Sus permisos e icono están en `src/hera/`.
     flavorDimensions += "app"
     productFlavors {
         create("admin") {
             dimension = "app"
             applicationId = "com.kyora.kyora_chat"
             manifestPlaceholders["appLabel"] = "Kyora Mobile"
+        }
+        create("hera") {
+            dimension = "app"
+            applicationId = "com.kyora.hera"
+            manifestPlaceholders["appLabel"] = "HERA"
         }
     }
 

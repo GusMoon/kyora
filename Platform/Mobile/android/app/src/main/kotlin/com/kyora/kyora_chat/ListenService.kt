@@ -31,8 +31,8 @@ class ListenService : Service() {
     private fun buildNotification(): Notification {
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && manager.getNotificationChannel(CHANNEL_ID) == null) {
-            val channel = NotificationChannel(CHANNEL_ID, "Mobile escuchando", NotificationManager.IMPORTANCE_MIN)
-            channel.description = "Mantiene a Mobile atenta al Server para los avisos de Claude Code"
+            val channel = NotificationChannel(CHANNEL_ID, getString(R.string.listen_channel), NotificationManager.IMPORTANCE_MIN)
+            channel.description = getString(R.string.listen_channel_description)
             channel.setShowBadge(false)
             manager.createNotificationChannel(channel)
         }
@@ -48,8 +48,8 @@ class ListenService : Service() {
         }
         return builder
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("Mobile · atenta al Server")
-            .setContentText("Te avisa cuando Claude Code termina en tu PC")
+            .setContentTitle(getString(R.string.listen_title))
+            .setContentText(getString(R.string.listen_text))
             .setContentIntent(tap)
             .setOngoing(true)
             .setShowWhen(false)

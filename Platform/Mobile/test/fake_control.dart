@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:kyora_mobile/data/control_link.dart';
-import 'package:kyora_mobile/models/bridge.dart';
+import 'package:kyora_mobile/KYORA/data/control_link.dart';
+import 'package:kyora_mobile/KYORA/models/bridge.dart';
 
 /// Una PC falsa para el Control: guarda lo que manda el móvil y deja contestar como la PC.
 class FakeControlLink implements ControlLink {

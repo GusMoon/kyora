@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/data/contact_links.dart';
-import 'package:kyora_mobile/data/contacts_source.dart';
-import 'package:kyora_mobile/data/contacts_store.dart';
-import 'package:kyora_mobile/models/presence.dart';
-import 'package:kyora_mobile/models/profile.dart';
-import 'package:kyora_mobile/state/contacts_controller.dart';
-import 'package:kyora_mobile/theme.dart';
-import 'package:kyora_mobile/ui/chat/contacts_pane.dart';
-import 'package:kyora_mobile/ui/settings_rows.dart';
+import 'package:kyora_mobile/KYORA/data/contact_links.dart';
+import 'package:kyora_mobile/KYORA/data/contacts_source.dart';
+import 'package:kyora_mobile/KYORA/data/contacts_store.dart';
+import 'package:kyora_mobile/KYORA/models/presence.dart';
+import 'package:kyora_mobile/KYORA/models/profile.dart';
+import 'package:kyora_mobile/KYORA/state/contacts_controller.dart';
+import 'package:kyora_mobile/KYORA/theme.dart';
+import 'package:kyora_mobile/KYORA/ui/chat/contacts_pane.dart';
+import 'package:kyora_mobile/KYORA/ui/settings_rows.dart';
 
 import 'sections.dart';
 

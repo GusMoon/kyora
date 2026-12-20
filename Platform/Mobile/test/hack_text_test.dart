@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/theme.dart';
-import 'package:kyora_mobile/ui/widgets/hack_text.dart';
-import 'package:kyora_mobile/ui/widgets/section_motion.dart';
+import 'package:kyora_mobile/KYORA/theme.dart';
+import 'package:kyora_mobile/KYORA/ui/widgets/hack_text.dart';
+import 'package:kyora_mobile/KYORA/ui/widgets/section_motion.dart';
 
 void main() {
   group('el cuadro del efecto', () {

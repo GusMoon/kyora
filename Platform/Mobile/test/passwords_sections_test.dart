@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/models/profile.dart';
-import 'package:kyora_mobile/theme.dart';
-import 'package:kyora_mobile/ui/auth_gate.dart';
-import 'package:kyora_mobile/ui/passwords_page.dart';
+import 'package:kyora_mobile/KYORA/models/profile.dart';
+import 'package:kyora_mobile/KYORA/theme.dart';
+import 'package:kyora_mobile/KYORA/ui/auth_gate.dart';
+import 'package:kyora_mobile/KYORA/ui/passwords_page.dart';
 
 import 'auth_gate_test.dart' show FakeAccount, MemoryRoleCache;
 import 'fake_backend.dart';

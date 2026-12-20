@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:kyora_mobile/data/bridge_backend.dart';
-import 'package:kyora_mobile/data/chat_backend.dart';
-import 'package:kyora_mobile/models/bridge.dart';
+import 'package:kyora_mobile/KYORA/data/bridge_backend.dart';
+import 'package:kyora_mobile/KYORA/data/chat_backend.dart';
+import 'package:kyora_mobile/KYORA/models/bridge.dart';
 
 /// El puente de mentira: la PC, las sesiones y las peticiones que el test quiera, y lo que el móvil mande queda anotado.
 class FakeBridgeBackend implements BridgeBackend {

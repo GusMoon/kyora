@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/util/app_command.dart';
+import 'package:kyora_mobile/KYORA/util/app_command.dart';
 
 import 'fake_apps.dart' show app;
 

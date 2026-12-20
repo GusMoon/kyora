@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:kyora_mobile/data/audio_engine.dart' show RepeatKind;
-import 'package:kyora_mobile/data/favorites_store.dart';
-import 'package:kyora_mobile/data/music_store.dart';
-import 'package:kyora_mobile/models/track.dart';
-import 'package:kyora_mobile/state/local_music_controller.dart';
-import 'package:kyora_mobile/state/music_controller.dart';
-import 'package:kyora_mobile/state/player_controller.dart';
-import 'package:kyora_mobile/theme.dart';
-import 'package:kyora_mobile/ui/music/music_section.dart';
-import 'package:kyora_mobile/util/cover_tint.dart';
+import 'package:kyora_mobile/KYORA/data/audio_engine.dart' show RepeatKind;
+import 'package:kyora_mobile/KYORA/data/favorites_store.dart';
+import 'package:kyora_mobile/KYORA/data/music_store.dart';
+import 'package:kyora_mobile/KYORA/models/track.dart';
+import 'package:kyora_mobile/KYORA/state/local_music_controller.dart';
+import 'package:kyora_mobile/KYORA/state/music_controller.dart';
+import 'package:kyora_mobile/KYORA/state/player_controller.dart';
+import 'package:kyora_mobile/KYORA/theme.dart';
+import 'package:kyora_mobile/KYORA/ui/music/music_section.dart';
+import 'package:kyora_mobile/KYORA/util/cover_tint.dart';
 
 import 'fake_engine.dart';
 import 'music_test.dart' show FakeMusicBackend, FakeSaver, MemoryMusicStore;

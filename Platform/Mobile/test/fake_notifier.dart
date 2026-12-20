@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:kyora_mobile/data/local_notifier.dart';
+import 'package:kyora_mobile/KYORA/data/local_notifier.dart';
 
 /// Los avisos del teléfono de mentira: apunta los que se mostraron.
 class FakeNotifier implements LocalNotifier {

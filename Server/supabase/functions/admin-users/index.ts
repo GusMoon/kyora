@@ -6,15 +6,15 @@
 // SUPABASE_SERVICE_ROLE_KEY los pone Supabase solo.
 //
 // POST { action, ... }
-//   create          { username, password, role?: "admin" | "intern" }  → { id, username, role, code }  (el código sale UNA vez)
+//   create          { username, password, role?: "admin" | "intern", email? }  → { id, username, email, role, code }  (el código sale UNA vez)
 //   set_role        { user_id, role }                                  → { ok: true }
 //   regenerate_code { user_id }                                        → { code }   (la cuenta vuelve a pedir verificación)
 //   remove          { user_id }                                        → { ok: true }
 //
-// Las cuentas no llevan correo real: el correo es <nombre>@kyra.local y nunca se usa para escribir a nadie. Del código solo se
+// El correo es el que escriba quien administra o, si solo pone un nombre, <nombre>@kyra.local. Nunca se usa para escribir a nadie. Del código solo se
 // guarda su hash (sha256 de código + id); la persona lo canjea con la función claim_account (schema.sql §7b).
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
-import { codeExpiry, emailFor, hashCode, newCode, normalizeUsername, parseRole, validPassword } from "./rules.ts";
+import { codeExpiry, emailFor, hashCode, newCode, normalizeEmail, normalizeUsername, parseRole, validPassword } from "./rules.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -77,7 +77,7 @@ Deno.serve(async (req) => {
 type Db = ReturnType<typeof createClient>;
 
 async function create(db: Db, body: Record<string, unknown>) {
-  const username = normalizeUsername(body.username);
+  let username = normalizeUsername(body.username);
   if (!username) return fail("invalid_username");
   if (!validPassword(body.password)) return fail("invalid_password");
   const role = parseRole(body.role ?? "intern");
@@ -85,16 +85,24 @@ async function create(db: Db, body: Record<string, unknown>) {
 
   // ilike sin distinguir mayúsculas; «_» y «%» son comodines de LIKE, así que se escapan
   const { data: taken } = await db.from("profiles").select("id").ilike("username", username.replace(/[\\%_]/g, "\\$&")).maybeSingle();
-  if (taken) return fail("username_taken", 409);
+  const wanted = body.email === undefined || body.email === null ? null : normalizeEmail(body.email);
+  if (body.email && !wanted) return fail("invalid_email");
+  if (taken) {
+    // con correo propio el nombre sale de él: si ya existe, se le añade un número en vez de fallar
+    if (!wanted) return fail("username_taken", 409);
+    username = `${username.slice(0, 20)}-${newCode().slice(0, 3)}`;
+  }
+  const email = wanted ?? emailFor(username);
 
   const { data: created, error } = await db.auth.admin.createUser({
-    email: emailFor(username),
+    email,
     password: body.password,
     email_confirm: true,
     user_metadata: { username },
   });
   if (error || !created.user) {
-    return fail(/already|registered|exists/i.test(error?.message ?? "") ? "username_taken" : "create_failed", error ? 409 : 500);
+    const exists = /already|registered|exists/i.test(error?.message ?? "");
+    return fail(exists ? (wanted ? "email_taken" : "username_taken") : "create_failed", error ? 409 : 500);
   }
   const id = created.user.id;
 
@@ -108,7 +116,7 @@ async function create(db: Db, body: Record<string, unknown>) {
     await db.auth.admin.deleteUser(id); // no dejar una cuenta a medias
     return fail("create_failed", 500);
   }
-  return json({ id, username, role, code }, 201);
+  return json({ id, username, email, role, code }, 201);
 }
 
 async function setRole(db: Db, callerId: string, body: Record<string, unknown>) {

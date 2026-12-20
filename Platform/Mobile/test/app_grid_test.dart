@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/data/app_divisions_store.dart';
-import 'package:kyora_mobile/data/dock_store.dart';
-import 'package:kyora_mobile/data/installed_apps.dart';
-import 'package:kyora_mobile/state/app_divisions_controller.dart';
-import 'package:kyora_mobile/state/dock_controller.dart';
-import 'package:kyora_mobile/theme.dart';
-import 'package:kyora_mobile/ui/apps/app_grid.dart';
+import 'package:kyora_mobile/KYORA/data/app_divisions_store.dart';
+import 'package:kyora_mobile/KYORA/data/dock_store.dart';
+import 'package:kyora_mobile/KYORA/data/installed_apps.dart';
+import 'package:kyora_mobile/KYORA/state/app_divisions_controller.dart';
+import 'package:kyora_mobile/KYORA/state/dock_controller.dart';
+import 'package:kyora_mobile/KYORA/theme.dart';
+import 'package:kyora_mobile/KYORA/ui/apps/app_grid.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fake_apps.dart';

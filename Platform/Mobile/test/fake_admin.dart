@@ -1,7 +1,9 @@
-import 'package:kyora_mobile/data/admin_backend.dart';
-import 'package:kyora_mobile/data/chat_backend.dart';
-import 'package:kyora_mobile/models/presence.dart';
-import 'package:kyora_mobile/models/profile.dart';
+import 'dart:async';
+
+import 'package:kyora_mobile/KYORA/data/admin_backend.dart';
+import 'package:kyora_mobile/KYORA/data/chat_backend.dart';
+import 'package:kyora_mobile/KYORA/models/presence.dart';
+import 'package:kyora_mobile/KYORA/models/profile.dart';
 
 /// El panel del administrador y la presencia en memoria, para las pruebas.
 class FakeAdminBackend implements AdminBackend {
@@ -30,13 +32,41 @@ class FakeAdminBackend implements AdminBackend {
   }
 
   @override
-  Future<IssuedCode> createAccount({required String username, required String password, required Role role}) async {
+  Future<IssuedCode> createAccount({required String username, required String password, required Role role, String? email}) async {
     calls.add('create:$username:${role.name}');
     final e = error;
     if (e != null) throw e;
     entries.add(PresenceEntry(id: 'id-$username', username: username, role: role, verified: false, online: false, codePending: true));
-    return IssuedCode(username: username, code: nextCode);
+    final mail = email ?? '$username@kyra.local';
+    credentials['id-$username'] = Credential(email: mail);
+    return IssuedCode(userId: 'id-$username', email: mail, username: username, code: nextCode);
   }
+
+  final Map<String, Credential> credentials = {};
+  final List<PersonLocation> locations = [];
+  final locationsChanged = StreamController<void>.broadcast();
+  ChatException? passwordError;
+
+  @override
+  Future<Map<String, Credential>> listCredentials() async {
+    final e = passwordError;
+    if (e != null) throw e;
+    return Map.of(credentials);
+  }
+
+  @override
+  Future<void> setPassword(String userId, String password) async {
+    calls.add('password:$userId');
+    final e = passwordError;
+    if (e != null) throw e;
+    credentials[userId] = Credential(email: credentials[userId]?.email ?? '', password: password);
+  }
+
+  @override
+  Future<List<PersonLocation>> listLocations() async => List.of(locations);
+
+  @override
+  Stream<void> locationChanges() => locationsChanged.stream;
 
   @override
   Future<void> setRole(String userId, Role role) async {

@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:kyora_mobile/data/chat_backend.dart';
-import 'package:kyora_mobile/models/message.dart';
+import 'package:kyora_mobile/KYORA/data/chat_backend.dart';
+import 'package:kyora_mobile/KYORA/models/message.dart';
 
 /// Un Supabase de mentira: guarda los mensajes, no duplica por `id`, se puede dejar sin red y manda avisos de Realtime.
 class FakeBackend implements ChatBackend {

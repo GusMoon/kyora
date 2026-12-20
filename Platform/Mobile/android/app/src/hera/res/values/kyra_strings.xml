@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="listen_channel">HERA atenta a tus mensajes</string>
+    <string name="listen_channel_description">Mantiene a HERA atenta para avisarte cuando te escriben</string>
+    <string name="listen_title">HERA · atenta a tus mensajes</string>
+    <string name="listen_text">Te avisa cuando te escriben</string>
+</resources>

@@ -2,22 +2,22 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/data/agenda_store.dart';
-import 'package:kyora_mobile/data/dock_store.dart';
-import 'package:kyora_mobile/data/installed_apps.dart';
-import 'package:kyora_mobile/data/speaker.dart';
-import 'package:kyora_mobile/data/speech_input.dart';
-import 'package:kyora_mobile/data/system_info.dart';
-import 'package:kyora_mobile/data/weather_service.dart';
-import 'package:kyora_mobile/data/weather_store.dart';
-import 'package:kyora_mobile/state/agenda_controller.dart';
-import 'package:kyora_mobile/state/dock_controller.dart';
-import 'package:kyora_mobile/state/system_controller.dart';
-import 'package:kyora_mobile/state/weather_controller.dart';
-import 'package:kyora_mobile/theme.dart';
-import 'package:kyora_mobile/ui/voice/voice_button.dart';
-import 'package:kyora_mobile/voice/voice_assistant.dart';
-import 'package:kyora_mobile/voice/voice_intent.dart';
+import 'package:kyora_mobile/KYORA/data/agenda_store.dart';
+import 'package:kyora_mobile/KYORA/data/dock_store.dart';
+import 'package:kyora_mobile/KYORA/data/installed_apps.dart';
+import 'package:kyora_mobile/KYORA/data/speaker.dart';
+import 'package:kyora_mobile/KYORA/data/speech_input.dart';
+import 'package:kyora_mobile/KYORA/data/system_info.dart';
+import 'package:kyora_mobile/KYORA/data/weather_service.dart';
+import 'package:kyora_mobile/KYORA/data/weather_store.dart';
+import 'package:kyora_mobile/KYORA/state/agenda_controller.dart';
+import 'package:kyora_mobile/KYORA/state/dock_controller.dart';
+import 'package:kyora_mobile/KYORA/state/system_controller.dart';
+import 'package:kyora_mobile/KYORA/state/weather_controller.dart';
+import 'package:kyora_mobile/KYORA/theme.dart';
+import 'package:kyora_mobile/KYORA/ui/voice/voice_button.dart';
+import 'package:kyora_mobile/KYORA/voice/voice_assistant.dart';
+import 'package:kyora_mobile/KYORA/voice/voice_intent.dart';
 
 class _Weather implements WeatherBackend {
   @override

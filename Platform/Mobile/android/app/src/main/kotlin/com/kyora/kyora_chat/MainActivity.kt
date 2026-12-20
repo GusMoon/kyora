@@ -46,6 +46,8 @@ import java.io.File
 import java.io.IOException
 
 // AudioServiceActivity es un FlutterActivity que además deja al reproductor hablar con su notificacion.
+private const val HERA_PACKAGE = "com.kyora.hera"
+
 class MainActivity : AudioServiceActivity() {
     // La respuesta pendiente del selector de carpeta (solo puede haber uno abierto a la vez).
     private var pendingFolder: MethodChannel.Result? = null
@@ -53,6 +55,7 @@ class MainActivity : AudioServiceActivity() {
     // La respuesta pendiente del selector de archivos del Vault («Exportar») y a qué carpeta van a ir.
     private var pendingImport: MethodChannel.Result? = null
     private val tv = TvChannel(this)
+    private val location = LocationChannel(this)
     private var importTree: String = ""
     private var importDir: String = ""
     private var importMove: Boolean = true
@@ -66,6 +69,7 @@ class MainActivity : AudioServiceActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         tv.register(flutterEngine)
+        location.register(flutterEngine)
         speech = SpeechChannel(this).also { it.configure(flutterEngine) }
         tts = KyoraTts(this).also { it.configure(flutterEngine) }
         configureAudioLevels(flutterEngine)
@@ -588,6 +592,7 @@ class MainActivity : AudioServiceActivity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (location.onPermission(requestCode, grantResults)) return
         if (requestCode == SpeechChannel.ASK_SPEECH) {
             speech?.onPermission(grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)
             return
@@ -692,6 +697,7 @@ class MainActivity : AudioServiceActivity() {
      *  segundos y vuelven a esconderse solas. Android las suelta al volver de otra app, tras un diálogo o con el teclado: por eso se repite
      *  al volver y cada vez que la ventana recupera el foco. */
     private fun hideSystemBars() {
+        if (packageName == HERA_PACKAGE) return // HERA deja las barras de Android a la vista
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowCompat.getInsetsController(window, window.decorView).apply {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
@@ -1323,6 +1329,12 @@ class MainActivity : AudioServiceActivity() {
                 "hasAllFiles" -> result.success(hasAllFiles())
                 "askAllFiles" -> result.success(askAllFiles())
                 "volumes" -> result.success(storageVolumes())
+                "scan" -> {
+                    // lo que se movió, copió o borró: que la galería y las demás apps se enteren
+                    val paths = call.argument<List<String>>("paths") ?: emptyList()
+                    if (paths.isNotEmpty()) MediaScannerConnection.scanFile(applicationContext, paths.toTypedArray(), null, null)
+                    result.success(null)
+                }
                 else -> result.notImplemented()
             }
         }

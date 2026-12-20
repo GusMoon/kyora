@@ -1,0 +1,25 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <!-- HERA (familia y amigos): la misma base que Kyora, pero en vertical y sin lo que no usa. Aquí solo se quita y se ajusta. -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" tools:node="remove"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" tools:node="remove"/>
+    <uses-permission android:name="android.permission.BLUETOOTH" tools:node="remove"/>
+    <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove"/>
+    <!-- La ubicación en tiempo real, solo si la persona la acepta (LocationService.kt); «todo el tiempo» sirve para seguir tras reiniciar. -->
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" tools:node="remove"/>
+    <application>
+        <service android:name=".LocationService" android:foregroundServiceType="location" android:exported="false"/>
+        <receiver android:name=".LocationBootReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+            </intent-filter>
+        </receiver>
+        <activity android:name=".MainActivity" android:screenOrientation="portrait" tools:replace="android:screenOrientation"/>
+        <activity-alias android:name=".HomeAlias" tools:node="remove"/>
+        <service android:name=".MirrorService" tools:node="remove"/>
+        <service android:name=".KyraLockService" tools:node="remove"/>
+        <service android:name=".KyoraNotificationListener" tools:node="remove"/>
+    </application>
+</manifest>

@@ -3,4 +3,12 @@
     <string name="kyra_lock_service_label">Kyora: apagar la pantalla</string>
     <string name="kyora_notifications_label">Kyora: notificaciones en la app</string>
     <string name="kyra_lock_service_description">Permite que Kyora apague la pantalla cuando tocas dos veces el fondo de Inicio. Kyora no lee lo que hay en la pantalla ni lo que escribes.</string>
+    <string name="listen_channel">Mobile escuchando</string>
+    <string name="listen_channel_description">Mantiene a Mobile atenta al Server para los avisos de Claude Code</string>
+    <string name="listen_title">Mobile · atenta al Server</string>
+    <string name="listen_text">Te avisa cuando Claude Code termina en tu PC</string>
+    <string name="location_channel">Ubicación compartida</string>
+    <string name="location_channel_description">Aviso fijo mientras HERA comparte tu ubicación</string>
+    <string name="location_title">HERA está compartiendo tu ubicación</string>
+    <string name="location_text">El administrador puede ver dónde estás. Se apaga en Configuración.</string>
 </resources>

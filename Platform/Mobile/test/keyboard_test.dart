@@ -3,10 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/data/speech_input.dart';
-import 'package:kyora_mobile/theme.dart';
-import 'package:kyora_mobile/ui/keyboard/kyora_keyboard.dart';
-import 'package:kyora_mobile/ui/keyboard/split_keyboard.dart';
+import 'package:kyora_mobile/KYORA/data/speech_input.dart';
+import 'package:kyora_mobile/KYORA/theme.dart';
+import 'package:kyora_mobile/KYORA/ui/keyboard/kyora_keyboard.dart';
+import 'package:kyora_mobile/KYORA/ui/keyboard/split_keyboard.dart';
 
 import 'sections.dart';
 

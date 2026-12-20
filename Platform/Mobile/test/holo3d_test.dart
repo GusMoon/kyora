@@ -1,8 +1,8 @@
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/ui/holo/holo3d.dart';
-import 'package:kyora_mobile/ui/holo/holo_floor.dart';
+import 'package:kyora_mobile/KYORA/ui/holo/holo3d.dart';
+import 'package:kyora_mobile/KYORA/ui/holo/holo_floor.dart';
 
 void main() {
   group('el 3D del holograma (el del escritorio)', () {

@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/data/control_favorites_store.dart';
-import 'package:kyora_mobile/data/control_link.dart';
-import 'package:kyora_mobile/models/bridge.dart';
-import 'package:kyora_mobile/state/control_controller.dart';
-import 'package:kyora_mobile/theme.dart';
-import 'package:kyora_mobile/ui/control/control_section.dart';
-import 'package:kyora_mobile/ui/control/window_grid.dart';
+import 'package:kyora_mobile/KYORA/data/control_favorites_store.dart';
+import 'package:kyora_mobile/KYORA/data/control_link.dart';
+import 'package:kyora_mobile/KYORA/models/bridge.dart';
+import 'package:kyora_mobile/KYORA/state/control_controller.dart';
+import 'package:kyora_mobile/KYORA/theme.dart';
+import 'package:kyora_mobile/KYORA/ui/control/control_section.dart';
+import 'package:kyora_mobile/KYORA/ui/control/window_grid.dart';
 
 import 'fake_control.dart';
 import 'sections.dart';

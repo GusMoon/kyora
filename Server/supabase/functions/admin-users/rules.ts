@@ -15,6 +15,12 @@ export function normalizeUsername(raw: unknown): string | null {
 
 export const emailFor = (username: string) => `${username}@${ACCOUNT_DOMAIN}`;
 
+/** Un correo escrito a mano: en minúsculas, o null si no lo parece. */
+export function normalizeEmail(raw: unknown): string | null {
+  const email = String(raw ?? "").trim().toLowerCase();
+  return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null;
+}
+
 export function validPassword(raw: unknown): raw is string {
   return typeof raw === "string" && raw.length >= 6 && raw.length <= 72;
 }

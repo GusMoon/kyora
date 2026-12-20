@@ -1,7 +1,7 @@
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/ui/widgets/edge_motion.dart';
+import 'package:kyora_mobile/KYORA/ui/widgets/edge_motion.dart';
 
 void main() {
   group('el cambio de pantalla: los componentes se van a sus bordes', () {

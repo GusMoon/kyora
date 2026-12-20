@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/data/chat_backend.dart';
-import 'package:kyora_mobile/models/bridge.dart';
-import 'package:kyora_mobile/state/bridge_controller.dart';
+import 'package:kyora_mobile/KYORA/data/chat_backend.dart';
+import 'package:kyora_mobile/KYORA/models/bridge.dart';
+import 'package:kyora_mobile/KYORA/state/bridge_controller.dart';
 
 import 'fake_bridge.dart';
 

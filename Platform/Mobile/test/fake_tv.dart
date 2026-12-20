@@ -1,11 +1,11 @@
 import 'dart:async';
 
-import 'package:kyora_mobile/data/tv/lg_webos_driver.dart';
-import 'package:kyora_mobile/data/tv/screen_cast.dart';
-import 'package:kyora_mobile/data/tv/tv_device.dart';
-import 'package:kyora_mobile/data/tv/tv_discovery.dart';
-import 'package:kyora_mobile/data/tv/tv_driver.dart';
-import 'package:kyora_mobile/data/tv/wake_on_lan.dart';
+import 'package:kyora_mobile/KYORA/data/tv/lg_webos_driver.dart';
+import 'package:kyora_mobile/KYORA/data/tv/screen_cast.dart';
+import 'package:kyora_mobile/KYORA/data/tv/tv_device.dart';
+import 'package:kyora_mobile/KYORA/data/tv/tv_discovery.dart';
+import 'package:kyora_mobile/KYORA/data/tv/tv_driver.dart';
+import 'package:kyora_mobile/KYORA/data/tv/wake_on_lan.dart';
 
 /// Una tele LG de mentira para las pruebas del mando y de la cuadrícula.
 const lgTv = TvDevice(id: 'lg:sala', name: 'LG de la sala', host: '192.168.1.50');
@@ -110,6 +110,8 @@ class FakeTvDriver implements TvDriver {
   Future<void> enter() async => calls.add('enter');
   @override
   Future<void> openUrl(String url) async => calls.add('url:$url');
+  @override
+  Future<void> submitCode(String code) async => calls.add('code:$code');
 }
 
 /// Un buscador falso: suelta las teles que se le dieron.

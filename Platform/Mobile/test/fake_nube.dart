@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:kyora_mobile/data/chat_backend.dart';
-import 'package:kyora_mobile/data/cloud_files.dart';
-import 'package:kyora_mobile/data/server_stats.dart';
+import 'package:kyora_mobile/KYORA/data/chat_backend.dart';
+import 'package:kyora_mobile/KYORA/data/cloud_files.dart';
+import 'package:kyora_mobile/KYORA/data/server_stats.dart';
 
 /// Medir el servidor de mentira: da lo que se le ponga, cuenta las veces que se pidió y se puede dejar fallando o esperando.
 class FakeServerBackend implements ServerBackend {
