@@ -8,7 +8,8 @@ def test_theme_is_consistent():
     assert (THEME.text_px, THEME.label_px) == (15, 12)  # contenido y rótulos (Docs/DISEÑO.md)
     assert THEME.focus_radius == 8  # la ventana activa sigue como Windows 11
     assert 0 < THEME.desk_veil < 0.5  # el fondo de pantalla se ve: el velo es ligero
-    assert THEME.desk_top_room > THEME.clock_px  # lo emergente va debajo de la hora
+    assert 24 <= THEME.model_fps <= 30  # el modelo, fluido pero sin gastar de más
+    assert THEME.warm != THEME.jv_cyan  # el acento naranja se distingue del cian
 
 
 def test_every_theme_field_used_by_the_ui_exists():

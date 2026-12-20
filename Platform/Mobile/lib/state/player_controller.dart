@@ -8,6 +8,7 @@ import '../data/audio_engine.dart';
 import '../data/audio_levels.dart';
 import '../data/background_playback.dart';
 import '../data/chat_backend.dart';
+import '../data/data_usage.dart';
 import '../data/duration_cache.dart';
 import '../data/music_backend.dart';
 import '../models/track.dart';
@@ -25,7 +26,9 @@ class PlayerController extends ChangeNotifier {
     ArtSource? art,
     this.levels,
     this.hooks,
-  })  : _clock = clock ?? DateTime.now,
+    DataGate gate = DataGate.open,
+  })  : _gate = gate, // ignore: prefer_initializing_formals
+        _clock = clock ?? DateTime.now,
         _durations = durations ?? MemoryDurationCache(),
         _art = art // ignore: prefer_initializing_formals
   {
@@ -124,6 +127,7 @@ class PlayerController extends ChangeNotifier {
     }));
   }
 
+  final DataGate _gate;
   final MusicBackend _backend;
   final AudioEngine _engine;
   final DateTime Function() _clock;
@@ -342,6 +346,8 @@ class PlayerController extends ChangeNotifier {
   // ---------- direcciones de los archivos ----------
 
   Future<Map<String, String>> _signedUrls(List<Track> tracks) async {
+    // escuchar la nube gasta datos: con datos móviles y la música en pausa, solo suena lo que ya está en el teléfono
+    if (!_gate.allows(DataUse.music)) throw const ChatException(DataGate.pausedText);
     final paths = {for (final t in tracks) t.storagePath};
     final at = _urlsAt;
     final fresh = at != null && _clock().difference(at) < urlLife - urlRenewBefore;

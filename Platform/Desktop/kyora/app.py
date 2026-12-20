@@ -29,9 +29,11 @@ import winerror
 from kyora import config as config_module
 from kyora.chat.service import ChatService
 from kyora.control import protocol as control_protocol
+from kyora.control.context import Watcher
 from kyora.control.server import DEFAULT_PORT as CONTROL_PORT
 from kyora.control.server import ControlServer, load_key
 from kyora.control.typing import Typer
+from kyora.core import sections as sections_module
 from kyora.core.actions import ActionError, ActionRegistry
 from kyora.core.commands import (
     KYORA_OPTIONS,
@@ -142,6 +144,7 @@ class Kyora:
         self.index = AppIndex()
         self.files = FileIndex(lambda: default_roots(folders.drives))  # "/carpeta" y "@archivo" del buscador
         self.registry = ActionRegistry()
+        self.registry.gate = self.section_off
         self.ui = None  # UiBridge: se crea al arrancar la interfaz
         self.hook = None
         self.hotkeys = None
@@ -184,9 +187,12 @@ class Kyora:
         self.music_sync.on_sent = self.music.mark_sent
         self.music_sync.on_failed = self.music.mark_failed
         # el Control del móvil: maneja esta PC por la red local; el latido le dice al móvil dónde está
+        typer = Typer()
+        self.context = Watcher(self.manager.sys, typer)  # lee la ventana de delante para que el móvil se adapte
         self.control = ControlServer(
-            control_protocol.Source(self.registry.invoke, Typer(), self.manager.desktop_windows, self._control_devices,
-                                    self._control_apps, self._control_launch),
+            control_protocol.Source(self.registry.invoke, typer, self.manager.desktop_windows, self._control_devices,
+                                    self._control_apps, self._control_launch, context=self.context,
+                                    grid=self._control_grid, desk=self._control_desk, levels=self._control_levels),
             load_key(config_module.data_dir()), port=int(cfg.get("control_port") or CONTROL_PORT),
         )
         self.chat.beat_lan = self.control.lan_info
@@ -212,6 +218,7 @@ class Kyora:
         r.register("wm.minimize_window", lambda hwnd: m.minimize_window(hwnd))
         r.register("wm.move_window", lambda hwnd, index: m.move_window(hwnd, index))
         r.register("wm.place_window", lambda hwnd, where: m.place_window(hwnd, where))
+        r.register("wm.place_rect", lambda hwnd, x, y, w, h: m.place_rect(hwnd, x, y, w, h))
         r.register("desktop.switch", self.desktop_switch)
         r.register("desktop.step", self.desktop_step)
         r.register("desktop.overview_hide", lambda: self._emit("desktops_hide"))
@@ -257,6 +264,8 @@ class Kyora:
         r.register("config.set_hotkeys", self.set_hotkeys)
         r.register("config.reset_hotkeys", self.reset_hotkeys)
         r.register("config.set_option", self.set_option)
+        r.register("config.sections", self.sections)
+        r.register("config.set_section", self.set_section)
         r.register("config.set_web_shortcuts", self.set_web_shortcuts)
         r.register("config.set_default_browser", self.set_default_browser)
 
@@ -568,6 +577,40 @@ class Kyora:
         config_module.save_option(key, bool(value))
         self._request_push()
 
+    def sections(self):
+        """{sección: encendida} de todas las secciones de Kyora (Configuración, nivel de arriba de la torre)."""
+        return sections_module.normalized(self.cfg.get("sections"))
+
+    def section_off(self, name, payload):
+        """La sección apagada a la que pertenece la acción `name`, o "" (lo usa el registro de acciones)."""
+        key = sections_module.section_of(name, payload)
+        return key if key and not sections_module.is_on(self.cfg.get("sections"), key) else ""
+
+    def set_section(self, key, on):
+        """Enciende o apaga una sección de Kyora y lo guarda en config.json; apagada, no se abre, sus atajos no hacen nada
+        y su servicio se detiene."""
+        if key not in sections_module.SECTIONS:
+            raise ActionError("bad_section", f"Sección desconocida: {key}")
+        current = self.sections()
+        current[key] = bool(on)
+        self.cfg["sections"] = current
+        config_module.save_option("sections", current)
+        self._apply_sections(current)
+        self._request_push()
+        return current
+
+    def _apply_sections(self, current):
+        """Lo que se detiene o se reanuda con las secciones: el servicio del Server y el Control del móvil."""
+        if current["server"] or current["chat"]:
+            self.chat.resume()
+        else:
+            self.chat.pause()
+        if current["control"]:
+            if not self.control.running and not self._stop.is_set():
+                self.control.start()
+        elif self.control.running:
+            self.control.stop()
+
     def search_query(self, text="", mode=""):
         """Lo que enseña el buscador para `text`: con Ctrl+Shift+N ("notes"), las notas; si no, solo apps ("<"), solo carpetas ("/"), solo archivos ("@") o, sin prefijo, ventanas, apps,
         carpetas y archivos juntos."""
@@ -724,6 +767,29 @@ class Kyora:
     def _control_apps(self):
         return [{"id": e["target"], "name": e["name"]} for e in self.index.entries]
 
+    def _control_grid(self, step, data):
+        """La cuadrícula del móvil se ve también en la PC (ver ui/control_grid.py)."""
+        self._emit("control_grid", step, data)
+
+    def _control_desk(self, step, data):
+        """El móvil maneja el escritorio de Kyora: abrir un nivel, pulsar un botón de su detalle o cerrarlo."""
+        self._emit("control_desk", step, data)
+
+    def _control_levels(self):
+        """Los niveles del escritorio y lo que hay en cada uno, tal como los define el propio escritorio (la fuente de
+        verdad es ui/desk_levels_data.py): el móvil los pinta como botones."""
+        from kyora.ui import desk_levels_data as levels
+
+        return {
+            "items": [{"index": lv.index, "code": lv.code, "title": lv.title, "subtitle": lv.subtitle, "word": lv.word,
+                       "cards": [{"key": c.key, "title": c.title, "glyph": c.glyph, "section": c.section}
+                                 for c in levels.cards_of(lv.index)]} for lv in levels.LEVELS],
+            "quick": [{"key": key, "label": label} for key, label in levels.QUICK],
+            "settings": [{"key": key, "label": label} for key, label in levels.SETTINGS],
+            # «Control desde el móvil» no se apaga desde el móvil: se quedaría sin conexión
+            "sections": [{"key": key, "name": name, "note": note} for key, name, note in levels.SECTIONS if key != "control"],
+        }
+
     def _control_launch(self, id):
         entry = next((e for e in self.index.entries if e["target"] == id), None)
         if entry is None:
@@ -844,7 +910,11 @@ class Kyora:
         threading.Thread(target=self._ring_loop, daemon=True, name="kyora-ring").start()
         threading.Thread(target=self._devices_loop, daemon=True, name="kyora-devices").start()
         threading.Thread(target=self._weather_loop, daemon=True, name="kyora-weather").start()
-        self.control.start()  # antes que el chat: el primer latido ya lleva dónde encontrar esta PC
+        current = self.sections()
+        if current["control"]:
+            self.control.start()  # antes que el chat: el primer latido ya lleva dónde encontrar esta PC
+        if not (current["server"] or current["chat"]):
+            self.chat.pause()
         self.chat.start()  # sin credenciales en Server/supabase/.env, solo avisa de que faltan
         self.music_sync.start()  # retoma las canciones que quedaron sin mandar al móvil
         self.files.start(self._stop)
@@ -944,6 +1014,7 @@ class Kyora:
             self._down = True
         self._stop.set()
         self.control.stop()
+        self.context.stop()
         self.chat.stop()
         self.music_sync.stop()
         self._ring_wake.set()

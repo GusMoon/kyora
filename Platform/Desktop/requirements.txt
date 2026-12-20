@@ -13,3 +13,5 @@ winrt-Windows.Devices.Enumeration==3.2.1
 winrt-Windows.Devices.Radios==3.2.1
 winrt-Windows.Foundation==3.2.1
 winrt-Windows.Foundation.Collections==3.2.1
+uiautomation==2.0.29  # el Control del móvil lee la ventana de delante (pestañas, enlaces…) con la accesibilidad de Windows
+comtypes==1.5.0  # lo que usa uiautomation

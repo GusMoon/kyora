@@ -28,6 +28,7 @@ from pathlib import Path
 
 from kyora import config as app_config
 from kyora.chat import env as chat_env
+from kyora.chat import projects
 from kyora.chat.client import ChatError, SupabaseClient
 from kyora.chat.service import now_iso
 
@@ -92,7 +93,7 @@ def build(event):
     """El aviso de un evento del hook: «‹proyecto› · terminó» o «‹proyecto› · pide permiso» y, debajo, el texto. None
     si no hay que avisar."""
     name = event.get("hook_event_name")
-    project = Path(str(event.get("cwd") or "")).name or "Claude Code"
+    project = projects.project_name(event.get("cwd") or "") or "Claude Code"  # el repositorio, no la subcarpeta
     if name == "Stop":
         # Sin mirar `stop_hook_active`: ese «Stop» es también el que cierra un turno que arrancó un prompt del móvil (el puente continúa la
         # sesión con `block`) y su respuesta es justo la que el móvil espera ver.

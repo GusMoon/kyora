@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../data/admin_backend.dart';
+import '../data/data_usage.dart';
 import '../data/chat_backend.dart';
 import '../models/presence.dart';
 import '../models/profile.dart';
@@ -10,8 +11,9 @@ import '../models/profile.dart';
 /// El panel del administrador: todas las cuentas con su estado (en línea o no) y lo que se puede hacer con ellas (crear, cambiar el rol,
 /// pedir un código nuevo, quitar). Se vuelve a leer solo cada 30 segundos mientras esté abierto.
 class UsersController extends ChangeNotifier {
-  UsersController(this._backend, {this.every = const Duration(seconds: 30)});
+  UsersController(this._backend, {this.every = const Duration(seconds: 30), DataGate gate = DataGate.open}) : _gate = gate; // ignore: prefer_initializing_formals
 
+  final DataGate _gate;
   final AdminBackend _backend;
   final Duration every;
 
@@ -38,6 +40,7 @@ class UsersController extends ChangeNotifier {
   }
 
   Future<void> refresh({bool quiet = false}) async {
+    if (quiet && !_gate.allows(DataUse.presence)) return;
     if (!quiet) {
       loading = entries.isEmpty;
       notifyListeners();

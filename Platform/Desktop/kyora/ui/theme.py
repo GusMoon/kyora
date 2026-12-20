@@ -66,33 +66,32 @@ class Theme:
     accent_text: str = "#e3b25a"  # el acento para letra pequeña: aclarado hasta contraste 4,5:1
     holo: str = "#ffd38a"  # las líneas y la luz del holograma del Server (ver hologram_tone y with_accent)
 
-    # ---------- el escritorio (kyora/ui/hudscreen.py y desk_info.py) ----------
+    # ---------- el escritorio (kyora/ui/hudscreen.py, desk_info.py y desk_scene.py) ----------
     desk_veil: float = 0.32  # el velo oscuro sobre el fondo de pantalla (0 a 1): poco, se ve el fondo
-    desk_margin: int = 44  # el aire de la hora con los bordes de la pantalla
-    clock_px: int = 88  # la hora grande, arriba a la izquierda
+    clock_px: int = 54  # la hora, en el panel de arriba a la izquierda
     date_px: int = 15  # la fecha, debajo de la hora
-    desk_top_room: int = 176  # lo que ocupa la hora: lo emergente va por debajo si cabe
-    band_height: int = 132  # la banda de abajo, oscurecida (sin desenfocar), con el clima y el equipo
-    band_fade: int = 150  # cuánto antes de la banda empieza a oscurecerse el fondo, para que no se note un borde
-    band_shade: int = 232  # lo oscuro que queda abajo del todo (0 a 255)
-    band_value_px: int = 22  # los valores de la banda
-    desk_gap: int = 16  # entre lo emergente y la banda
+    desk_top_room: int = 64  # el aire de arriba: lo emergente va por debajo si cabe
+    band_height: int = 0  # sin banda abajo (desde el 11/12/2026 la información va en los paneles de los lados)
+    desk_gap: int = 16  # entre lo emergente y el borde de abajo
+    model_fps: int = 30  # los fotogramas por segundo del modelo (desk_model.py), también solo mientras se ve
+    model_share: float = 0.74  # el alto del modelo (desk_model.py), como fracción del de la pantalla
 
-    # ---------- el fondo HUD (kyora/ui/hud_backdrop.py) y los modelos del escritorio (desk_models.py) ----------
-    desk_style: str = "hud"  # "hud": fondo propio azul marino con el holograma; "wallpaper": el fondo de pantalla
+    # ---------- el fondo HUD (kyora/ui/hud_backdrop.py) ----------
+    desk_style: str = "hud"  # "hud": fondo propio casi negro con el holograma; "wallpaper": el fondo de pantalla
     hud_accent: str = "#4fb4ff"  # el acento con el fondo HUD (el mismo azul que el holograma del móvil)
-    hud_base: str = "#0a1b36"  # el azul marino del centro
-    hud_edge: str = "#02060f"  # casi negro, en los bordes
-    hud_grid: int = 48  # la cuadrícula, cada tantos px
-    hud_grid_alpha: float = 0.035  # sus líneas: apenas se ven
-    hud_line_alpha: float = 0.16  # el marco, las reglas y los arcos
-    hud_veil_alpha: float = 0.05  # la luz del holograma en el centro
+    hud_base: str = "#031326"  # el azul oscuro del centro (detrás del edificio): apenas se distingue del negro
+    hud_edge: str = "#010409"  # casi negro en los bordes
+    hud_veil_alpha: float = 0.035  # la luz del holograma en el centro
+    warm: str = "#ff8a3d"  # el naranja de lo resaltado del edificio y de las etiquetas de los paneles de cristal
+
+    # ---------- los paneles del escritorio (kyora/ui/glass.py; los campos van con `holo_`) ----------
+    holo_line: str = "#c25fdcff"  # su contorno de 1 px (los paneles son rectos, sin fondo ni halo)
 
     # ---------- el estilo JARVIS (ver Docs/DISEÑO.md, «Estilo JARVIS»): con el fondo HUD, en toda la app ----------
     jv_cyan: str = "#5fdcff"  # líneas, valores y lo elegido
     jv_ink: str = "#e6f8ff"  # el texto: blanco con un toque cian
     jv_dim: str = "#7fa9c2"  # el texto secundario: cian grisáceo
-    jv_fill: str = "#050f1e"  # el relleno de los paneles: marino casi negro
+    jv_fill: str = "#040b16"  # el relleno de los paneles: marino casi negro
     jv_scan: int = 9  # la opacidad (0 a 255) de las líneas de barrido de los paneles
 
     # ---------- componentes (kyora/ui/hud.py `paint_panel`) ----------

@@ -21,6 +21,10 @@ class SystemStats {
     this.carrier,
     this.cellLevel,
     this.batteryTemp,
+    this.transport,
+    this.metered,
+    this.wifiLinked,
+    this.wifiOnline,
   });
 
   /// La batería, de 0 a 100.
@@ -56,8 +60,23 @@ class SystemStats {
   /// La temperatura de la batería, en grados.
   final double? batteryTemp;
 
+  /// Por dónde sale ahora a internet: `wifi`, `cellular`, `ethernet`, `bluetooth` u `other` (`null` si no hay red o no se pudo leer).
+  final String? transport;
+
+  /// ¿La red de ahora es de pago por uso? (datos móviles, o un Wi-Fi que Android marca así).
+  final bool? metered;
+
+  /// ¿Hay un Wi-Fi conectado? Lo dice el sistema de redes (`ConnectivityManager`), que no depende de ningún permiso.
+  final bool? wifiLinked;
+
+  /// ¿Ese Wi-Fi tiene salida a internet?
+  final bool? wifiOnline;
+
   /// ¿Está conectado a un Wi-Fi? (encendido no basta).
-  bool get wifiConnected => wifiRssi != null || ip != null;
+  bool get wifiConnected => wifiLinked ?? (wifiRssi != null || ip != null);
+
+  /// ¿Sale a internet por datos móviles (y no por Wi-Fi)? Es lo que activa el ahorro de datos.
+  bool get onMobileData => transport == 'cellular';
 
   /// La memoria en uso, de 0 a 1.
   double? get ramUsed => ramTotal == null || ramFree == null || ramTotal! <= 0 ? null : ((ramTotal! - ramFree!) / ramTotal!).clamp(0.0, 1.0);
@@ -88,6 +107,10 @@ class SystemStats {
     carrier: _text(map['carrier']),
     cellLevel: _int(map['cellLevel']),
     batteryTemp: map['batteryTemp'] is num ? (map['batteryTemp']! as num).toDouble() : null,
+    transport: _text(map['transport']),
+    metered: map['metered'] as bool?,
+    wifiLinked: map['wifiLinked'] as bool?,
+    wifiOnline: map['wifiOnline'] as bool?,
   );
 }
 

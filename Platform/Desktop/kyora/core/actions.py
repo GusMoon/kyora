@@ -5,6 +5,8 @@ invocan siempre estas mismas acciones por su nombre.
 """
 import logging
 
+from kyora.core.sections import NAMES
+
 log = logging.getLogger("kyora.actions")
 
 
@@ -18,6 +20,7 @@ class ActionError(Exception):
 class ActionRegistry:
     def __init__(self):
         self._actions = {}
+        self.gate = None  # (nombre, datos) -> la sección apagada a la que pertenece la acción, o ""
 
     def register(self, name, fn, destructive=False):
         self._actions[name] = (fn, destructive)
@@ -33,6 +36,9 @@ class ActionRegistry:
         if name not in self._actions:
             return {"ok": False, "error": {"code": "unknown_action", "message": f"No existe la acción {name}"}}
         fn, _ = self._actions[name]
+        off = self.gate(name, payload or {}) if self.gate is not None else ""
+        if off:
+            return {"ok": False, "error": {"code": "section_off", "message": f"{NAMES.get(off, off)} está apagada en Configuración"}}
         try:
             return {"ok": True, "data": fn(**(payload or {}))}
         except ActionError as err:

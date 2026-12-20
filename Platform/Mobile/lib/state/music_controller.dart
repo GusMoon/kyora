@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../data/chat_backend.dart';
+import '../data/data_usage.dart';
 import '../data/music_backend.dart';
 import '../data/music_store.dart';
 import '../models/track.dart';
@@ -14,7 +15,12 @@ enum TrackState { pending, saving, saved, failed }
 /// Con la app abierta escucha a Supabase (Realtime) para tener la lista al día. Las canciones **no se guardan solas**: esperan en el
 /// servidor hasta que las mueves a un álbum ([moveToAlbum]), que las baja a esa carpeta del teléfono y las borra del servidor.
 class MusicController extends ChangeNotifier {
-  MusicController(this._backend, this._store, this._saver);
+  MusicController(this._backend, this._store, this._saver, {DataGate gate = DataGate.open}) : _gate = gate; // ignore: prefer_initializing_formals
+
+  final DataGate _gate;
+
+  /// ¿Los datos móviles tienen en pausa la música de la nube?
+  bool get paused => !_gate.allows(DataUse.music);
 
   final MusicBackend _backend;
   final MusicStore _store;
@@ -88,6 +94,12 @@ class MusicController extends ChangeNotifier {
   /// Vuelve a pedir la lista y, si toca, guarda solas las canciones nuevas.
   Future<void> refresh() async {
     if (_refreshing) return;
+    if (paused) {
+      error = DataGate.pausedText;
+      loading = false;
+      _tell();
+      return;
+    }
     _refreshing = true;
     try {
       tracks = await _backend.listTracks();
@@ -106,6 +118,7 @@ class MusicController extends ChangeNotifier {
   /// el aviso para la persona.
   Future<String> moveToAlbum(Track track, LocalFolder album) async {
     if (_saving.contains(track.id)) return 'Ya se está guardando.';
+    if (paused) return DataGate.pausedText;
     final tree = settings.treeUri;
     if (tree == null || tree.isEmpty) return 'Primero elige la carpeta de tu música.';
     _saving.add(track.id);
@@ -139,6 +152,11 @@ class MusicController extends ChangeNotifier {
   /// Baja una canción y la deja en la carpeta elegida.
   Future<void> save(Track track, {bool quiet = false}) async {
     if (_saving.contains(track.id) || _saved.contains(track.id)) return;
+    if (paused) {
+      _failed[track.id] = DataGate.pausedText;
+      _tell();
+      return;
+    }
     _saving.add(track.id);
     _failed.remove(track.id);
     _tell();

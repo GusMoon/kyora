@@ -449,3 +449,86 @@ def test_find_claude_looks_at_the_override_the_path_and_the_vscode_extension(tmp
     found = puente.find_claude({}, which=lambda n: None, home=tmp_path)
     assert "claude-code-2.1.10" in found  # la versión más alta (por números, no por letras)
     assert puente.find_claude({}, which=lambda n: None, home=tmp_path / "otra") is None
+
+
+# ---------- CLAUDE en el móvil: modelo, traspaso y chats nuevos ----------
+
+def test_a_prompt_that_asks_for_another_model_frees_the_waiting_session():
+    class Handover(FakePuente):
+        def rpc(self, name, payload=None):
+            if name == "claude_prompt_claim":
+                self.calls.append((name, payload or {}))
+                return {"text": None, "handover": True, "remote": True}
+            return super().rpc(name, payload)
+
+    server = Handover()
+    b, _ = bridge(server)
+    assert b.stop(STOP) is None
+    assert server.sessions[-1][0] == "idle"  # inactiva: Kyora de escritorio la reanuda con el modelo nuevo
+
+
+def test_the_model_is_only_sent_when_known():
+    server = FakePuente()
+    b, _ = bridge(server)
+    b.set_state({"session_id": "s1", "cwd": "C:/repos/kyora"}, "idle")
+    b.set_state({"session_id": "s1", "cwd": "C:/repos/kyora"}, "working", "", "claude-opus-5-5")
+    assert "p_model" not in server.calls[0][1]
+    assert server.calls[1][1]["p_model"] == "claude-opus-5-5"
+
+
+def test_resuming_for_a_new_model_claims_without_handover_and_passes_the_model():
+    server = FakeOrphans([{**ORPHAN, "model": "claude-sonnet-5-5"}])
+    server.prompts = ["ahora con sonnet"]
+    spawn = Spawner()
+    assert resumer(server, spawn).tick() == ["s9"]
+    claim = next(p for n, p in server.calls if n == "claude_prompt_claim")
+    assert claim["p_resume"] is True
+    command = spawn.runs[0][0]
+    assert command[:6] == ["C:/bin/claude.exe", "-p", "--resume", "s9", "--model", "claude-sonnet-5-5"]
+
+
+class FakeFresh(FakePuente):
+    def __init__(self, fresh=()):
+        super().__init__()
+        self.fresh = list(fresh)
+        self.taken = []
+
+    def rpc(self, name, payload=None):
+        payload = payload or {}
+        if name == "claude_prompt_fresh":
+            self.calls.append((name, payload))
+            return [f for f in self.fresh if f["id"] not in [t[0] for t in self.taken]]
+        if name == "claude_prompt_take":
+            self.calls.append((name, payload))
+            item = next((f for f in self.fresh if f["id"] == payload["p_id"]), None)
+            if item is None or any(t[0] == payload["p_id"] for t in self.taken):
+                return None
+            self.taken.append((payload["p_id"], payload["p_session"]))
+            return item["text"]
+        return super().rpc(name, payload)
+
+
+def test_a_new_chat_from_the_phone_starts_a_session_with_its_own_id_and_model():
+    server = FakeFresh([{"id": "r1", "session_id": None, "project": "web", "cwd": "C:/repos/web", "model": "claude-opus-5-5",
+                         "text": "crea el README"}])
+    spawn = Spawner()
+    r = resumer(server, spawn)
+    assert r.launch(new_id=lambda: "11111111-2222-3333-4444-555555555555") == ["11111111-2222-3333-4444-555555555555"]
+    command, kwargs = spawn.runs[0]
+    assert command[:6] == ["C:/bin/claude.exe", "-p", "--session-id", "11111111-2222-3333-4444-555555555555", "--model",
+                           "claude-opus-5-5"]
+    assert command[6] == puente.FROM_PHONE + "crea el README"
+    assert kwargs["cwd"] == "C:/repos/web"
+    assert server.taken == [("r1", "11111111-2222-3333-4444-555555555555")]
+    assert server.sessions[0][0] == "working"
+    assert r.launch() == []  # ya se lo llevó: no se abre dos veces
+
+
+def test_an_old_chat_is_reopened_and_a_missing_project_folder_expires_the_prompt():
+    server = FakeFresh([{"id": "r1", "session_id": "s5", "project": "web", "cwd": "C:/repos/web", "model": "", "text": "sigue"},
+                        {"id": "r2", "session_id": None, "project": "x", "cwd": "C:/no/existe", "model": "", "text": "hola"}])
+    spawn = Spawner()
+    r = puente.Resumer(server, claude="claude", popen=spawn, is_dir=lambda p: p == "C:/repos/web")
+    assert r.launch() == ["s5"]
+    assert spawn.runs[0][0] == ["claude", "-p", "--resume", "s5", puente.FROM_PHONE + "sigue"]
+    assert server.expired == ["r2"]

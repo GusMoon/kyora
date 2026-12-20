@@ -51,8 +51,8 @@ def paint_backdrop(p, shape, theme, opacity=1.0):
 
 
 def free_zone(screen, theme):
-    """(arriba, abajo) de la franja libre del escritorio, en coordenadas de `screen`: entre la hora (arriba a la
-    izquierda) y la banda de abajo. Lo emergente va ahí si cabe."""
+    """(arriba, abajo) de la franja libre del escritorio, en coordenadas de `screen`: bajo la hora (arriba al centro)
+    y hasta el borde de abajo. Lo emergente va ahí si cabe."""
     top = theme.desk_top_room
     bottom = screen.height() - theme.band_height - theme.desk_gap
     if bottom - top < screen.height() // 3:  # pantalla muy baja: toda la pantalla
@@ -427,16 +427,19 @@ def paint_hatch(p, rect, color, gap=6, width=1):
     p.restore()
 
 
-def paint_row(p, rect, theme, selected=False, hover=False):
-    """El fondo de una fila de lista: la elegida, más clara y con una barra de acento a la izquierda."""
+def paint_row(p, rect, theme, selected=False, hover=False, flat=False):
+    """El fondo de una fila de lista: la elegida, más clara y con una barra de acento a la izquierda. `flat` (las listas del
+    escritorio): solo un velo apenas visible y la barra, sin el extremo en ángulo."""
     if not (selected or hover):
         return
     rect = QRectF(rect)
     accent = QColor(theme.gold)
     p.save()
     p.setRenderHint(QPainter.Antialiasing, False)
-    p.fillRect(rect, QColor(theme.plate_pick if selected else theme.hover))
-    if selected:  # la barra del acento a la izquierda y, a la derecha, el extremo en ángulo
+    p.fillRect(rect, tint(accent, 16 if selected else 8) if flat else QColor(theme.plate_pick if selected else theme.hover))
+    if selected and flat:
+        p.fillRect(QRectF(rect.left(), rect.top(), 2, rect.height()), accent)
+    elif selected:  # la barra del acento a la izquierda y, a la derecha, el extremo en ángulo
         p.fillRect(QRectF(rect.left(), rect.top(), 3, rect.height()), accent)
         p.fillRect(QRectF(rect.left(), rect.bottom() - 1, rect.width() * 0.4, 1), tint(accent, 150))
         p.setRenderHint(QPainter.Antialiasing)

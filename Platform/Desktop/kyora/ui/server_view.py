@@ -1,21 +1,19 @@
-"""El Server en el escritorio (ver Docs/DISEÑO.md, «Server»): tus archivos entre la PC y el móvil, puestos **en el propio
-fondo**, sin ventana ni contenedor y siempre detrás de las ventanas. Se abre tocando el servidor del escritorio (o con
-Ctrl+Shift+C) y se cierra con su ✕, Esc o un clic en vacío; Ctrl+Shift+H lo trae al frente junto con el escritorio.
+"""El Server en el escritorio (ver Docs/DISEÑO.md, «Server»): tus archivos entre la PC y el móvil. Vive en el detalle del nivel
+de almacenamiento de la torre (desk_scene.py): el nivel MED-02 es su pieza principal arriba a la izquierda, con las
+categorías (Imágenes, Audio, Videos, Documentos) como textos en su esquina. Esta capa abarca dos zonas, que le pone la escena
+con `set_embedded` (el resto de su rectángulo es transparente al ratón: es de la escena) y siempre va detrás de las ventanas,
+como el resto del escritorio:
 
-- Al abrirse, los cuatro módulos salen del servidor pequeño (abajo a la derecha) y se despliegan a la izquierda, bajo la
-  hora (server_model.py). Cada módulo es una categoría (Imágenes, Audio, Videos, Documentos); un clic en él o en su
-  rótulo la elige y otro clic la suelta.
-- A la derecha, arriba: la conexión, lo que ocupa la nube (de 1 GB) y Limpiar, Carpeta, Pegar y Enviar.
-- Debajo, solo con una categoría elegida: los nombres de sus archivos en lista, del más nuevo al más antiguo; a su lado,
-  solo con un archivo elegido, su contenido (imagen, video, audio, PDF o texto) y lo que se puede hacer con él: abrir,
-  enseñarlo en su carpeta, copiarlo, quitarlo de la nube (se queda en la PC) o borrarlo de las dos partes (estas dos
-  piden una segunda pulsación).
+- **Debajo del panel grande**: los nombres de los archivos de la categoría elegida, del más nuevo al más antiguo.
+- **A la derecha**: arriba, la conexión, lo que ocupa la nube (de 1 GB) y Limpiar, Carpeta, Pegar y Enviar; debajo, el
+  contenido del archivo elegido (imagen, video, audio, PDF o texto) y lo que se puede hacer con él: abrirlo, enseñarlo en su
+  carpeta, copiarlo, quitarlo de la nube (se queda en la PC) o borrarlo de las dos partes (estas dos piden una segunda
+  pulsación).
 - «Limpiar» quita de la nube lo que ya está guardado en esta PC (de la categoría elegida o de todo), para liberar
   espacio; también pide una segunda pulsación.
-- Detrás de todo eso el fondo se oscurece un poco, para que se lea (`paint_shade`, lo pinta el escritorio).
 
-Para mandar: suelta archivos o carpetas sobre el modelo o la lista, o pulsa «Enviar» o «Pegar» (también capturas). Con
-el escritorio al frente valen además las teclas: Ctrl+V, +, flechas, 1 a 4, Enter, Supr y Esc.
+Para mandar: suelta archivos o carpetas sobre el nivel o la lista, o pulsa «Enviar» o «Pegar» (también capturas). Con el
+escritorio al frente valen además las teclas: Ctrl+V, +, ↑/↓, Enter, Supr y Esc.
 
 Los datos vienen del servicio (`kyora/chat/service.py`): `call("chat.…")` para pedir y `on_event(evento)` para lo que
 llega solo.
@@ -27,7 +25,6 @@ from datetime import datetime
 from pathlib import Path
 
 from PySide6.QtCore import (
-    QEasingCurve,
     QMimeData,
     QPointF,
     QRectF,
@@ -43,22 +40,21 @@ from PySide6.QtGui import (
     QKeySequence,
     QPainter,
     QPen,
-    QRadialGradient,
+    QRegion,
 )
 from PySide6.QtWidgets import QApplication, QFileDialog, QLayout, QWidget
 
 from kyora.chat.categories import CATEGORIES, category_of, clean_plan, items, summary
 from kyora.search.folders import human_size
-from kyora.ui import desk_models, fonts, glyphs, hud
-from kyora.ui.anim import Tween
+from kyora.ui import fonts, glass, glyphs, hud
 from kyora.ui.explorer.preview import PreviewPane, kind_of
 from kyora.ui.explorer.style import stylesheet
-from kyora.ui.server_model import ServerModel, paint_category_glyph
 from kyora.ui.trace import LayerTrace
 
 log = logging.getLogger("kyora.ui")
 
-HEAD_H = 156  # la cabecera: título, estado, espacio, botones y dos líneas de aviso
+HEAD_H = 128  # la cabecera: estado, espacio, botones y dos líneas de aviso
+PAD = 18  # el aire dentro del panel
 LIST_HEAD = 30  # el rótulo de la lista
 ROW_H = 32
 BUTTON_H = 28
@@ -73,15 +69,14 @@ DEVICES = {"pc": "PC", "movil": "Móvil"}
 STATES = {
     "unconfigured": ("Sin configurar", "rellena Server/supabase/.env", "warn"),
     "connecting": ("Conectando…", "", "dim"),
+    "paused": ("Apagado", "enciéndelo en Configuración", "dim"),
     "online": ("En línea", "", "holo"),
     "offline": ("Sin conexión", "los archivos saldrán al volver", "warn"),
     "auth_error": ("No se pudo entrar", "correo o contraseña mal en Server/supabase/.env", "warn"),
 }
 NO_NETWORK = "Sin conexión con Supabase"  # el detalle de siempre sin red: no añade nada al «Sin conexión»
 AUTH_HELP = "Corrige CHAT_EMAIL y CHAT_PASSWORD en Server/supabase/.env y vuelve a abrir el Server (Ctrl+Shift+C)."
-CLOSE_SIDE = 26
-TOOL_MAX = 150  # el ancho máximo de un botón de la cabecera: van juntos a la derecha
-OPEN_MS, SHUT_MS = 460, 220  # lo que tardan los módulos en desplegarse al abrir y en recogerse al cerrar
+OPEN_MS, SHUT_MS = 380, 200  # lo que tardan el marco y lo de dentro en trazarse y en recogerse
 TOOLS = (("clean", "Limpiar"), ("folder", "Carpeta"), ("paste", "Pegar"), ("send", "+ Enviar"))
 ACTIONS = (("open", "Abrir"), ("reveal", "Carpeta"), ("copy", "Copiar"), ("cloud", "Quitar de la nube"),
            ("delete", "Borrar"))
@@ -173,51 +168,34 @@ def modal_open():
     return QApplication.activeModalWidget() is not None
 
 
-def zones(width, height, theme):
-    """Dónde va cada parte del Server en una pantalla de `width` × `height` (la capa acaba encima de la banda): el
-    modelo en la columna de la izquierda, bajo la hora (donde está el árbol); en la columna del centro, la cabecera
-    arriba y debajo la lista (a la izquierda) y el contenido con sus botones (a la derecha). La PC y el servidor
-    pequeño, a la derecha del todo, quedan libres."""
-    t = theme
-    desk = desk_models.desk_layout(width, height - t.band_height, t)
-    info = desk.info
-    head = QRectF(info.left() + 14, info.top() + 12, info.width() - 28, HEAD_H)
-    frame = head.adjusted(-14, -12, 14, 6)
-    top = frame.bottom() + 18
-    bottom = info.bottom()
-    gap = 18
-    list_w = round((info.width() - gap) * (0.5 if info.width() >= 800 else 0.56))
-    title = QRectF(info.left(), top, list_w, LIST_HEAD)
-    files = QRectF(info.left(), title.bottom(), list_w, max(bottom - title.bottom(), 2 * ROW_H))
-    right = info.left() + list_w + gap
-    side = info.right() - right
-    preview = QRectF(right, top, side, max(bottom - top - ACT_H - 10, 80))
-    actions = QRectF(right, preview.bottom() + 10, side, ACT_H)
-    return {"head": head, "frame": frame, "preview": preview, "actions": actions, "model": QRectF(desk.left),
-            "title": title, "files": files}
+def zones(detail, files):
+    """Dónde va cada parte del Server, en coordenadas de la propia capa. `detail`: el panel de la derecha (arriba, la
+    conexión, el espacio y los botones; debajo, el contenido del archivo elegido y, abajo, lo que se puede hacer con él).
+    `files`: el sitio de la lista, debajo del panel grande del nivel (su rótulo arriba y los nombres de los archivos)."""
+    box = QRectF(detail)
+    inner = box.adjusted(PAD, PAD, -PAD, -PAD)
+    head = QRectF(inner.left(), inner.top(), inner.width(), HEAD_H)
+    actions = QRectF(inner.left(), max(inner.bottom() - ACT_H, head.bottom() + 60), inner.width(), ACT_H)
+    top = head.bottom() + 8
+    preview = QRectF(inner.left(), top, inner.width(), max(actions.top() - 10 - top, 40))
+    list_frame = QRectF(files)
+    inside = list_frame.adjusted(PAD - 6, 10, -(PAD - 6), -10)
+    title = QRectF(inside.left(), inside.top(), inside.width(), min(LIST_HEAD, max(inside.height(), 0)))
+    rows = QRectF(inside.left(), title.bottom(), inside.width(), max(inside.bottom() - title.bottom(), 0))
+    return {"head": head, "frame": box, "preview": preview, "actions": actions, "title": title, "files": rows,
+            "list_frame": list_frame}
 
 
 def paint_holo_button(p, rect, text, theme, state="idle"):
     """Un botón del Server: el mismo que el resto de la app (`hud.paint_button`, en ángulo). `state`: idle, hover,
     active, danger o disabled."""
-    hud.paint_button(p, rect, text, theme, state)
+    glass.paint_button(p, rect, text, theme, state)
 
 
-def paint_frame(p, rect, theme, drawn=1.0, cut=None):
-    """Un marco JARVIS sin cabecera (la de la información, el de la lista, el del contenido): marino translúcido con
-    líneas de barrido, contorno fino cortado en dos esquinas trazado según `drawn` y escuadras en las otras dos."""
-    rect = QRectF(rect)
-    t = theme
-    cut = t.chamfer if cut is None else cut
-    shape = hud.panel_path(rect, cut)
-    p.save()
-    p.setRenderHint(QPainter.Antialiasing)
-    p.fillPath(shape, hud.tint(t.frame, 205))
-    p.fillPath(shape, QColor(t.card_veil))
-    p.restore()
-    hud.paint_scanlines(p, shape, t)
-    hud.paint_traced_outline(p, rect, t.card_edge, drawn, cut)
-    hud.paint_corners(p, rect, t, drawn=drawn, corners=("tl", "br"))
+def paint_frame(p, rect, theme, drawn=1.0):
+    """Un marco sin cabecera (el de la lista, el del contenido): contorno fino recto y sin fondo, trazado según `drawn`
+    (ver glass.py)."""
+    glass.paint_glass_frame(p, rect, theme, drawn)
 
 
 # ---------------------------------------------------------------- la lista de archivos
@@ -318,7 +296,7 @@ class FileList(QWidget):
             p.setFont(fonts.label(t))
             p.setPen(hud.tint(t.ink, 190))
             p.drawText(QRectF(self.rect()), Qt.AlignCenter,
-                       "NADA AQUÍ TODAVÍA · SUELTA ARCHIVOS SOBRE EL MODELO PARA ENVIARLOS")
+                       "NADA AQUÍ TODAVÍA · SUELTA ARCHIVOS SOBRE EL NIVEL PARA ENVIARLOS")
             return
         first = int(self.scroll // ROW_H)
         for i in range(first, min(len(self.rows), first + self.height() // ROW_H + 2)):
@@ -328,11 +306,11 @@ class FileList(QWidget):
 
     def _paint_row(self, p, rect, message, att, selected, hover):
         t = self.theme
-        hud.paint_row(p, rect, t, selected=selected, hover=hover)
+        hud.paint_row(p, rect, t, selected=selected, hover=hover, flat=True)
         p.fillRect(QRectF(rect.left(), rect.bottom() - 1, rect.width(), 1), hud.tint(t.gold, 30))
         icon = QRectF(rect.left() + 12, rect.center().y() - 8, 16, 16)
         p.setPen(glyphs.pen(QColor(t.gold), 1.3))
-        paint_category_glyph(p, icon, category_of(att.get("mime_type")))
+        glyphs.category(p, icon, category_of(att.get("mime_type")))
         p.setBrush(Qt.NoBrush)
         local = local_file(att)
         place = place_text(message, att, local)
@@ -341,7 +319,7 @@ class FileList(QWidget):
         p.setFont(small)
         right = rect.right() - 10
         if rect.width() >= 420 or place in ("ERROR", "PERDIDO", "EN ESPERA"):  # en una lista estrecha, solo si avisa
-            tag = place_tag(message, att, local) if rect.width() >= 600 else place  # el origen, si cabe
+            tag = place_tag(message, att, local) if rect.width() >= 760 else place  # el origen, si cabe
             tag_w = max(metrics.horizontalAdvance("SOLO NUBE"), metrics.horizontalAdvance(tag)) + 8
             p.setPen(QColor(t.warn) if place in ("ERROR", "PERDIDO") else
                      QColor(t.gold) if place == "NUBE + PC" else hud.tint(t.ink, 170))
@@ -352,7 +330,7 @@ class FileList(QWidget):
         p.drawText(QRectF(right - 76, rect.top(), 76, rect.height()), Qt.AlignRight | Qt.AlignVCenter,
                    human_size(int(att.get("size_bytes") or 0)))
         right -= 90
-        if rect.width() >= 600:  # con sitio, de dónde vino y cuándo
+        if rect.width() >= 760:  # con sitio, de dónde vino y cuándo
             meta = f"{device_name(message.get('device'))} · {when_text(message.get('sent_at'))}"
             p.setPen(hud.tint(t.ink, 160))
             p.drawText(QRectF(right - 170, rect.top(), 170, rect.height()), Qt.AlignRight | Qt.AlignVCenter,
@@ -371,10 +349,8 @@ class FileList(QWidget):
 class ServerView(QWidget):
     notify = Signal(str)  # un aviso corto (archivo nuevo o error sin el escritorio a la vista)
     shown_changed = Signal(bool)
-    back = Signal()  # su ✕ (o Esc sin nada elegido): que lo cierre quien lo abrió
-    MODEL = ServerModel  # el holograma de la izquierda
-    TITLE, SUBTITLE = "SERVER", "// TUS ARCHIVOS"
-    HINT = "ELIGE UN MÓDULO PARA VER SUS ARCHIVOS"
+    category_changed = Signal(str)  # lo que se enseña pasó a otra categoría (al mandar un archivo): que lo siga la tarjeta
+    HINT = "ELIGE UNA CATEGORÍA ARRIBA A LA IZQUIERDA"
     TOOLS = TOOLS
     _answered = Signal(object, str)  # (respuesta de chat.send, qué se mandó)
 
@@ -387,13 +363,12 @@ class ServerView(QWidget):
         self.setAcceptDrops(True)
         self.setMouseTracking(True)
         self.theme, self._call, self._in_sight, self._step_back = theme, call, in_sight, step_back
+        self._detail, self._files = QRectF(), QRectF()  # el panel de la derecha y la lista, en coordenadas de la capa
         self.shown = False
-        self.source = None  # de dónde salen los módulos al abrir (el servidor pequeño del escritorio)
-        self.unfold = 1.0  # 0: recogido en el servidor pequeño; 1: desplegado a la izquierda
         self.messages = []
         self.device, self.state, self.detail = "pc", "connecting", ""
         self.usage, self.limit, self.folder = None, 1_000_000_000, ""
-        self.category = ""  # la elegida en el modelo ("" ninguna: no hay lista)
+        self.category = ""  # la que enseña ("" ninguna: no hay lista)
         self.selected = ""  # id del adjunto elegido ("" ninguno: no hay contenido)
         self._armed = None  # (acción, id) que espera la segunda pulsación
         self._hover = None
@@ -404,8 +379,6 @@ class ServerView(QWidget):
         self._forget = QTimer(self)  # el aviso se va solo
         self._forget.setSingleShot(True)
         self._forget.timeout.connect(self._clear_note)
-        self.model = self.MODEL(theme, self)
-        self.model.picked.connect(self.choose_category)
         self.list = FileList(theme, self)
         self.list.chosen.connect(self.choose)
         self.list.activated.connect(lambda att_id: self.act("open", att_id))
@@ -416,7 +389,6 @@ class ServerView(QWidget):
         self.preview.hide()
         self._answered.connect(self._sent)
         self.trace = LayerTrace(self, enter_ms=OPEN_MS, leave_ms=SHUT_MS, on_drawn=lambda _d: self.update())
-        self._unfolding = Tween(self, self._set_unfold, self._unfolded, frame_ms=12)
         self.retheme(theme)
         self.hide()
         if shown:
@@ -425,27 +397,16 @@ class ServerView(QWidget):
     # ---------- sitio ----------
 
     def rects(self):
-        """Las zonas (`zones`) para esta pantalla: la capa ocupa todo menos la banda de abajo."""
-        return zones(self.width(), self.height() + self.theme.band_height, self.theme)
+        """Las zonas (`zones`) de esta capa: su panel de la derecha y el sitio de la lista (en coordenadas de la capa)."""
+        return zones(self._detail, self._files)
 
     def tool_rects(self):
-        """Los botones de la cabecera: juntos a la derecha, repartiéndose el ancho sin pasar de `TOOL_MAX`."""
+        """Los botones de la cabecera: en una fila, repartiéndose el ancho."""
         head = self.rects()["head"]
-        font = fonts.label(self.theme)
-        tools = self.TOOLS
-        widths = [QFontMetrics(font).horizontalAdvance(fonts.upper(label)) + 22 for _key, label in tools]
-        spare = (head.width() - sum(widths) - 6 * (len(tools) - 1)) / len(tools)
-        widths = [min(max(width + spare, 24), max(TOOL_MAX, width)) for width in widths]
-        out, x = {}, head.right() - sum(widths) - 6 * (len(tools) - 1)
-        for (key, _label), width in zip(tools, widths):
-            out[key] = QRectF(x, head.top() + 86, width, BUTTON_H)
-            x += width + 6
-        return out
-
-    def close_rect(self):
-        """La ✕, arriba a la derecha de la cabecera, en la línea del título."""
-        head = self.rects()["head"]
-        return QRectF(head.right() - CLOSE_SIDE + 4, head.top() - 6, CLOSE_SIDE, CLOSE_SIDE)
+        n = len(self.TOOLS)
+        width = (head.width() - 6 * (n - 1)) / n
+        return {key: QRectF(head.left() + i * (width + 6), head.top() + 60, width, BUTTON_H)
+                for i, (key, _label) in enumerate(self.TOOLS)}
 
     def action_rects(self):
         """Los botones bajo el contenido, en las filas que hagan falta; cada fila ocupa todo el ancho."""
@@ -470,25 +431,11 @@ class ServerView(QWidget):
         return out
 
     def list_rect(self):
-        """La lista ocupa lo que piden sus filas (al menos dos), sin pasar de su zona."""
-        files = self.rects()["files"]
-        tall = min(max(len(self.list.rows), 2) * ROW_H, files.height())
-        return QRectF(files.left(), files.top(), files.width(), tall)
-
-    def model_rect(self):
-        """Dónde está el modelo ahora: desplegado en su zona o, mientras se abre o se cierra, de camino desde el
-        servidor pequeño (`source`)."""
-        target = self.rects()["model"]
-        if self.source is None or self.unfold >= 1.0:
-            return target
-        e = max(self.unfold, 0.0)
-        s = self.source
-        return QRectF(s.left() + (target.left() - s.left()) * e, s.top() + (target.top() - s.top()) * e,
-                      s.width() + (target.width() - s.width()) * e, s.height() + (target.height() - s.height()) * e)
+        """Los nombres de los archivos ocupan todo el sitio de la lista, debajo de su rótulo."""
+        return self.rects()["files"]
 
     def _arrange(self):
         r = self.rects()
-        self.model.setGeometry(self.model_rect().toAlignedRect())
         self.list.setGeometry(self.list_rect().toAlignedRect())
         self.preview.setGeometry(r["preview"].adjusted(2, 2, -2, -2).toAlignedRect())
 
@@ -498,26 +445,33 @@ class ServerView(QWidget):
 
     # ---------- mostrar y ocultar ----------
 
-    def set_source(self, rect):
-        """El servidor pequeño del escritorio: de ahí salen los módulos al abrir y ahí vuelven al cerrar."""
-        self.source = QRectF(rect) if rect is not None else None
-
-    def _set_unfold(self, value):
-        self.unfold = float(value)
-        self.model.set_spread(min(max((self.unfold - 0.35) / 0.65, 0.0), 1.0))
-        self.model.setGeometry(self.model_rect().toAlignedRect())
-
-    def _unfolded(self):
-        if not self.shown:  # se terminó de recoger
-            self.hide()
+    def set_embedded(self, rect, files=None):
+        """La escena lo pone en `rect` (el panel de detalle, en la pantalla) con la lista en `files` (debajo del panel grande
+        del nivel) o, con None, lo quita. La capa abarca las dos zonas, pero solo ellas existen para el ratón: lo que queda
+        entre medias (el panel grande) es de la escena."""
+        if rect is None:
+            self.set_shown(False)
+            return
+        detail = QRectF(rect).toAlignedRect()
+        place = QRectF(files).toAlignedRect() if files is not None else QRectF().toAlignedRect()
+        box = detail.united(place) if files is not None else detail
+        if box != self.geometry():
+            self.setGeometry(box)
+        self._detail = QRectF(detail.translated(-box.topLeft()))
+        self._files = QRectF(place.translated(-box.topLeft())) if files is not None else QRectF()
+        region = QRegion(self._detail.toAlignedRect())
+        if files is not None:
+            region = region.united(QRegion(self._files.toAlignedRect()))
+        self.setMask(region)
+        self._arrange()
+        self.set_shown(True)
 
     def toggle(self):
         self.set_shown(not self.shown)
 
     def set_shown(self, shown, remember=False):
-        """Pone o quita el Server del escritorio (no se recuerda: el escritorio arranca siempre con sus modelos; `remember`
-        queda por compatibilidad). Al abrirse, los módulos salen del servidor pequeño y la información se traza; al
-        cerrarse, vuelven a él."""
+        """Pone o quita el Server (`remember` queda por compatibilidad). Al abrirse se trae lo guardado y el marco se
+        traza; al cerrarse se recoge."""
         if shown == self.shown:
             return
         self.shown = shown
@@ -526,24 +480,22 @@ class ServerView(QWidget):
             self._call("chat.refresh")  # y que se repase el servidor ya: lo que cambió llega en un momento
             if self.state in ("auth_error", "unconfigured"):
                 self._call("chat.reload")  # quizá ya se corrigió el .env: se vuelve a leer y a entrar
-            self._set_unfold(0.0 if self.source is not None else 1.0)
+            self._arrange()
             self.show()
             self.raise_()
             self.trace.enter()
-            if self.source is not None:
-                self._unfolding.start(0.0, 1.0, OPEN_MS, QEasingCurve.OutCubic)
         else:
             self.preview.stop()
-            self.category = self.selected = ""
+            self.selected = ""
             self._armed = None
             self._clear_note()
             self.refresh()
-            self.trace.leave()
-            if self.source is not None and not self.isHidden():
-                self._unfolding.start(self.unfold, 0.0, SHUT_MS, QEasingCurve.InCubic)
-            else:
-                self.hide()
+            self.trace.leave(self._gone)
         self.shown_changed.emit(shown)
+
+    def _gone(self):
+        if not self.shown:
+            self.hide()
 
     def refresh_data(self):
         """Todo lo guardado en esta PC (rápido, sin red), con la conexión y el espacio usado."""
@@ -626,33 +578,30 @@ class ServerView(QWidget):
         return [(m, a) for m, a in items(self.mine()) if category_of(a.get("mime_type")) == self.category]
 
     def refresh(self):
-        """Rehace la lista, el modelo y el contenido con los datos de ahora."""
+        """Rehace la lista y el contenido con los datos de ahora."""
         rows = self.rows()
         if not any(a["id"] == self.selected for _m, a in rows):
             self.selected = ""
+        self._arrange()
         self.list.set_rows(rows, self.selected)
         self.list.setGeometry(self.list_rect().toAlignedRect())
         self.list.follow()
         self.list.setVisible(bool(self.category))
-        self.model.set_stats(summary(self.mine()))
-        self.model.set_selected(self.category)
         self._show_preview()
         self.update()
 
     def choose_category(self, key):
-        """Un clic en un módulo: muestra sus archivos; otro clic en el mismo los quita."""
-        if key == self.category:
-            self.clear_selection()
-        elif key in dict(CATEGORIES):
+        """La escena elige la categoría (la tarjeta de la torre): se enseñan sus archivos."""
+        if key != self.category and key in dict(CATEGORIES):
             self.category, self.selected, self._armed = key, "", None
             self._clear_note()
             self.refresh()
 
     def clear_selection(self):
-        """Quita la lista y el contenido. True si había algo elegido."""
-        if not (self.category or self.selected or self._armed):
+        """Quita el archivo elegido (y su contenido). True si había algo elegido."""
+        if not (self.selected or self._armed):
             return False
-        self.category = self.selected = ""
+        self.selected = ""
         self._armed = None
         self._clear_note()
         self.refresh()
@@ -735,9 +684,7 @@ class ServerView(QWidget):
         self.update()
 
     def tool(self, key):
-        if key == "close":
-            self.back.emit()
-        elif key == "folder":
+        if key == "folder":
             self._do("chat.open_folder")
         elif key == "send":
             self.pick_files()
@@ -810,6 +757,7 @@ class ServerView(QWidget):
                 self.category = category_of(att.get("mime_type"))
                 self.selected = att["id"]
                 self.refresh()
+                self.category_changed.emit(self.category)
         else:
             self.say(result["error"]["message"], warn=True)
 
@@ -853,23 +801,13 @@ class ServerView(QWidget):
     def handle_key(self, event):
         """Las teclas del Server (con el escritorio al frente). True si la usó."""
         key, mods = event.key(), event.modifiers()
-        keys = [k for k, _ in CATEGORIES]
         if key == Qt.Key_Escape:
-            if not self.clear_selection():  # sin nada elegido: se cierra
-                self.back.emit()
-            return True
+            return self.clear_selection()  # sin archivo elegido, Esc es de la escena (vuelve a la torre)
         if event.matches(QKeySequence.Paste):
             self.paste()
         elif (key == Qt.Key_O and mods & Qt.ControlModifier) or event.text() == "+":
             self.pick_files()
-        elif key in (Qt.Key_Left, Qt.Key_Right, Qt.Key_Tab):
-            step = -1 if key == Qt.Key_Left else 1
-            start = keys.index(self.category) if self.category else (0 if step < 0 else -1)
-            self.choose_category(keys[(start + step) % len(keys)])
-        elif Qt.Key_1 <= key <= Qt.Key_4:
-            if keys[key - Qt.Key_1] != self.category:
-                self.choose_category(keys[key - Qt.Key_1])
-        elif key in (Qt.Key_Up, Qt.Key_Down) and self.category:
+        elif key in (Qt.Key_Up, Qt.Key_Down) and self.category and self.list.rows:
             self.list.move_by(-1 if key == Qt.Key_Up else 1)
         elif key in (Qt.Key_Return, Qt.Key_Enter) and self.selected:
             self.act("open")
@@ -888,11 +826,10 @@ class ServerView(QWidget):
     def focusNextPrevChild(self, _next):
         return False  # Tab cambia de categoría
 
-    def _drop_here(self, pos):
-        """Se manda solo lo que se suelta sobre el modelo o la lista: soltar en otra parte del escritorio no sube
-        nada sin querer."""
-        r = self.rects()
-        return any(r[key].contains(pos) for key in ("model", "title", "files"))
+    def _drop_here(self, _pos):
+        """La capa es justo el panel: se manda lo que se suelta en él (soltar en otra parte del escritorio no sube
+        nada sin querer). Lo que se suelta sobre el nivel lo recoge la escena y llama a `send`."""
+        return True
 
     def _set_dragging(self, on):
         if on != self._dragging:
@@ -922,8 +859,6 @@ class ServerView(QWidget):
             event.ignore()
 
     def _hit(self, pos):
-        if self.close_rect().contains(pos):
-            return ("tool", "close")
         for key, rect in self.tool_rects().items():
             if rect.contains(pos):
                 return ("tool", key)
@@ -936,12 +871,7 @@ class ServerView(QWidget):
     def _occupied(self, pos):
         """¿Hay algo del Server bajo `pos`? Si no, el clic es del escritorio."""
         r = self.rects()
-        areas = [r["frame"]]
-        if self.category:
-            areas += [r["title"], self.list_rect()]
-        if self.selected:
-            areas += [r["preview"], r["actions"]]
-        return any(area.contains(pos) for area in areas)
+        return r["frame"].contains(pos) or r["list_frame"].contains(pos)
 
     def mouseMoveEvent(self, event):
         hit = self._hit(event.position())
@@ -985,20 +915,8 @@ class ServerView(QWidget):
             hint = self.detail  # qué falta, o por qué no se conecta (no siempre es la red)
         return label + (f" · {hint}" if hint else ""), tone
 
-    def paint_shade(self, p, screen):
-        """Lo que oscurece el fondo detrás del modelo para que se lea (lo pinta el escritorio, bajo todo lo demás): una
-        mancha suave, sin bordes ni cajas. La información ya va en sus marcos."""
-        t = self.theme
-        area = zones(screen.width(), screen.height(), t)["model"]
-        p.save()
-        p.setOpacity(self.trace.opacity())
-        p.translate(area.center())
-        p.scale(area.width() * 0.7, area.height() * 0.6)
-        glow = QRadialGradient(QPointF(0, 0), 1.0)
-        for stop, alpha in ((0.0, 170), (0.55, 120), (1.0, 0)):
-            glow.setColorAt(stop, hud.tint(t.frame, alpha))
-        p.fillRect(QRectF(-1, -1, 2, 2), glow)
-        p.restore()
+    def paint_shade(self, _p, _screen):
+        pass  # el fondo HUD ya es oscuro
 
     def paintEvent(self, _):
         t = self.theme
@@ -1011,54 +929,40 @@ class ServerView(QWidget):
         paint_frame(p, r["frame"], t, drawn)
         self._paint_head(p, r["head"])
         hud.paint_sweep(p, r["frame"], t, drawn)
+        paint_frame(p, r["list_frame"], t, drawn)
         if self.category:
             self._paint_list_head(p, r["title"], self.list_rect())
         else:
             p.setFont(fonts.label(t))
             hud.paint_lead(p, r["title"], self.HINT, hud.tint(t.ink, 185), marker=t.gold)
             p.fillRect(QRectF(r["title"].left(), r["title"].bottom() - 1, r["title"].width(), 1), QColor(t.line))
-        if self.selected:
-            self._paint_content(p, r["preview"])
+        self._paint_content(p, r["preview"])
         if self._dragging:
             self._paint_drop(p, r)
+        p.end()
 
     def _paint_drop(self, p, r):
-        """Dónde se puede soltar: un contorno de rayas alrededor del modelo y la lista, y su rótulo."""
+        """Dónde se puede soltar: un contorno de rayas alrededor del panel y su rótulo."""
         t = self.theme
-        area = r["model"].united(r["files"]).adjusted(4, 4, -4, -4)
-        shape = hud.panel_path(area, 22)
-        p.fillPath(shape, hud.tint(t.gold, 20))
+        area = r["frame"].adjusted(4, 4, -4, -4)
+        p.fillRect(area, hud.tint(t.gold, 20))
         p.setBrush(Qt.NoBrush)
         p.setPen(QPen(QColor(t.gold), 1, Qt.DashLine))
-        p.drawPath(shape)
+        p.drawRect(area)
         text = "SUELTA PARA ENVIAR AL SERVER"
         width = QFontMetrics(fonts.label(t, bold=True)).horizontalAdvance(text) + 10
         corner = QPointF(area.center().x() - width / 2, area.top() - 1)
-        hud.paint_tag(p, QRectF(corner.x(), max(corner.y(), 0), 0, 18), text, t, fill=t.gold)
+        glass.paint_tag(p, QRectF(corner.x(), max(corner.y(), 0), 0, 18), text, t)
 
     def _paint_head(self, p, head):
         t = self.theme
-        tab = hud.paint_tab(p, QRectF(head.left(), head.top() - 3, 0, 21), self.TITLE, t)
-        p.setFont(fonts.label(t, bold=True))
-        p.setPen(QColor(t.dim))
-        close = self.close_rect()
-        p.drawText(QRectF(head.left() + tab + 10, head.top() - 3, close.left() - head.left() - tab - 14, 21),
-                   Qt.AlignLeft | Qt.AlignVCenter, self.SUBTITLE)
-        over = self._hover == ("tool", "close")
-        if over:
-            hud.paint_frame(p, close, t, hover=True)
-        p.setPen(glyphs.pen(QColor(t.ink if over else t.dim), 1.4))
-        glyphs.cross(p, close.adjusted(8, 8, -8, -8))
-        p.fillRect(QRectF(head.left(), head.top() + 23, head.width(), 1), hud.tint(t.gold, 110))
-        p.fillRect(QRectF(head.left(), head.top() + 22, 40, 3), QColor(t.gold))
         text, tone = self.status()
         color = QColor({"warn": t.warn, "holo": t.gold}.get(tone, t.dim))
-        p.fillRect(QRectF(head.left(), head.top() + 34, 6, 6), color)
+        p.fillRect(QRectF(head.left(), head.top() + 5, 6, 6), color)
         p.setFont(fonts.label(t))
         p.setPen(color)
         shown = QFontMetrics(p.font()).elidedText(fonts.upper(text), Qt.ElideRight, int(head.width() - 16))
-        p.drawText(QRectF(head.left() + 14, head.top() + 29, head.width() - 14, 16),
-                   Qt.AlignLeft | Qt.AlignVCenter, shown)
+        p.drawText(QRectF(head.left() + 14, head.top(), head.width() - 14, 16), Qt.AlignLeft | Qt.AlignVCenter, shown)
         self._paint_meter(p, head)
         for key, label in self.TOOLS:
             state = "hover" if self._hover == ("tool", key) else ("active" if key == "send" else "idle")
@@ -1069,13 +973,13 @@ class ServerView(QWidget):
         if note:
             p.setFont(fonts.label(t))
             p.setPen(QColor(t.warn) if self._warn or not self._note else hud.tint(t.ink, 220))
-            p.drawText(QRectF(head.left(), head.top() + 120, head.width(), HEAD_H - 120),
+            p.drawText(QRectF(head.left(), head.top() + 96, head.width(), HEAD_H - 96),
                        Qt.AlignLeft | Qt.AlignTop | Qt.TextWordWrap, note)
 
     def _paint_meter(self, p, head):
         """La línea bajo el estado: lo que ocupa la nube, con su barra."""
         t = self.theme
-        row = QRectF(head.left(), head.top() + 52, head.width(), 18)
+        row = QRectF(head.left(), head.top() + 22, head.width(), 18)
         p.setFont(fonts.label(t))
         p.setPen(hud.tint(t.ink, 190))
         p.drawText(row, Qt.AlignLeft | Qt.AlignVCenter, "NUBE")
@@ -1090,16 +994,20 @@ class ServerView(QWidget):
     def _paint_list_head(self, p, title, files):
         """El rótulo de la lista en su marco: la categoría, cuántos archivos y cuánto ocupan."""
         t = self.theme
-        paint_frame(p, title.united(files), t, self.trace.drawn, cut=10)
         stats = summary(self.mine())[self.category]
         count = stats["count"]
-        hud.paint_section(p, title.adjusted(12, 2, -12, 0), dict(CATEGORIES)[self.category], t,
+        hud.paint_section(p, title.adjusted(0, 2, 0, 0), dict(CATEGORIES)[self.category], t,
                           count=f"{count} {'ARCHIVO' if count == 1 else 'ARCHIVOS'} · {human_size(stats['bytes'])}")
 
     def _paint_content(self, p, rect):
-        """El marco del contenido y los botones del archivo."""
+        """El marco del contenido y los botones del archivo (sin archivo elegido, solo una indicación)."""
         t = self.theme
         paint_frame(p, rect, t, self.trace.drawn)
+        if not self.selected:
+            p.setFont(fonts.label(t))
+            p.setPen(hud.tint(t.ink, 150))
+            p.drawText(rect, Qt.AlignCenter, "ELIGE UN ARCHIVO PARA VER SU CONTENIDO")
+            return
         message, att = self.current()
         local = local_file(att or {})
         for key, area in self.action_rects().items():

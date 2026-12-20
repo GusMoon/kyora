@@ -92,6 +92,9 @@ class VaultFolder {
   int get hashCode => Object.hash(uri, name);
 }
 
+/// Una página de un PDF ya pintada (PNG) y cuántas tiene el documento.
+typedef PdfPage = ({int count, Uint8List image});
+
 /// Carpetas y archivos de una carpeta elegida con el selector de Android: elegirla, ver lo que hay dentro, leer un archivo y abrirlo.
 abstract class VaultSource {
   /// El selector de carpetas del sistema. `null` si se cierra sin elegir.
@@ -108,6 +111,9 @@ abstract class VaultSource {
 
   /// Abre el archivo con otra app del teléfono. `false` si no hay ninguna que sepa.
   Future<bool> open(String uri, String mime);
+
+  /// La página [page] (desde 0) de un PDF, como imagen de [width] de ancho, y cuántas páginas tiene.
+  Future<PdfPage> pdfPage(String uri, {int page = 0, int width = 1200});
 
   /// «Exportar»: abre el selector de archivos del sistema (almacenamiento interno, tarjeta, otros dispositivos), copia lo elegido en `dirUri`
   /// (la raíz si es `null`) y, con `move`, borra los originales. `null` si se cierra el selector sin elegir.
@@ -196,6 +202,14 @@ class AndroidVaultSource implements VaultSource {
     } on MissingPluginException {
       return false;
     }
+  }
+
+  @override
+  Future<PdfPage> pdfPage(String uri, {int page = 0, int width = 1200}) async {
+    final map = await _call(() => _channel.invokeMapMethod<String, Object?>('pdf', {'uri': uri, 'page': page, 'width': width}), 'No se pudo abrir el PDF.');
+    final image = map['png'];
+    if (image is! Uint8List) throw const VaultException('No se pudo abrir el PDF.');
+    return (count: (map['count'] as num?)?.toInt() ?? 1, image: image);
   }
 
   @override
@@ -321,6 +335,17 @@ class FakeVaultSource implements VaultSource {
   Future<bool> open(String uri, String mime) async {
     opened.add(uri);
     return true;
+  }
+
+  /// Los PDF que se pidieron (dirección y página).
+  final List<String> pdfs = [];
+
+  @override
+  Future<PdfPage> pdfPage(String uri, {int page = 0, int width = 1200}) async {
+    pdfs.add('$uri#$page');
+    final bytes = files[uri];
+    if (bytes == null) throw const VaultException('No se pudo abrir el PDF.');
+    return (count: 3, image: bytes);
   }
 
   @override

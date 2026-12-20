@@ -69,13 +69,16 @@ enum SessionState {
 
 /// Una sesión de Claude Code de la PC (la escriben sus hooks).
 class ClaudeSession {
-  const ClaudeSession({required this.id, required this.project, required this.state, required this.updatedAt, this.cwd = '', this.detail = ''});
+  const ClaudeSession({required this.id, required this.project, required this.state, required this.updatedAt, this.cwd = '', this.detail = '', this.model = ''});
 
   final String id;
   final String project;
   final String cwd;
   final SessionState state;
   final String detail;
+
+  /// El modelo con el que la abrió o reanudó el móvil (vacío: el de siempre de Claude Code).
+  final String model;
   final DateTime updatedAt;
 
   factory ClaudeSession.fromJson(Map<String, Object?> json) => ClaudeSession(
@@ -84,6 +87,7 @@ class ClaudeSession {
     cwd: (json['cwd'] as String?) ?? '',
     state: SessionState.parse(json['state']),
     detail: (json['detail'] as String?) ?? '',
+    model: (json['model'] as String?) ?? '',
     updatedAt: DateTime.tryParse('${json['updated_at'] ?? ''}')?.toUtc() ?? DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
   );
 }
@@ -131,6 +135,7 @@ class ClaudeRequest {
     this.options = const [],
     this.answer,
     this.expiresAt,
+    this.newChat = false,
   });
 
   final String id;
@@ -152,6 +157,9 @@ class ClaudeRequest {
 
   /// Hasta cuándo vale (el servidor la da por caducada pasada esta hora, aunque nadie la haya marcado todavía).
   final DateTime? expiresAt;
+
+  /// Un prompt que abre (o reabre) un chat en la PC, en vez de ir a una sesión que espera.
+  final bool newChat;
 
   bool get pending => status == RequestStatus.pending;
 
@@ -179,6 +187,133 @@ class ClaudeRequest {
       options: raw is List ? [for (final o in raw) '$o'] : const [],
       answer: answer is Map ? Map<String, Object?>.from(answer) : null,
       expiresAt: DateTime.tryParse('${json['expires_at'] ?? ''}')?.toUtc(),
+      newChat: json['new_chat'] == true,
     );
   }
 }
+
+// ---------- CLAUDE: proyectos, chats y modelos ----------
+
+DateTime _date(Object? value) => DateTime.tryParse('${value ?? ''}')?.toUtc() ?? DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
+
+/// Un chat de Claude Code guardado en la PC (un `.jsonl` de `~/.claude/projects`): su id es el de la sesión.
+class ClaudeChat {
+  const ClaudeChat({required this.id, required this.title, required this.updatedAt, this.cwd = ''});
+
+  final String id;
+
+  /// El primer mensaje que se le escribió (vacío si no se encontró).
+  final String title;
+
+  /// La carpeta donde se abrió (puede ser una de dentro del proyecto): para reabrirlo, Claude Code arranca ahí.
+  final String cwd;
+  final DateTime updatedAt;
+
+  factory ClaudeChat.fromJson(Map<String, Object?> json) => ClaudeChat(
+    id: '${json['id'] ?? ''}',
+    title: (json['title'] as String?) ?? '',
+    cwd: (json['cwd'] as String?) ?? '',
+    updatedAt: _date(json['updated_at']),
+  );
+}
+
+/// Un proyecto de la PC: una subcarpeta de la carpeta de proyectos, con sus chats (el más reciente primero).
+class ClaudeProject {
+  const ClaudeProject({required this.name, required this.path, required this.updatedAt, this.chats = const []});
+
+  final String name;
+  final String path;
+  final DateTime updatedAt;
+  final List<ClaudeChat> chats;
+
+  factory ClaudeProject.fromJson(Map<String, Object?> json) {
+    final chats = json['chats'];
+    return ClaudeProject(
+      name: '${json['name'] ?? ''}',
+      path: '${json['path'] ?? ''}',
+      updatedAt: _date(json['updated_at']),
+      chats: chats is List ? [for (final c in chats) if (c is Map) ClaudeChat.fromJson(Map<String, Object?>.from(c))] : const [],
+    );
+  }
+}
+
+/// Lo que la PC cuenta de sus proyectos (`claude_catalog`).
+class ClaudeCatalog {
+  const ClaudeCatalog({this.root = '', this.projects = const [], this.error = '', this.updatedAt});
+
+  final String root;
+  final List<ClaudeProject> projects;
+
+  /// Lo que salió mal al leerlos en la PC («La carpeta de proyectos no existe en la PC»), o vacío.
+  final String error;
+  final DateTime? updatedAt;
+
+  factory ClaudeCatalog.fromJson(Map<String, Object?> json) {
+    final projects = json['projects'];
+    return ClaudeCatalog(
+      root: (json['root'] as String?) ?? '',
+      projects: projects is List ? [for (final p in projects) if (p is Map) ClaudeProject.fromJson(Map<String, Object?>.from(p))] : const [],
+      error: (json['error'] as String?) ?? '',
+      updatedAt: DateTime.tryParse('${json['updated_at'] ?? ''}')?.toUtc(),
+    );
+  }
+}
+
+/// Una orden del móvil para la PC (`claude_commands`) y cómo acabó.
+class ClaudeCommand {
+  const ClaudeCommand({required this.id, required this.status, this.result = const {}});
+
+  final String id;
+
+  /// `pending`, `done` o `failed`.
+  final String status;
+  final Map<String, Object?> result;
+
+  bool get done => status != 'pending';
+  bool get ok => status == 'done';
+
+  /// El error que dejó la PC, si falló.
+  String? get error => ok ? null : ((result['error'] as String?) ?? (done ? 'La PC no pudo hacerlo.' : null));
+
+  factory ClaudeCommand.fromJson(Map<String, Object?> json) {
+    final result = json['result'];
+    return ClaudeCommand(id: '${json['id']}', status: (json['status'] as String?) ?? 'pending', result: result is Map ? Map<String, Object?>.from(result) : const {});
+  }
+}
+
+/// Una carpeta de la PC al elegir la carpeta de proyectos.
+typedef PcFolder = ({String name, String path});
+
+/// Lo que se ve de una ruta de la PC: sus carpetas, sus archivos (si se pidieron) y la de arriba (`null` en la lista de unidades, vacía en
+/// la raíz de una unidad).
+class PcFolderList {
+  const PcFolderList({required this.path, required this.parent, required this.dirs, this.files = const []});
+
+  final String path;
+  final String? parent;
+  final List<PcFolder> dirs;
+  final List<PcFolder> files;
+
+  factory PcFolderList.fromJson(Map<String, Object?> json) {
+    List<PcFolder> list(Object? raw) => raw is List ? [for (final d in raw) if (d is Map) (name: '${d['name'] ?? ''}', path: '${d['path'] ?? ''}')] : const [];
+    return PcFolderList(path: (json['path'] as String?) ?? '', parent: json['parent'] as String?, dirs: list(json['dirs']), files: list(json['files']));
+  }
+}
+
+/// Un modelo que se puede elegir para Claude Code (`claude --model <id>`). El id vacío es el que Claude Code use por defecto.
+typedef ClaudeModel = ({String id, String label});
+
+const claudeModels = <ClaudeModel>[
+  (id: '', label: 'Por defecto'),
+  (id: 'claude-fable-5-2', label: 'Fable 5.2'),
+  (id: 'claude-opus-5-5', label: 'Opus 5.5'),
+  (id: 'claude-sonnet-5-5', label: 'Sonnet 5.5'),
+  (id: 'claude-haiku-5-5', label: 'Haiku 5.5'),
+  (id: 'claude-opus-5', label: 'Opus 5'),
+  (id: 'claude-sonnet-5', label: 'Sonnet 5'),
+  (id: 'claude-opus-4-8', label: 'Opus 4.8'),
+  (id: 'claude-haiku-4-5', label: 'Haiku 4.5'),
+];
+
+/// El nombre corto de un modelo (o su id, si no está en la lista).
+String modelLabel(String id) => claudeModels.where((m) => m.id == id).firstOrNull?.label ?? id;

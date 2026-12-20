@@ -1,7 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/account_backend.dart';
@@ -28,8 +32,8 @@ import '../vault_actions.dart';
 import '../vault_viewers.dart';
 import '../widgets/app_backdrop.dart';
 import 'file_navigator.dart';
+import 'file_stage.dart';
 import 'server_model.dart';
-import '../widgets/hack_text.dart';
 
 /// Abre una dirección con la app que toque (el navegador, un visor de PDF…). `true` si alguien la abrió.
 typedef UrlOpener = Future<bool> Function(String url);
@@ -38,6 +42,15 @@ Future<bool> _launch(String url) => launchUrl(Uri.parse(url), mode: LaunchMode.e
 
 /// Elige archivos del teléfono para mandarlos (la galería, la cámara, cualquier archivo).
 typedef FilePick = Future<List<OutgoingFile>> Function(PickSource source);
+
+/// Baja un archivo del servidor (para leer un texto o pintar un PDF en el centro).
+typedef UrlFetch = Future<Uint8List> Function(String url);
+
+Future<Uint8List> _fetch(String url) async {
+  final response = await http.get(Uri.parse(url));
+  if (response.statusCode != 200) throw const VaultException('No se pudo bajar el archivo del servidor.');
+  return response.bodyBytes;
+}
 
 /// Las partes del servidor que se ven como carpetas: **Servidor** (todos los archivos que pasan entre el móvil y la PC, subas desde donde
 /// subas; cada uno dice de dónde vino) y la música enviada.
@@ -58,8 +71,6 @@ ServerModule moduleOf(CloudKind kind) => switch (kind) {
   CloudKind.doc || CloudKind.other => ServerModule.docs,
 };
 
-const _kindOfModule = {ServerModule.images: CloudKind.image, ServerModule.audio: CloudKind.audio, ServerModule.video: CloudKind.video, ServerModule.docs: CloudKind.doc};
-
 /// Lo que guarda cada módulo del servidor (cuántos, cuánto y qué parte del total).
 Map<ServerModule, ModuleStats> moduleStats(List<CloudFile> files) {
   final total = files.fold<int>(0, (n, f) => n + f.size);
@@ -72,19 +83,17 @@ Map<ServerModule, ModuleStats> moduleStats(List<CloudFile> files) {
   return out;
 }
 
-/// **Server**: dos modelos de holograma sobre **un mismo suelo**: a la izquierda **el teléfono** (sus carpetas) y a la derecha **el servidor**
-/// (el mismo modelo que el escritorio, con un módulo por tipo de archivo). Tocar el teléfono abre **Local**; tocar el servidor (o uno de sus
-/// módulos, que filtra por ese tipo) abre **el servidor**. Al abrir uno, su modelo se queda **de fondo, girando despacio y atenuado** (para no
-/// tapar el contenido) y delante va el navegador: la ruleta de carpetas y el panel de la derecha, desde donde se cambia entre Local y
-/// Servidor.
+/// **Archivos** y **Servidor**: los archivos del teléfono (**Local**) o los del servidor, con el navegador de tres partes ([FileNavigator]):
 ///
-/// * **Local**: todas las carpetas del teléfono (con el permiso de acceso a todos los archivos) y tus **favoritas** arriba, en tu orden. Ver
-///   imágenes, vídeos, audios y textos, compartir, subir al servidor, cambiar nombres y traer archivos de otros sitios.
-/// * **Servidor**: «Servidor» (todo lo que pasa entre el móvil y la PC) y «Música»; dentro, por tipo. Cada archivo dice **en qué
-///   dispositivos está** (solo en el servidor, o también en la PC). Se abren, se bajan y se borran de verdad.
+/// * **A la izquierda**, justo debajo de la marca, el rótulo **LOCAL** (o **SERVIDOR**): tocarlo cambia a los archivos del otro lado. Debajo,
+///   las carpetas principales con forma de carpeta: el almacenamiento interno, la tarjeta y las **favoritas** (en el servidor: Servidor y
+///   Música). Dentro de una carpeta, a la izquierda quedan ella y las de su mismo nivel, y arriba la de antes para volver.
+/// * **A la derecha**, la lista de lo que hay en la carpeta elegida.
+/// * **En el centro**, despejado, el modelo del holograma (el teléfono o el servidor) girando. Tocar un archivo lo enseña ahí: imágenes, PDF,
+///   textos (.txt, .md…), vídeos y audios. **Mantenerlo** enseña su información y sus acciones (compartir, subir, nombre, bajar, borrar…).
 ///
-/// Con [focus] es **una sola de las dos** (la ficha «Archivos» del inicio abre Local y la ficha «Servidor», el servidor): se abre directamente
-/// en su navegador, sin la escena ni el cambio entre Local y Servidor, y «atrás» desde su raíz sale de la sección ([onExit]).
+/// La ficha «Archivos» del inicio empieza en Local ([focus]) y la ficha «Servidor», en el servidor. «Atrás» cierra lo del centro, después sube
+/// de carpeta y, en la raíz, sale de la sección.
 class ServerSection extends StatefulWidget {
   const ServerSection({
     super.key,
@@ -96,10 +105,11 @@ class ServerSection extends StatefulWidget {
     this.player,
     this.system,
     this.onSignIn,
-    this.focus,
-    this.onExit,
+    this.focus = ServerFocus.local,
     this.openUrl = _launch,
     this.pick = pickOutgoing,
+    this.fetch = _fetch,
+    this.media = realMedia,
   });
 
   final AccountBackend account;
@@ -113,13 +123,12 @@ class ServerSection extends StatefulWidget {
   final SystemController? system;
   final VoidCallback? onSignIn;
 
-  /// Solo Local o solo el servidor (sin esto, la escena con los dos).
-  final ServerFocus? focus;
-
-  /// Salir de la sección (con [focus], «atrás» desde la raíz y el botón de volver).
-  final VoidCallback? onExit;
+  /// El lado con el que se abre: los archivos del teléfono o los del servidor.
+  final ServerFocus focus;
   final UrlOpener openUrl;
   final FilePick pick;
+  final UrlFetch fetch;
+  final MediaFactory media;
 
   @override
   State<ServerSection> createState() => _ServerSectionState();
@@ -128,24 +137,35 @@ class ServerSection extends StatefulWidget {
 /// Lo que abre una ficha del inicio: los archivos del teléfono o los del servidor.
 enum ServerFocus { local, cloud }
 
-enum _View { scene, local, cloud }
+/// Lo que se ve en el centro: un archivo (o carpeta) del teléfono o del servidor, en vista o su información. Lo que hay que leer se pide
+/// una vez, al elegirlo (la sección se vuelve a pintar a menudo).
+class _Staged {
+  _Staged({required this.id, required this.info, this.local, this.remote, this.kind});
+
+  final String id;
+  final bool info;
+  final VaultEntry? local;
+  final CloudFile? remote;
+
+  /// Una carpeta de tipo del servidor (su información).
+  final CloudKind? kind;
+
+  Future<Uint8List>? bytes;
+  Future<String>? text;
+  Future<String?>? url;
+  Future<String>? path;
+}
 
 class _ServerSectionState extends State<ServerSection> with WidgetsBindingObserver, TickerProviderStateMixin {
-  _View _view = _View.scene;
+  late bool _cloudSide = widget.focus == ServerFocus.cloud;
 
-  /// Al entrar, los módulos del servidor salen juntos y se separan.
-  late final AnimationController _spread = AnimationController(vsync: this, duration: const Duration(milliseconds: 600));
-
-  /// El giro del modelo de fondo (una vuelta cada [spinPeriod]); solo corre con algo abierto y con las animaciones encendidas.
+  /// El giro del modelo del centro (una vuelta cada [spinPeriod]); quieto con las animaciones apagadas.
   late final AnimationController _spin = AnimationController(vsync: this, duration: spinPeriod);
-  bool _still = false;
 
   static const spinPeriod = Duration(seconds: 40);
-
-  /// Lo apagado que queda el modelo de fondo (para no tapar el contenido).
-  static const backdropOpacity = 0.34;
   CloudRoot _root = CloudRoot.server;
   CloudKind? _kind;
+  _Staged? _staged;
   StreamSubscription<String>? _chatNotices;
   bool _hadPending = false;
 
@@ -153,18 +173,7 @@ class _ServerSectionState extends State<ServerSection> with WidgetsBindingObserv
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    final still = _still = WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations;
-    if (still) {
-      _spread.value = 1;
-    } else {
-      unawaited(_spread.forward());
-    }
-    // una sola de las dos: se abre directamente en su navegador
-    final focus = widget.focus;
-    if (focus != null) {
-      _view = focus == ServerFocus.local ? _View.local : _View.cloud;
-      if (!still) unawaited(_spin.repeat());
-    }
+    if (!WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations) unawaited(_spin.repeat());
     _refreshCloud();
     final vault = widget.vault;
     if (vault != null) {
@@ -181,7 +190,6 @@ class _ServerSectionState extends State<ServerSection> with WidgetsBindingObserv
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _spread.dispose();
     _spin.dispose();
     unawaited(_chatNotices?.cancel());
     widget.chat?.removeListener(_onChat);
@@ -209,64 +217,46 @@ class _ServerSectionState extends State<ServerSection> with WidgetsBindingObserv
     unawaited(widget.server?.measure());
   }
 
-  /// Cambia lo que se ve y enciende o para el giro del modelo de fondo.
-  void _go(_View view) {
-    setState(() => _view = view);
-    if (view == _View.scene) {
-      _spin.stop();
-    } else if (!_still && !_spin.isAnimating) {
-      unawaited(_spin.repeat());
-    }
-  }
-
-  void _show(_View view, {ServerModule? module}) {
-    if (view == _View.cloud && module != null) {
-      _root = CloudRoot.server;
-      _kind = _kindOfModule[module];
-    }
-    _go(view);
-    if (view == _View.cloud) _refreshCloud();
-    if (view == _View.local) {
+  /// Tocar el rótulo de arriba a la izquierda: de Local al servidor y al revés.
+  void _switchSide() {
+    setState(() {
+      _cloudSide = !_cloudSide;
+      _staged = null;
+      _pickLocal.clear();
+      _pickCloud.clear();
+    });
+    if (_cloudSide) {
+      _refreshCloud();
+    } else {
       final vault = widget.vault;
       if (vault != null && vault.root != null) unawaited(vault.refresh());
     }
   }
 
-  /// «Atrás» dentro del Server: primero sube de carpeta, luego vuelve a la escena.
+  void _clearStage() => setState(() => _staged = null);
+
+  /// «Atrás» dentro de la sección: primero cierra lo del centro, luego sube de carpeta.
   bool _back() {
-    if (_view == _View.cloud && _kind != null) {
+    if (_staged != null) {
+      _clearStage();
+      return true;
+    }
+    if (_cloudSide && _kind != null) {
       setState(() => _kind = null);
       return true;
     }
     final vault = widget.vault;
-    if (_view == _View.local && vault != null && vault.canGoUp) {
+    if (!_cloudSide && vault != null && vault.canGoUp) {
       unawaited(vault.up());
-      return true;
-    }
-    if (_view != _View.scene && widget.focus == null) {
-      _go(_View.scene);
       return true;
     }
     return false;
   }
 
-  /// El botón de volver del navegador: a la escena o, con una sola de las dos, fuera de la sección.
-  void _leave() {
-    if (widget.focus != null) {
-      widget.onExit?.call();
-    } else {
-      _go(_View.scene);
-    }
-  }
-
-  /// El cambio entre Local y Servidor (solo con los dos).
-  List<String> get _switch => widget.focus == null ? _modes : const [];
-
-  /// ¿Está en su raíz? (Con una sola de las dos: «atrás» ya no tiene nada que cerrar dentro y sale de la sección.)
+  /// ¿Ya no queda nada que cerrar dentro? Entonces «atrás» sale de la sección.
   bool get _atRoot {
-    if (_view == _View.scene) return true;
-    if (widget.focus == null) return false;
-    if (_view == _View.cloud) return _kind == null;
+    if (_staged != null) return false;
+    if (_cloudSide) return _kind == null;
     return !(widget.vault?.canGoUp ?? false);
   }
 
@@ -280,199 +270,95 @@ class _ServerSectionState extends State<ServerSection> with WidgetsBindingObserv
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop) _back();
         },
-        child: _view == _View.scene
-            ? _scene(context)
-            : Stack(
-                children: [
-                  // el modelo abierto, de fondo: girando despacio y atenuado, a la izquierda del panel
-                  Positioned(
-                    left: 0,
-                    top: 0,
-                    bottom: 0,
-                    right: FileNavigator.panelWidth + 20,
-                    child: IgnorePointer(child: Opacity(opacity: backdropOpacity, child: _backdrop(context))),
-                  ),
-                  Positioned.fill(child: _view == _View.local ? _local(context) : _cloud(context)),
-                ],
-              ),
+        child: _cloudSide ? _cloud(context) : _local(context),
       ),
     );
   }
 
-  // ---------- la escena ----------
-
   Quota? _filesQuota() => widget.server?.quotaList.where((q) => q.id == QuotaId.files).firstOrNull;
 
-  /// El modelo de lo abierto, girando sobre el suelo (detrás del navegador).
-  Widget _backdrop(BuildContext context) {
+  /// El modelo del lado abierto (el teléfono o el servidor), girando sobre su suelo en el centro.
+  Widget _model(BuildContext context) {
     final c = context.colors;
     final files = widget.cloud?.files ?? const <CloudFile>[];
-    final CustomPainter painter = _view == _View.local
-        ? PhoneModelPainter(color: c.accent, active: true, spin: _spin)
-        : ServerModelPainter(
-            color: c.accent,
-            text: c.ink,
-            stats: moduleStats(files),
-            selected: _kind == null ? null : moduleOf(_kind!),
-            labels: false,
-            spin: _spin,
-          );
+    final CustomPainter painter = _cloudSide
+        ? ServerModelPainter(color: c.accent, text: c.ink, stats: moduleStats(files), selected: _kind == null ? null : moduleOf(_kind!), labels: false, spin: _spin)
+        : PhoneModelPainter(color: c.accent, active: true, spin: _spin);
     return HoloFloor(
       key: const Key('server-backdrop'),
       anchor: const Alignment(0, 0.8),
       horizon: 0.55,
-      child: Padding(padding: const EdgeInsets.fromLTRB(12, 10, 12, 18), child: RepaintBoundary(child: CustomPaint(painter: painter, size: Size.infinite))),
+      child: Padding(padding: const EdgeInsets.fromLTRB(8, 16, 8, 18), child: RepaintBoundary(child: CustomPaint(painter: painter, size: Size.infinite))),
     );
   }
 
-  /// La escena: los dos modelos sobre un mismo suelo y, debajo, sus rótulos.
-  Widget _scene(BuildContext context) {
+  /// Un aviso de la lista (sin permiso, sin sesión): el texto y, debajo, su botón.
+  Widget _notice(BuildContext context, {required Key key, required HoloGlyph glyph, required String text, Widget? button}) {
     final c = context.colors;
-    final vault = widget.vault;
-    final stats = widget.system?.stats;
-    final files = widget.cloud?.files ?? const <CloudFile>[];
-    final quota = _filesQuota();
-    final localLine = vault == null
-        ? 'Sin carpetas'
-        : vault.allFiles == false && vault.favorites.isEmpty
-        ? 'Da permiso para ver las carpetas'
-        : '${vault.root?.name ?? 'Teléfono'}${stats?.storageUsed == null ? '' : ' · ${percent(stats!.storageUsed!)} ocupado'}';
-    final cloudLine = !widget.account.signedIn
-        ? 'Sin sesión'
-        : '${files.length} archivo${files.length == 1 ? '' : 's'}${quota == null ? '' : ' · ${percent(quota.ratio)} del plan'}';
-    return Padding(
-      key: const Key('server-scene'),
-      padding: const EdgeInsets.fromLTRB(22, 0, 22, 4),
+    return HoloPanel(
+      key: key,
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Text('FIG 1', style: Holo.mono(size: 12, color: c.dim)),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  '${files.length} en el servidor · ${widget.chat?.hasPending ?? false ? 'enviando…' : 'al día'}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.right,
-                  style: Holo.mono(size: 12, color: c.dim),
-                ),
-              ),
+              HoloIcon(glyph, size: 16),
+              const SizedBox(width: 8),
+              Expanded(child: Text(text, maxLines: 3, overflow: TextOverflow.ellipsis, style: Holo.text(size: 12.5, color: c.ink))),
             ],
           ),
-          // un solo suelo para los dos
-          Expanded(
-            child: HoloFloor(
-              anchor: const Alignment(0, 0.8),
-              horizon: 0.5,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    flex: 2,
-                    child: _ModelTile(
-                      key: const Key('server-phone'),
-                      onTap: (_, _) => _show(_View.local),
-                      painter: (_) => PhoneModelPainter(color: c.accent),
-                    ),
-                  ),
-                  Expanded(
-                    flex: 3,
-                    child: _ModelTile(
-                      key: const Key('server-cloud'),
-                      onTap: (at, size) => _show(_View.cloud, module: size.isEmpty ? null : pickModule(serverPlan(size), at)),
-                      painter: (_) => ServerModelPainter(color: c.accent, text: c.ink, stats: moduleStats(files), spread: _spread),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          Row(
-            children: [
-              Expanded(flex: 2, child: _ModelLabel(key: const Key('server-phone-label'), label: 'LOCAL', caption: localLine, onTap: () => _show(_View.local))),
-              Expanded(flex: 3, child: _ModelLabel(key: const Key('server-cloud-label'), label: 'SERVIDOR', caption: cloudLine, onTap: () => _show(_View.cloud))),
-            ],
-          ),
+          if (button != null) ...[const SizedBox(height: 6), Align(alignment: Alignment.centerRight, child: button)],
         ],
       ),
     );
   }
 
-  /// Local · Servidor, en el panel de la derecha del navegador.
-  static const _modes = ['LOCAL', 'SERVIDOR'];
-
-  void _onMode(int i) => _show(i == 0 ? _View.local : _View.cloud);
-
   // ---------- el teléfono ----------
+
+  NavEntry _navOfVault(VaultEntry e) => NavEntry(
+    id: e.uri,
+    name: e.name,
+    isDir: e.isDir,
+    glyph: _glyphOfVault(e),
+    size: e.isDir ? null : humanSize(e.size),
+    date: vaultDate(e.modified),
+    type: vaultTypeLabel(e),
+    place: 'Este cel',
+  );
 
   Widget _local(BuildContext context) {
     final vault = widget.vault;
-    final c = context.colors;
     final stats = widget.system?.stats;
     if (vault == null) {
       return FileNavigator(
-        title: 'LOCAL',
-        sources: const [],
-        source: 0,
-        trail: const [],
+        key: const Key('local-navigator'),
+        side: 'LOCAL',
+        onSide: _switchSide,
+        folders: const [],
+        heading: 'Local',
         entries: const [],
         onOpen: (_) {},
-        onCrumb: (_) {},
-        onBack: _leave,
-        modes: _switch,
-        onMode: _onMode,
+        model: _model(context),
         empty: 'Este teléfono no deja abrir carpetas.',
       );
     }
     final root = vault.root;
-    final sources = vault.sources;
-    final current = root == null ? 0 : sources.indexWhere((f) => f.uri == root.uri);
-    final entries = [
-      for (final e in vault.entries)
-        NavEntry(
-          id: e.uri,
-          name: e.name,
-          isDir: e.isDir,
-          glyph: _glyphOfVault(e),
-          size: e.isDir ? null : humanSize(e.size),
-          date: vaultDate(e.modified),
-          type: vaultTypeLabel(e),
-          place: 'Este cel',
-        ),
-    ];
+    final trail = vault.trail;
+    final entries = [for (final e in vault.entries) _navOfVault(e)];
     VaultEntry entryOf(NavEntry n) => vault.entries.firstWhere((e) => e.uri == n.id);
     final here = vault.here;
     final hereFavorite = here != null && vault.isFavorite(here.uri);
-    Widget? notice;
-    if (vault.allFiles == false) {
-      notice = HoloPanel(
-        key: const Key('local-permission'),
-        padding: const EdgeInsets.fromLTRB(10, 6, 6, 6),
-        child: Row(
-          children: [
-            const HoloIcon(HoloGlyph.folder, size: 18),
-            const SizedBox(width: 8),
-            Expanded(child: Text('Sin permiso para ver todas las carpetas.', maxLines: 2, overflow: TextOverflow.ellipsis, style: Holo.text(size: 12.5, color: c.ink))),
-            const SizedBox(width: 6),
-            HoloTextButton(key: const Key('local-allow'), label: 'Dar permiso', primary: true, onTap: () => unawaited(vault.askAllFiles())),
-          ],
-        ),
-      );
-    } else if (vault.lost) {
-      notice = HoloTextButton(label: 'Esta carpeta ya no se puede abrir: elige otra fuente', glyph: HoloGlyph.folder, danger: true, onTap: () => unawaited(vault.pick()));
-    }
-    return FileNavigator(
-      key: const Key('local-navigator'),
-      title: 'LOCAL · TELÉFONO',
-      picked: _pickLocal,
-      onPick: (e) => _pickToggle(_pickLocal, e),
-      onSweep: (e) => _pickSweep(_pickLocal, e),
-      onReset: () => setState(_pickLocal.clear),
-      modes: _switch,
-      onMode: _onMode,
-      sources: [
+
+    // la izquierda: en la raíz, las carpetas principales; dentro de una carpeta, ella y las de su mismo nivel
+    final List<NavSource> folders;
+    final int? folder;
+    final ValueChanged<int> onFolder;
+    ValueChanged<int>? onFolderHold;
+    String? parent;
+    if (trail.isEmpty) {
+      final sources = vault.sources;
+      folders = [
         for (final f in sources)
           if (vault.volumes.contains(f))
             NavSource(
@@ -481,73 +367,189 @@ class _ServerSectionState extends State<ServerSection> with WidgetsBindingObserv
                   ? '${humanSize(stats!.storageTotal! - (stats.storageFree ?? 0))} de ${humanSize(stats.storageTotal!)}'
                   : f.uri,
               ratio: f == vault.volumes.first ? stats?.storageUsed : null,
-              glyph: HoloGlyph.phone,
+              glyph: f == vault.volumes.first ? HoloGlyph.phone : HoloGlyph.storage,
             )
           else
-            NavSource(label: '★ ${f.name}', subtitle: 'Favorita', glyph: HoloGlyph.folder),
-      ],
-      source: current < 0 ? 0 : current,
-      onSource: (i) => unawaited(vault.select(sources[i])),
-      onSourceHold: (i) => unawaited(_favoriteMenu(sources[i])),
-      trail: [for (final e in vault.trail) e.name],
+            NavSource(label: f.name, subtitle: 'Favorita', glyph: HoloGlyph.heartFull),
+      ];
+      final current = root == null ? -1 : sources.indexWhere((f) => f.uri == root.uri);
+      folder = current < 0 ? null : current;
+      onFolder = (i) => unawaited(vault.select(sources[i]));
+      onFolderHold = (i) => unawaited(_favoriteMenu(sources[i]));
+    } else {
+      final siblings = vault.siblings.isEmpty ? [trail.last] : vault.siblings;
+      folders = [for (final f in siblings) NavSource(label: f.name)];
+      final current = siblings.indexWhere((f) => f.uri == trail.last.uri);
+      folder = current < 0 ? null : current;
+      onFolder = (i) => unawaited(vault.swap(siblings[i]));
+      parent = trail.length >= 2 ? trail[trail.length - 2].name : (root?.name ?? 'Local');
+    }
+
+    Widget? notice;
+    if (vault.allFiles == false) {
+      notice = _notice(
+        context,
+        key: const Key('local-permission'),
+        glyph: HoloGlyph.folder,
+        text: 'Sin permiso para ver todas las carpetas.',
+        button: HoloTextButton(key: const Key('local-allow'), label: 'Dar permiso', primary: true, onTap: () => unawaited(vault.askAllFiles())),
+      );
+    } else if (vault.lost) {
+      notice = HoloTextButton(label: 'Esta carpeta ya no se puede abrir: elige otra', glyph: HoloGlyph.folder, danger: true, onTap: () => unawaited(vault.pick()));
+    }
+    return FileNavigator(
+      key: const Key('local-navigator'),
+      side: 'LOCAL',
+      onSide: _switchSide,
+      folders: folders,
+      folder: folder,
+      onFolder: onFolder,
+      onFolderHold: onFolderHold,
+      parent: parent,
+      onParent: () => unawaited(vault.up()),
+      heading: trail.isEmpty ? (root?.name ?? 'Local') : trail.last.name,
+      model: _model(context),
+      stage: _staged == null || _staged!.local == null ? null : _localStage(context, _staged!),
+      active: _staged?.local == null ? null : _staged!.id,
+      picked: _pickLocal,
+      onPick: (e) => _pickToggle(_pickLocal, e),
+      onSweep: (e) => _pickSweep(_pickLocal, e),
+      onReset: () => setState(_pickLocal.clear),
       entries: root == null ? const [] : entries,
       loading: vault.loading,
       error: vault.error,
-      empty: root == null ? (vault.allFiles == false ? '' : 'Elige una fuente en el panel de la derecha.') : 'Esta carpeta está vacía.',
-      onBack: _leave,
-      onCrumb: (depth) => unawaited(vault.goTo(depth)),
+      empty: root == null ? (vault.allFiles == false ? '' : 'Elige una carpeta de la izquierda.') : 'Esta carpeta está vacía.',
       onOpen: (n) {
         final e = entryOf(n);
         if (e.isDir) {
           unawaited(vault.enter(e));
         } else {
-          unawaited(_openLocal(e));
+          _stageLocal(e);
         }
       },
+      onHold: (n) => _stageLocal(entryOf(n), info: true),
       notice: notice,
       toolbar: _pickLocal.isNotEmpty
           ? _pickBar(entries, _pickLocal, [
               NavAction(label: 'Al servidor', glyph: HoloGlyph.upload, onTap: () => unawaited(_uploadSelected([for (final e in entries) if (_pickLocal.contains(e.id)) entryOf(e)]))),
             ])
           : [
-        if (here != null)
-          hereFavorite
-              ? NavAction(label: 'Quitar de favoritas', glyph: HoloGlyph.heartFull, onTap: () => unawaited(vault.removeFavorite(here.uri)))
-              : NavAction(label: 'Añadir a favoritas', glyph: HoloGlyph.heart, onTap: () => unawaited(_addFavorite(here))),
-        if (root != null) ...[
-          NavAction(label: 'Traer archivos aquí', glyph: HoloGlyph.download, onTap: () => unawaited(_export())),
-          NavAction(label: 'Volver a leer', glyph: HoloGlyph.refresh, onTap: () => unawaited(vault.refresh())),
-        ],
-        NavAction(label: 'Elegir con el selector', glyph: HoloGlyph.folder, onTap: () => unawaited(vault.pick())),
+              if (here != null)
+                hereFavorite
+                    ? NavAction(label: 'Quitar de favoritas', glyph: HoloGlyph.heartFull, onTap: () => unawaited(vault.removeFavorite(here.uri)))
+                    : NavAction(label: 'Añadir a favoritas', glyph: HoloGlyph.heart, onTap: () => unawaited(_addFavorite(here))),
+              if (root != null) ...[
+                NavAction(label: 'Traer archivos aquí', glyph: HoloGlyph.download, onTap: () => unawaited(_export())),
+                NavAction(label: 'Volver a leer', glyph: HoloGlyph.refresh, onTap: () => unawaited(vault.refresh())),
+              ],
+              NavAction(label: 'Elegir con el selector', glyph: HoloGlyph.folder, onTap: () => unawaited(vault.pick())),
+            ],
+    );
+  }
+
+  /// Enseña un archivo del teléfono en el centro (o, con [info], su información). Lo que hay que leer se pide ya.
+  void _stageLocal(VaultEntry e, {bool info = false}) {
+    final vault = widget.vault!;
+    final staged = _Staged(id: e.uri, info: info, local: e);
+    if (info) {
+      if (e.canShow) staged.bytes = vault.thumb(e);
+    } else {
+      switch (stageKindOf(name: e.name, mime: e.mime, size: e.size)) {
+        case StageKind.image:
+          staged.bytes = vault.read(e);
+        case StageKind.text:
+          staged.text = vault.read(e).then((b) => utf8.decode(b, allowMalformed: true));
+        case StageKind.pdf || StageKind.video || StageKind.audio || StageKind.none:
+          break;
+      }
+    }
+    setState(() => _staged = staged);
+  }
+
+  Widget _localStage(BuildContext context, _Staged staged) {
+    final vault = widget.vault!;
+    final e = staged.local!;
+    final key = ValueKey('stage-${staged.id}-${staged.info}');
+    if (staged.info) {
+      return FileStage(
+        key: key,
+        title: e.name,
+        glyph: _glyphOfVault(e),
+        label: 'INFO',
+        onClose: _clearStage,
+        child: StageInfo(
+          entry: _navOfVault(e),
+          preview: staged.bytes == null ? null : FutureBuilder<Uint8List>(future: staged.bytes, builder: (context, snap) => snap.hasData ? Image.memory(snap.data!, fit: BoxFit.cover, gaplessPlayback: true) : const SizedBox.shrink()),
+          actions: _localActions(e),
+        ),
+      );
+    }
+    final kind = stageKindOf(name: e.name, mime: e.mime, size: e.size);
+    final info = NavAction(label: 'Información', glyph: HoloGlyph.list, onTap: () => _stageLocal(e, info: true));
+    final outside = NavAction(label: 'Abrir con otra app', glyph: HoloGlyph.share, onTap: () => unawaited(_openOutside(e)));
+    return FileStage(
+      key: key,
+      title: e.name,
+      glyph: _glyphOfVault(e),
+      label: _stageLabel(kind),
+      onClose: _clearStage,
+      actions: [
+        if (kind == StageKind.image) NavAction(label: 'Pantalla completa', glyph: HoloGlyph.search, onTap: () => unawaited(_openLocal(e))),
+        info,
+        if (kind != StageKind.none) outside,
       ],
-      preview: (n) {
-        final e = entryOf(n);
-        if (!e.canShow) return null;
-        return FutureBuilder(
-          future: vault.thumb(e),
-          builder: (context, snap) => snap.hasData ? Image.memory(snap.data!, fit: BoxFit.cover, gaplessPlayback: true) : const SizedBox.shrink(),
-        );
-      },
-      actionsFor: (n) {
-        final e = entryOf(n);
-        return [
-          NavAction(label: e.isDir ? 'Entrar' : 'Abrir', glyph: HoloGlyph.forward, primary: true, onTap: () => e.isDir ? unawaited(vault.enter(e)) : unawaited(_openLocal(e))),
-          if (e.isDir && !vault.isFavorite(e.uri)) NavAction(label: 'A favoritas', glyph: HoloGlyph.heart, onTap: () => unawaited(_addFavorite(VaultFolder(uri: e.uri, name: e.name)))),
-          if (!e.isDir) NavAction(label: 'Compartir', glyph: HoloGlyph.share, onTap: () => unawaited(vault.share(e))),
-          if (!e.isDir && widget.cloud != null) NavAction(label: 'Al servidor', glyph: HoloGlyph.upload, onTap: () => unawaited(_uploadLocal(e))),
-          NavAction(label: 'Nombre', glyph: HoloGlyph.edit, onTap: () => unawaited(_renameLocal(e))),
-          NavAction(label: 'Más', glyph: HoloGlyph.more, onTap: () => unawaited(showVaultActions(context, vault: vault, entry: e, cloud: widget.cloud, onOpen: () => _openLocal(e)))),
-        ];
+      child: switch (kind) {
+        StageKind.image => StageImage(bytes: staged.bytes),
+        StageKind.pdf => StagePdf(load: (page) => vault.pdfPage(e.uri, page: page)),
+        StageKind.text => StageText(text: staged.text!, markdown: _isMarkdown(e.name)),
+        StageKind.video => StageMedia(create: () => widget.media(e.uri)),
+        StageKind.audio => StageMedia(audio: true, create: () => widget.media(e.uri)),
+        StageKind.none => StageNone(glyph: _glyphOfVault(e), onOpen: () => unawaited(_openOutside(e))),
       },
     );
   }
+
+  /// Las acciones de un archivo o carpeta del teléfono (en su información).
+  List<NavAction> _localActions(VaultEntry e) {
+    final vault = widget.vault!;
+    return [
+      if (e.isDir) NavAction(label: 'Entrar', glyph: HoloGlyph.forward, primary: true, onTap: () {
+        _clearStage();
+        unawaited(vault.enter(e));
+      }) else NavAction(label: 'Ver', glyph: HoloGlyph.forward, primary: true, onTap: () => _stageLocal(e)),
+      if (e.isDir && !vault.isFavorite(e.uri)) NavAction(label: 'A favoritas', glyph: HoloGlyph.heart, onTap: () => unawaited(_addFavorite(VaultFolder(uri: e.uri, name: e.name)))),
+      if (!e.isDir) NavAction(label: 'Compartir', glyph: HoloGlyph.share, onTap: () => unawaited(vault.share(e))),
+      if (!e.isDir && widget.cloud != null) NavAction(label: 'Al servidor', glyph: HoloGlyph.upload, onTap: () => unawaited(_uploadLocal(e))),
+      NavAction(label: 'Nombre', glyph: HoloGlyph.edit, onTap: () => unawaited(_renameLocal(e))),
+      NavAction(label: 'Más', glyph: HoloGlyph.more, onTap: () => unawaited(showVaultActions(context, vault: vault, entry: e, cloud: widget.cloud, onOpen: () => _openLocal(e)))),
+    ];
+  }
+
+  Future<void> _openOutside(VaultEntry e) async {
+    final opened = await widget.vault!.open(e);
+    if (!opened && mounted) holoToast(context, 'No hay ninguna app que abra este archivo.');
+  }
+
+  static bool _isMarkdown(String name) {
+    final lower = name.toLowerCase();
+    return lower.endsWith('.md') || lower.endsWith('.markdown');
+  }
+
+  static String _stageLabel(StageKind kind) => switch (kind) {
+    StageKind.image => 'IMAGEN',
+    StageKind.pdf => 'PDF',
+    StageKind.text => 'TEXTO',
+    StageKind.video => 'VÍDEO',
+    StageKind.audio => 'AUDIO',
+    StageKind.none => 'ARCHIVO',
+  };
 
   Future<void> _addFavorite(VaultFolder folder) async {
     await widget.vault!.addFavorite(folder);
     if (mounted) holoToast(context, '«${folder.name}» está en tus favoritas.');
   }
 
-  /// Mantener una fuente: si es favorita, subirla de prioridad o quitarla.
+  /// Mantener una carpeta principal: si es favorita, subirla de prioridad o quitarla.
   Future<void> _favoriteMenu(VaultFolder folder) async {
     final vault = widget.vault!;
     if (!vault.isFavorite(folder.uri)) return;
@@ -576,7 +578,8 @@ class _ServerSectionState extends State<ServerSection> with WidgetsBindingObserv
     return HoloGlyph.file;
   }
 
-  /// Abre un archivo del teléfono: imágenes, vídeos, audios y textos aquí dentro; lo demás, con la app que tenga el teléfono.
+  /// Abre un archivo del teléfono a pantalla completa: imágenes, vídeos, audios y textos aquí dentro; lo demás, con la app que tenga el
+  /// teléfono.
   Future<void> _openLocal(VaultEntry entry) async {
     final vault = widget.vault!;
     final navigator = Navigator.of(context);
@@ -601,15 +604,16 @@ class _ServerSectionState extends State<ServerSection> with WidgetsBindingObserv
       await navigator.push(QuickPageRoute<void>(builder: (_) => VaultTextPage(controller: vault, entry: entry, cloud: widget.cloud)));
       return;
     }
-    final opened = await vault.open(entry);
-    if (!opened && mounted) holoToast(context, 'No hay ninguna app que abra este archivo.');
+    await _openOutside(entry);
   }
 
   Future<void> _renameLocal(VaultEntry entry) async {
     final name = await askHoloText(context, title: 'Cambiar el nombre', initial: entry.name, confirm: 'Guardar');
     if (name == null || !mounted) return;
     final error = await widget.vault!.rename(entry, name);
-    if (error != null && mounted) holoToast(context, error);
+    if (!mounted) return;
+    if (error != null) return holoToast(context, error);
+    if (_staged?.id == entry.uri) _clearStage(); // su dirección cambió
   }
 
   Future<void> _uploadLocal(VaultEntry entry) async {
@@ -632,8 +636,34 @@ class _ServerSectionState extends State<ServerSection> with WidgetsBindingObserv
 
   // ---------- el servidor ----------
 
+  NavEntry _navOfCloud(CloudFile f) => NavEntry(
+    id: f.id,
+    name: f.name,
+    isDir: false,
+    glyph: _glyphOfKind(f.kind),
+    size: humanSize(f.size),
+    date: vaultDate(f.at.toLocal().millisecondsSinceEpoch),
+    type: cloudKindLabel[f.kind]!,
+    origin: f.from,
+    place: f.places,
+  );
+
+  NavEntry _navOfKind(CloudKind k, List<CloudFile> inRoot) {
+    final mine = [for (final f in inRoot) if (f.kind == k) f];
+    return NavEntry(
+      id: 'kind:${k.name}',
+      name: cloudKindLabel[k]!,
+      isDir: true,
+      glyph: _glyphOfKind(k),
+      type: 'Carpeta',
+      count: mine.length,
+      size: humanSize(mine.fold<int>(0, (n, f) => n + f.size)),
+    );
+  }
+
+  void _openKind(CloudKind kind) => setState(() => _kind = kind);
+
   Widget _cloud(BuildContext context) {
-    final c = context.colors;
     final cloud = widget.cloud;
     final signedIn = widget.account.signedIn;
     final all = cloud?.files ?? const <CloudFile>[];
@@ -641,49 +671,23 @@ class _ServerSectionState extends State<ServerSection> with WidgetsBindingObserv
     final limit = quota?.limit;
     final inRoot = [for (final f in all) if (rootOf(f) == _root) f];
     final kinds = [for (final k in CloudKind.values) if (inRoot.any((f) => f.kind == k)) k];
+    // si el tipo abierto se quedó vacío (se borró lo último), se vuelve a la raíz
+    final kind = _kind != null && kinds.contains(_kind) ? _kind : null;
     final List<NavEntry> entries;
-    if (_kind == null) {
-      entries = [
-        for (final k in kinds)
-          NavEntry(
-            id: 'kind:${k.name}',
-            name: cloudKindLabel[k]!,
-            isDir: true,
-            glyph: _glyphOfKind(k),
-            type: 'Carpeta',
-            count: inRoot.where((f) => f.kind == k).length,
-            size: humanSize(inRoot.where((f) => f.kind == k).fold<int>(0, (n, f) => n + f.size)),
-          ),
-      ];
+    if (kind == null) {
+      entries = [for (final k in kinds) _navOfKind(k, inRoot)];
     } else {
-      final files = [for (final f in inRoot) if (f.kind == _kind) f]..sort((a, b) => b.at.compareTo(a.at));
-      entries = [
-        for (final f in files)
-          NavEntry(
-            id: f.id,
-            name: f.name,
-            isDir: false,
-            glyph: _glyphOfKind(f.kind),
-            size: humanSize(f.size),
-            date: vaultDate(f.at.toLocal().millisecondsSinceEpoch),
-            type: cloudKindLabel[f.kind]!,
-            origin: f.from,
-            place: f.places,
-          ),
-      ];
+      final files = [for (final f in inRoot) if (f.kind == kind) f]..sort((a, b) => b.at.compareTo(a.at));
+      entries = [for (final f in files) _navOfCloud(f)];
     }
     CloudFile fileOf(NavEntry n) => all.firstWhere((f) => f.id == n.id);
-    return FileNavigator(
-      key: const Key('cloud-navigator'),
-      title: 'SERVIDOR',
-      picked: _pickCloud,
-      onPick: (e) => _pickToggle(_pickCloud, e),
-      onSweep: (e) => _pickSweep(_pickCloud, e),
-      onReset: () => setState(_pickCloud.clear),
-      modes: _switch,
-      mode: 1,
-      onMode: _onMode,
-      sources: [
+    CloudKind kindOf(NavEntry n) => CloudKind.values.byName(n.id.substring('kind:'.length));
+
+    // la izquierda: en la raíz, Servidor y Música; dentro de un tipo, los tipos de su parte
+    final List<NavSource> folders;
+    final ValueChanged<int> onFolder;
+    if (kind == null) {
+      folders = [
         for (final r in CloudRoot.values)
           () {
             final mine = [for (final f in all) if (rootOf(f) == r) f];
@@ -698,70 +702,168 @@ class _ServerSectionState extends State<ServerSection> with WidgetsBindingObserv
               },
             );
           }(),
-      ],
-      source: _root.index,
-      onSource: (i) => setState(() {
+      ];
+      onFolder = (i) => setState(() {
         _root = CloudRoot.values[i];
         _kind = null;
-      }),
-      trail: [if (_kind != null) cloudKindLabel[_kind]!],
+      });
+    } else {
+      folders = [
+        for (final k in kinds) NavSource(label: cloudKindLabel[k]!, subtitle: '${inRoot.where((f) => f.kind == k).length}', glyph: _glyphOfKind(k)),
+      ];
+      onFolder = (i) => _openKind(kinds[i]);
+    }
+
+    return FileNavigator(
+      key: const Key('cloud-navigator'),
+      side: 'SERVIDOR',
+      onSide: _switchSide,
+      folders: signedIn ? folders : const [],
+      folder: kind == null ? _root.index : kinds.indexOf(kind),
+      onFolder: onFolder,
+      parent: kind == null ? null : cloudRootLabel[_root],
+      onParent: () => setState(() => _kind = null),
+      heading: kind == null ? cloudRootLabel[_root]! : cloudKindLabel[kind]!,
+      model: _model(context),
+      stage: _staged == null || (_staged!.remote == null && _staged!.kind == null) ? null : _cloudStage(context, _staged!, inRoot),
+      active: _staged?.remote == null ? null : _staged!.id,
+      picked: _pickCloud,
+      onPick: (e) => _pickToggle(_pickCloud, e),
+      onSweep: (e) => _pickSweep(_pickCloud, e),
+      onReset: () => setState(_pickCloud.clear),
       entries: signedIn ? entries : const [],
       loading: cloud?.loading ?? false,
       error: cloud?.error,
       empty: !signedIn ? '' : (_root == CloudRoot.server ? 'Aún no hay archivos en el servidor.\nSube uno con el botón de arriba.' : 'No hay nada aquí.'),
-      onBack: () {
-        _kind = null;
-        _leave();
-      },
-      onCrumb: (depth) => setState(() => _kind = depth == 0 ? null : _kind),
-      onOpen: (n) {
-        if (n.isDir) {
-          setState(() => _kind = CloudKind.values.byName(n.id.substring('kind:'.length)));
-        } else {
-          unawaited(_openCloud(fileOf(n)));
-        }
-      },
+      onOpen: (n) => n.isDir ? _openKind(kindOf(n)) : _stageCloud(fileOf(n)),
+      onHold: (n) => n.isDir ? setState(() => _staged = _Staged(id: n.id, info: true, kind: kindOf(n))) : _stageCloud(fileOf(n), info: true),
       notice: signedIn
           ? null
-          : HoloPanel(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  const HoloIcon(HoloGlyph.lock, size: 24),
-                  const SizedBox(width: 14),
-                  Expanded(child: Text('Sin sesión: entra para ver tus archivos del servidor.', style: Holo.text(size: 15, color: c.ink))),
-                  if (widget.onSignIn != null) HoloTextButton(key: const Key('cloud-sign-in'), label: 'Entrar', primary: true, onTap: widget.onSignIn),
-                ],
-              ),
+          : _notice(
+              context,
+              key: const Key('cloud-signed-out'),
+              glyph: HoloGlyph.lock,
+              text: 'Sin sesión: entra para ver tus archivos del servidor.',
+              button: widget.onSignIn == null ? null : HoloTextButton(key: const Key('cloud-sign-in'), label: 'Entrar', primary: true, onTap: widget.onSignIn),
             ),
       toolbar: _pickCloud.isNotEmpty
           ? _pickBar(entries, _pickCloud, [
               NavAction(label: 'Borrar', glyph: HoloGlyph.trash, danger: true, onTap: () => unawaited(_deleteCloudPicked([for (final e in entries) if (_pickCloud.contains(e.id) && !e.isDir) fileOf(e)]))),
             ])
           : [
-        if (signedIn && _root == CloudRoot.server && (widget.chat != null || cloud != null))
-          NavAction(label: 'Subir al servidor', glyph: HoloGlyph.upload, onTap: () => unawaited(widget.chat != null ? _sendToPc() : _uploadPicked())),
-        if (signedIn) NavAction(label: 'Volver a leer', glyph: HoloGlyph.refresh, onTap: _refreshCloud),
+              if (signedIn && _root == CloudRoot.server && (widget.chat != null || cloud != null))
+                NavAction(label: 'Subir al servidor', glyph: HoloGlyph.upload, onTap: () => unawaited(widget.chat != null ? _sendToPc() : _uploadPicked())),
+              if (signedIn) NavAction(label: 'Volver a leer', glyph: HoloGlyph.refresh, onTap: _refreshCloud),
+            ],
+    );
+  }
+
+  /// Enseña un archivo del servidor en el centro (o, con [info], su información). Su enlace (y lo que haya que bajar) se pide ya.
+  void _stageCloud(CloudFile f, {bool info = false}) {
+    final cloud = widget.cloud!;
+    final staged = _Staged(id: f.id, info: info, remote: f);
+    if (info) {
+      if (f.kind == CloudKind.image) staged.url = cloud.thumbUrl(f);
+    } else {
+      final url = staged.url = cloud.url(f);
+      Future<Uint8List> bytes() async {
+        final where = await url;
+        if (where == null) throw const VaultException('No se pudo abrir el archivo.');
+        return widget.fetch(where);
+      }
+
+      switch (stageKindOf(name: f.name, mime: f.mime, size: f.size)) {
+        case StageKind.text:
+          staged.text = bytes().then((b) => utf8.decode(b, allowMalformed: true));
+        case StageKind.pdf:
+          // el PDF se baja una vez a un archivo y se pinta página a página
+          staged.path = bytes().then((b) async {
+            final dir = await getTemporaryDirectory();
+            final file = File('${dir.path}/kyora_${f.id.replaceAll(RegExp(r'[^A-Za-z0-9]'), '_')}.pdf');
+            await file.writeAsBytes(b, flush: true);
+            return file.path;
+          });
+        case StageKind.image || StageKind.video || StageKind.audio || StageKind.none:
+          break;
+      }
+    }
+    setState(() => _staged = staged);
+  }
+
+  Widget _cloudStage(BuildContext context, _Staged staged, List<CloudFile> inRoot) {
+    final key = ValueKey('stage-${staged.id}-${staged.info}');
+    final kind = staged.kind;
+    if (kind != null) {
+      final nav = _navOfKind(kind, inRoot);
+      return FileStage(
+        key: key,
+        title: nav.name,
+        glyph: nav.icon,
+        label: 'INFO',
+        onClose: _clearStage,
+        child: StageInfo(entry: nav, actions: [
+          NavAction(label: 'Entrar', glyph: HoloGlyph.forward, primary: true, onTap: () {
+            _clearStage();
+            _openKind(kind);
+          }),
+        ]),
+      );
+    }
+    final f = staged.remote!;
+    Widget withUrl(Widget Function(String url) build) => FutureBuilder<String?>(
+      future: staged.url,
+      builder: (context, snap) => snap.connectionState != ConnectionState.done
+          ? Center(child: Text('LEYENDO…', style: Holo.label(size: 11, color: context.colors.dim)))
+          : snap.data == null
+          ? Center(child: Text('No se pudo abrir el archivo.', key: const Key('stage-error'), style: Holo.text(size: 13.5, color: context.colors.warn)))
+          : build(snap.data!),
+    );
+    if (staged.info) {
+      return FileStage(
+        key: key,
+        title: f.name,
+        glyph: _glyphOfKind(f.kind),
+        label: 'INFO',
+        onClose: _clearStage,
+        child: StageInfo(
+          entry: _navOfCloud(f),
+          preview: staged.url == null
+              ? null
+              : FutureBuilder<String?>(
+                  future: staged.url,
+                  builder: (context, snap) => snap.data == null ? const SizedBox.shrink() : Image.network(snap.data!, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink()),
+                ),
+          actions: [
+            NavAction(label: 'Ver', glyph: HoloGlyph.forward, primary: true, onTap: () => _stageCloud(f)),
+            NavAction(label: 'Abrir', glyph: HoloGlyph.share, onTap: () => unawaited(_openCloud(f))),
+            NavAction(label: 'Bajar', glyph: HoloGlyph.download, onTap: () => unawaited(_downloadCloud(f))),
+            NavAction(label: 'Borrar', glyph: HoloGlyph.trash, danger: true, onTap: () => unawaited(_deleteCloud(f))),
+          ],
+        ),
+      );
+    }
+    final kindOfStage = stageKindOf(name: f.name, mime: f.mime, size: f.size);
+    final vault = widget.vault;
+    return FileStage(
+      key: key,
+      title: f.name,
+      glyph: _glyphOfKind(f.kind),
+      label: _stageLabel(kindOfStage),
+      onClose: _clearStage,
+      actions: [
+        if (kindOfStage == StageKind.image) NavAction(label: 'Pantalla completa', glyph: HoloGlyph.search, onTap: () => unawaited(_openCloud(f))),
+        NavAction(label: 'Información', glyph: HoloGlyph.list, onTap: () => _stageCloud(f, info: true)),
+        if (kindOfStage != StageKind.none && kindOfStage != StageKind.image) NavAction(label: 'Abrir con otra app', glyph: HoloGlyph.share, onTap: () => unawaited(_openCloud(f))),
       ],
-      preview: (n) {
-        if (n.isDir || cloud == null) return null;
-        final f = fileOf(n);
-        if (f.kind != CloudKind.image) return null;
-        return FutureBuilder<String?>(
-          future: cloud.thumbUrl(f),
-          builder: (context, snap) => snap.data == null ? const SizedBox.shrink() : Image.network(snap.data!, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink()),
-        );
-      },
-      actionsFor: (n) {
-        if (n.isDir) {
-          return [NavAction(label: 'Entrar', glyph: HoloGlyph.forward, primary: true, onTap: () => setState(() => _kind = CloudKind.values.byName(n.id.substring('kind:'.length))))];
-        }
-        final f = fileOf(n);
-        return [
-          NavAction(label: 'Abrir', glyph: HoloGlyph.forward, primary: true, onTap: () => unawaited(_openCloud(f))),
-          NavAction(label: 'Bajar', glyph: HoloGlyph.download, onTap: () => unawaited(_downloadCloud(f))),
-          NavAction(label: 'Borrar', glyph: HoloGlyph.trash, danger: true, onTap: () => unawaited(_deleteCloud(f))),
-        ];
+      child: switch (kindOfStage) {
+        StageKind.image => withUrl((url) => StageImage(provider: NetworkImage(url))),
+        StageKind.pdf => vault == null
+            ? StageNone(glyph: HoloGlyph.file, onOpen: () => unawaited(_openCloud(f)))
+            : StagePdf(load: (page) async => vault.pdfPage(await staged.path!, page: page)),
+        StageKind.text => StageText(text: staged.text!, markdown: _isMarkdown(f.name)),
+        StageKind.video => withUrl((url) => StageMedia(create: () => widget.media(url))),
+        StageKind.audio => withUrl((url) => StageMedia(audio: true, create: () => widget.media(url))),
+        StageKind.none => StageNone(glyph: _glyphOfKind(f.kind), onOpen: () => unawaited(_openCloud(f))),
       },
     );
   }
@@ -805,7 +907,10 @@ class _ServerSectionState extends State<ServerSection> with WidgetsBindingObserv
   Future<void> _deleteCloudPicked(List<CloudFile> files) async {
     final sure = await confirmHolo(context, title: '¿Borrar ${files.length} del servidor?', subtitle: 'Se borran de verdad, para todos los que los tenían. No se puede deshacer.');
     if (!sure || !mounted) return;
-    setState(_pickCloud.clear);
+    setState(() {
+      _pickCloud.clear();
+      if (files.any((f) => f.id == _staged?.id)) _staged = null;
+    });
     final errors = <String>[];
     for (final file in files) {
       final error = await widget.cloud!.delete(file);
@@ -828,7 +933,7 @@ class _ServerSectionState extends State<ServerSection> with WidgetsBindingObserv
     setState(() => picks.add(e.id));
   }
 
-  /// La barra de arriba mientras hay elegidas: cuántas, sus acciones y dejar de elegir.
+  /// La cabecera de la lista mientras hay elegidas: cuántas, sus acciones y dejar de elegir.
   List<NavAction> _pickBar(List<NavEntry> entries, Set<String> picks, List<NavAction> actions) {
     final chosen = entries.where((e) => picks.contains(e.id)).length;
     return [
@@ -848,7 +953,9 @@ class _ServerSectionState extends State<ServerSection> with WidgetsBindingObserv
     );
     if (!sure || !mounted) return;
     final error = await widget.cloud!.delete(file);
-    if (mounted) holoToast(context, error ?? 'Se borró «${file.name}».');
+    if (!mounted) return;
+    if (error == null && _staged?.id == file.id) _clearStage();
+    holoToast(context, error ?? 'Se borró «${file.name}».');
     unawaited(widget.server?.measure());
   }
 
@@ -893,49 +1000,4 @@ class _ServerSectionState extends State<ServerSection> with WidgetsBindingObserv
       HoloMenuItem(value: PickSource.file, label: 'Cualquier archivo', glyph: HoloGlyph.file),
     ],
   );
-}
-
-/// Un modelo de la escena (el suelo es uno para los dos). `onTap` recibe dónde se tocó (dentro del dibujo) y su tamaño, para saber qué parte
-/// se tocó.
-class _ModelTile extends StatelessWidget {
-  const _ModelTile({super.key, required this.painter, required this.onTap});
-
-  final CustomPainter Function(Size size) painter;
-  final void Function(Offset at, Size size) onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, box) => GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapUp: (d) => onTap(d.localPosition, box.biggest),
-        child: RepaintBoundary(child: CustomPaint(painter: painter(box.biggest), size: Size.infinite)),
-      ),
-    );
-  }
-}
-
-/// El rótulo de un modelo, debajo del suelo: su nombre y una línea. También lo abre.
-class _ModelLabel extends StatelessWidget {
-  const _ModelLabel({super.key, required this.label, required this.caption, required this.onTap});
-
-  final String label;
-  final String caption;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Column(
-        children: [
-          HackText(label, style: Holo.label(size: 14, color: c.ink)),
-          const SizedBox(height: 4),
-          Text(caption, maxLines: 1, overflow: TextOverflow.ellipsis, style: Holo.mono(size: 12, color: c.dim)),
-        ],
-      ),
-    );
-  }
 }

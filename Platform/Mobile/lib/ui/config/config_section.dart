@@ -10,6 +10,7 @@ import '../../data/password_vault.dart';
 import '../../models/profile.dart';
 import '../../state/app_lock_controller.dart';
 import '../../state/contacts_controller.dart';
+import '../../state/data_usage_controller.dart';
 import '../../state/dock_controller.dart';
 import '../../state/music_controller.dart';
 import '../../state/server_controller.dart';
@@ -19,6 +20,7 @@ import '../../state/vault_controller.dart';
 import '../../state/weather_controller.dart';
 import '../../theme.dart';
 import '../folder_settings.dart';
+import 'data_usage_panel.dart';
 import 'gestures_panel.dart';
 import '../lock/app_lock_settings.dart';
 import '../holo/app_icon_view.dart';
@@ -52,6 +54,7 @@ class ConfigTab {
 /// * **Pantalla de inicio**: que Mobile sea el launcher del teléfono.
 /// * **Clima**: la ciudad.
 /// * **Música**: la carpeta, «Reproducir al entrar» y la música en segundo plano.
+/// * **Uso de datos**: qué se pausa cuando el teléfono usa datos móviles.
 /// * **Servidor**: los límites del plan de Supabase.
 /// * **Carpeta local**: la carpeta del teléfono que se ve en el Server.
 /// * **Contraseñas**: la bóveda cifrada.
@@ -77,6 +80,7 @@ class ConfigSection extends StatefulWidget {
     this.system,
     this.contacts,
     this.appLock,
+    this.dataUsage,
     this.initialTab,
   });
 
@@ -98,6 +102,7 @@ class ConfigSection extends StatefulWidget {
   final SystemController? system;
   final ContactsController? contacts;
   final AppLockController? appLock;
+  final DataUsageController? dataUsage;
   final String? initialTab;
 
   @override
@@ -155,6 +160,18 @@ class _ConfigSectionState extends State<ConfigSection> {
           glyph: HoloGlyph.weather,
           builder: (context) => _column([_hint(context, 'La ciudad del clima del panel de estado y del calendario.'), CityRow(weather: weather)]),
           status: () => weather.city ?? 'Sin ciudad',
+        ),
+      if (widget.dataUsage case final usage?)
+        ConfigTab(
+          id: 'data',
+          label: 'Uso de datos',
+          glyph: HoloGlyph.data,
+          builder: (_) => DataUsagePanel(usage: usage, system: widget.system),
+          status: () => !usage.saver
+              ? 'Ahorro apagado'
+              : usage.onMobile
+              ? (usage.overridden ? 'Datos · todo permitido' : 'Datos · ${usage.paused.length} en pausa')
+              : 'Wi-Fi · sin pausas',
         ),
       if (widget.appLock case final lock?)
         ConfigTab(
@@ -224,7 +241,7 @@ class _ConfigSectionState extends State<ConfigSection> {
     final tabs = _tabs();
     final current = tabs.firstWhere((t) => t.id == _tab, orElse: () => tabs.first);
     return ListenableBuilder(
-      listenable: Listenable.merge([widget.music, ?widget.gestures, ?widget.dock, ?widget.weather, ?widget.server, ?widget.vault, ?widget.users, ?widget.contacts, ?widget.appLock]),
+      listenable: Listenable.merge([widget.music, ?widget.gestures, ?widget.dock, ?widget.weather, ?widget.server, ?widget.vault, ?widget.users, ?widget.contacts, ?widget.appLock, ?widget.dataUsage]),
       builder: (context, _) => Material(
         type: MaterialType.transparency,
         child: Padding(

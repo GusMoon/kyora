@@ -5,13 +5,11 @@ import 'package:kyora_mobile/data/contacts_source.dart';
 import 'package:kyora_mobile/data/contacts_store.dart';
 import 'package:kyora_mobile/models/presence.dart';
 import 'package:kyora_mobile/models/profile.dart';
-import 'package:kyora_mobile/state/claude_controller.dart';
 import 'package:kyora_mobile/state/contacts_controller.dart';
 import 'package:kyora_mobile/theme.dart';
-import 'package:kyora_mobile/ui/chat/chat_section.dart';
+import 'package:kyora_mobile/ui/chat/contacts_pane.dart';
 import 'package:kyora_mobile/ui/settings_rows.dart';
 
-import 'fake_backend.dart';
 import 'sections.dart';
 
 PresenceEntry user(String id, String name, {bool online = false, bool me = false}) =>
@@ -162,51 +160,33 @@ void main() {
     });
   });
 
-  group('la pestaña Contactos del Chat', () {
+  group('la sección Contactos', () {
     late FakeContactsSource source;
     late ContactsController contacts;
-    late ClaudeController claude;
 
     Future<void> open(WidgetTester tester, {bool granted = true}) async {
       useLandscape(tester);
       reduceMotion(tester);
       source = FakeContactsSource([zoe, beto, ana, mama], granted: granted);
       contacts = ContactsController(source, presence: () async => [user('u1', 'ana', online: true), user('u2', 'zoe')]);
-      claude = ClaudeController(FakeBackend(), MemoryClaudeStore(), settle: Duration.zero);
       addTearDown(contacts.dispose);
-      addTearDown(claude.dispose);
-      await tester.runAsync(claude.start);
       await tester.pumpWidget(MaterialApp(
         theme: buildTheme(),
-        home: Scaffold(body: Center(child: SizedBox(width: 873, height: 273, child: ChatSection(controller: claude, contacts: contacts)))),
+        home: Scaffold(body: Center(child: SizedBox(width: 873, height: 273, child: ContactsSection(controller: contacts)))),
       ));
       await tester.pumpAndSettle();
     }
 
     Future<void> toContacts(WidgetTester tester) async {
-      await tester.tap(find.byKey(const Key('chat-tab-contacts')));
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
       await tester.pumpAndSettle();
     }
 
-    testWidgets('las pestañas Trabajo y Contactos: Trabajo es lo de siempre', (tester) async {
+    testWidgets('Contactos es una sección propia, sin pestañas', (tester) async {
       await open(tester);
-      expect(find.byKey(const Key('chat-tabs')), findsOneWidget);
-      expect(find.byKey(const Key('chat-thread-all')), findsOneWidget);
       await toContacts(tester);
+      expect(find.byKey(const Key('contacts-section')), findsOneWidget);
       expect(find.byKey(const Key('contacts-pane')), findsOneWidget);
-      expect(find.byKey(const Key('chat-thread-all')), findsNothing);
-      await tester.tap(find.byKey(const Key('chat-tab-work')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('chat-thread-all')), findsOneWidget);
-    });
-
-    testWidgets('sin el controlador de contactos no hay pestañas', (tester) async {
-      useLandscape(tester);
-      final claude = ClaudeController(FakeBackend(), MemoryClaudeStore(), settle: Duration.zero);
-      addTearDown(claude.dispose);
-      await tester.pumpWidget(MaterialApp(theme: buildTheme(), home: Scaffold(body: ChatSection(controller: claude))));
-      await tester.pumpAndSettle();
       expect(find.byKey(const Key('chat-tabs')), findsNothing);
     });
 

@@ -144,6 +144,9 @@ class Win32System:
     def add_own_window(self, hwnd):
         self._own.add(hwnd)
 
+    def is_own(self, hwnd):
+        return hwnd in self._own
+
     def work_area(self):
         info = win32api.GetMonitorInfo(_primary_monitor())
         left, top, right, bottom = info["Monitor"] if self.cfg["hide_taskbar"] else info["Work"]

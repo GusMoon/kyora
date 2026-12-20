@@ -10,6 +10,8 @@ import '../data/audio_engine.dart';
 import '../data/audio_levels.dart';
 import '../data/background_playback.dart';
 import '../data/chat_backend.dart';
+import '../data/claude_model_store.dart';
+import '../data/data_usage.dart';
 import '../data/cloud_files.dart';
 import '../data/cover_store.dart';
 import '../data/duration_cache.dart';
@@ -36,11 +38,13 @@ import '../data/speech_input.dart';
 import '../data/sync_rows.dart';
 import '../models/event.dart';
 import '../state/bridge_controller.dart';
+import '../data/control_favorites_store.dart';
 import '../state/control_controller.dart';
 import '../state/calendar_list_controller.dart';
 import '../state/agenda_controller.dart';
 import '../voice/voice_assistant.dart';
 import '../state/app_lock_controller.dart';
+import '../state/data_usage_controller.dart';
 import '../state/contacts_controller.dart';
 import '../state/chat_controller.dart';
 import '../state/event_controller.dart';
@@ -60,8 +64,14 @@ import '../data/password_vault.dart';
 import '../theme.dart';
 import 'calendar/calendar_section.dart';
 import 'chat/chat_section.dart';
+import 'chat/contacts_pane.dart';
 import 'config/config_section.dart';
-import 'control/control_section.dart';
+import '../data/tv/screen_cast.dart';
+import '../data/tv/tv_discovery.dart';
+import '../data/tv/tv_driver.dart';
+import '../data/tv/wake_on_lan.dart';
+import '../state/tv_directory.dart';
+import 'control/control_hub.dart';
 import 'holo/holo_icons.dart';
 import 'mobile_shell.dart';
 import 'login_page.dart';
@@ -92,6 +102,7 @@ class AuthGate extends StatefulWidget {
     this.server,
     this.cloud,
     this.serverStore,
+    this.controlFavorites,
     this.notifier,
     this.background,
     this.weather,
@@ -101,6 +112,10 @@ class AuthGate extends StatefulWidget {
     this.divisions,
     this.bridge,
     this.controlLink = const SocketControlLink(),
+    this.tvDirectory,
+    this.screenCast = const NoScreenCast(),
+    this.tvDriverFactory,
+    this.tvWaker,
     this.speech,
     this.speaker,
     this.eventBackend,
@@ -115,6 +130,7 @@ class AuthGate extends StatefulWidget {
     this.claudeStore,
     this.keepAlive,
     this.gestures,
+    this.dataUsage,
   });
 
   final AccountBackend account;
@@ -150,6 +166,9 @@ class AuthGate extends StatefulWidget {
   final ServerBackend? server;
   final CloudBackend? cloud;
   final ServerStore? serverStore;
+
+  /// Las apps favoritas del Control (sin esto, solo mientras la app esté abierta).
+  final ControlFavoritesStore? controlFavorites;
 
   /// El aviso del teléfono cuando el servidor se está llenando. Sin esto el aviso solo se ve dentro de la app.
   final LocalNotifier? notifier;
@@ -190,6 +209,16 @@ class AuthGate extends StatefulWidget {
   /// Cómo habla el Control con la PC por la Wi-Fi (en las pruebas, uno falso).
   final ControlLink controlLink;
 
+  /// Las televisiones de la casa (las que se recuerdan y la búsqueda en la Wi-Fi). Sin esto, el Control solo enseña la PC.
+  final TvDirectory? tvDirectory;
+
+  /// Mostrar la pantalla del móvil en la tele (Transmitir del sistema y el espejo de Kyora).
+  final ScreenCast screenCast;
+
+  /// Cómo se habla con cada tele y cómo se enciende (en las pruebas, falsos).
+  final TvDriverFactory? tvDriverFactory;
+  final TvWaker? tvWaker;
+
   /// De dónde sale el dictado de prompts. Sin esto no hay micrófono en el Chat.
   final SpeechInput? speech;
 
@@ -221,6 +250,9 @@ class AuthGate extends StatefulWidget {
 
   /// Los ajustes de los gestos (tocar dos veces el inicio apaga la pantalla). Sin esto, encendido mientras la app está abierta.
   final GestureSettings? gestures;
+
+  /// Uso de datos: qué se pausa con datos móviles. Sin esto, nada se pausa.
+  final DataUsageController? dataUsage;
 
   @override
   State<AuthGate> createState() => _AuthGateState();
@@ -256,8 +288,11 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
   late final Stream<String>? _claudeTaps =
       widget.notifier?.taps.where((payload) => payload == ClaudeController.tapPayload).map((_) => 'chat');
 
+
+  DataGate get _gate => widget.dataUsage ?? DataGate.open;
+
   /// El latido de presencia: con sesión, cada 30 s le dice al servidor que sigues aquí.
-  late final PresenceBeat? _presence = widget.admin == null ? null : PresenceBeat(widget.admin!);
+  late final PresenceBeat? _presence = widget.admin == null ? null : PresenceBeat(widget.admin!, gate: _gate);
 
   /// Por qué se echó a la última cuenta que intentó entrar (no es de esta app); lo enseñan el acceso y Ajustes hasta el siguiente intento.
   final ValueNotifier<String?> _accessNotice = ValueNotifier<String?>(null);
@@ -278,6 +313,40 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
     // la agenda vuelve a programar sus avisos al abrir la app (por si el sistema los perdió)
     if (widget.agendaStore != null) unawaited(_agenda.start());
     if (widget.account.signedIn) _presence?.start();
+    // la red que lee el sistema alimenta el ahorro de datos; al dejar de estar en pausa algo, se pone al día
+    widget.system?.addListener(_networkChanged);
+    widget.dataUsage?.addListener(_dataChanged);
+    _pausedBefore = {...?widget.dataUsage?.paused};
+    _networkChanged();
+  }
+
+  Set<DataUse> _pausedBefore = const {};
+
+  void _networkChanged() => widget.dataUsage?.network(widget.system?.stats);
+
+  /// Lo que estaba en pausa y ya no (volvió el Wi-Fi o se permitió): se pone al día en seguida.
+  void _dataChanged() {
+    final usage = widget.dataUsage;
+    if (usage == null) return;
+    final now = {...usage.paused};
+    final lifted = _pausedBefore.difference(now);
+    _pausedBefore = now;
+    if (lifted.isEmpty || !widget.account.signedIn) return;
+    if (lifted.contains(DataUse.server)) {
+      unawaited(_server?.measure());
+      if (_cloud != null) unawaited(_cloud!.load());
+    }
+    if (lifted.contains(DataUse.music)) unawaited(_music?.refresh());
+    if (lifted.contains(DataUse.claude)) {
+      unawaited(_claude?.start());
+      unawaited(_bridgeCtl?.refresh());
+    }
+    if (lifted.contains(DataUse.sync)) unawaited(_events?.sync());
+    if (lifted.contains(DataUse.weather)) unawaited(widget.weather?.refresh());
+    if (lifted.contains(DataUse.presence)) {
+      _presence?.nudge();
+      unawaited(_users?.refresh(quiet: true));
+    }
   }
 
   @override
@@ -358,14 +427,14 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
   ServerController? _serverController() {
     final backend = _serverGate;
     if (backend == null) return null;
-    return _server ??= ServerController(backend, widget.serverStore ?? MemoryServerStore(), notifier: widget.notifier)..start().ignore();
+    return _server ??= ServerController(backend, widget.serverStore ?? MemoryServerStore(), notifier: widget.notifier, gate: _gate)..start().ignore();
   }
 
   /// El panel «Usuarios» del administrador (quién está en línea, crear cuentas...). Sin la parte de administración no hay panel.
   UsersController? _usersController() {
     final backend = widget.admin;
     if (backend == null) return null;
-    return _users ??= UsersController(backend);
+    return _users ??= UsersController(backend, gate: _gate);
   }
 
   /// El puente con la PC: vive toda la sesión (así el estado de la PC y las peticiones están al día al abrir el Chat).
@@ -374,14 +443,21 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
   BridgeController? _bridgeController() {
     final backend = widget.bridge;
     if (backend == null) return null;
-    return _bridgeCtl ??= BridgeController(backend);
+    return _bridgeCtl ??= BridgeController(backend, gate: _gate);
   }
 
   /// El Control de la PC por la Wi-Fi: se conecta solo con la sección abierta; la dirección sale del latido de la PC.
   ControlController? _controlCtl;
 
+  /// Las teles: las que da el widget o, sin ellas, un directorio que no busca nada.
+  late final TvDirectory _tvs = widget.tvDirectory ?? TvDirectory(discovery: const NoTvDiscovery());
+
   ControlController _controlController(BridgeController bridge) =>
-      _controlCtl ??= ControlController(widget.controlLink, address: () => bridge.pcOnline ? bridge.pc?.lan : null);
+      _controlCtl ??= ControlController(
+        widget.controlLink,
+        address: () => bridge.pcOnline ? bridge.pc?.lan : null,
+        favoritesStore: widget.controlFavorites,
+      );
 
   /// Los eventos de la cuenta abierta (se crean al abrir el calendario y viven toda la sesión).
   EventController? _events;
@@ -396,6 +472,8 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
   /// Los contactos del teléfono: viven toda la sesión (así no se vuelve a leer la agenda cada vez que se abre el Chat). Quién tiene Kyora lo
   /// dice `list_presence` (solo para el administrador).
   ContactsController? _contactsCtl;
+  final _claudeModels = PrefsClaudeModelStore();
+
   ContactsController? _contactsController() {
     final source = widget.contacts;
     if (source == null) return null;
@@ -403,7 +481,12 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
     return _contactsCtl ??= ContactsController(
       source,
       store: widget.contactsStore == null ? MemoryContactsStore() : LazyContactsStore(widget.contactsStore!),
-      presence: admin?.listPresence,
+      presence: admin == null
+          ? null
+          : () async {
+              if (!_gate.allows(DataUse.presence)) throw const ChatException(DataGate.pausedText);
+              return admin.listPresence();
+            },
     );
   }
 
@@ -413,7 +496,7 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
     final opener = widget.eventStore;
     final store = opener == null ? MemoryEventStore() : _DeferredEventStore(opener(owner));
     final backend = widget.eventBackend == null ? null : _GatedRows<CalendarEvent>(widget.eventBackend!, widget.account);
-    return _events = EventController(store, backend)..start().ignore();
+    return _events = EventController(store, backend, gate: _gate)..start().ignore();
   }
 
   /// Las notas de la cuenta abierta (solo en el teléfono; subir una al servidor usa la nube).
@@ -433,19 +516,19 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
   ChatController _pcChatController() => _pcChat ??= ChatController(widget.chat)..start().ignore();
 
   ClaudeController _claudeController() => _claude ??=
-      ClaudeController(widget.chat, widget.claudeStore ?? MemoryClaudeStore(), notifier: widget.notifier, keepAlive: widget.keepAlive)
+      ClaudeController(widget.chat, widget.claudeStore ?? MemoryClaudeStore(), notifier: widget.notifier, keepAlive: widget.keepAlive, gate: _gate)
         ..start().ignore();
 
   CloudController? _cloudController() {
     final backend = _cloudGate;
     if (backend == null) return null;
-    return _cloud ??= CloudController(backend);
+    return _cloud ??= CloudController(backend, gate: _gate);
   }
 
   MusicController _musicController() {
     final existing = _music;
     if (existing != null) return existing;
-    final created = MusicController(widget.music, widget.musicStore, widget.saver);
+    final created = MusicController(widget.music, widget.musicStore, widget.saver, gate: _gate);
     _music = created;
     created.start(remote: widget.account.signedIn); // sin sesión solo lo local
     return created;
@@ -454,7 +537,7 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
   PlayerController _playerController(LocalMusicController local) {
     final existing = _player;
     if (existing != null) return existing;
-    final created = PlayerController(widget.music, widget.engine(), durations: _durations, art: local, levels: widget.levels, hooks: widget.background);
+    final created = PlayerController(widget.music, widget.engine(), durations: _durations, art: local, levels: widget.levels, hooks: widget.background, gate: _gate);
     _player = created;
     return created;
   }
@@ -492,11 +575,14 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    widget.system?.removeListener(_networkChanged);
+    widget.dataUsage?.removeListener(_dataChanged);
     unawaited(_authSub?.cancel());
     _expired.dispose();
     _accessNotice.dispose();
     _presence?.stop();
     _stopMusic();
+    if (widget.tvDirectory == null) _tvs.dispose();
     super.dispose();
   }
 
@@ -543,6 +629,7 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
               weather: widget.weather,
               server: server,
               gestures: widget.gestures,
+              dataUsage: widget.dataUsage,
               requests: _claudeTaps,
               now: widget.now,
               speech: widget.speech,
@@ -573,7 +660,6 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
                   glyph: HoloGlyph.folder,
                   builder: (context) => ServerSection(
                     focus: ServerFocus.local,
-                    onExit: () => MobileShell.goTo(context, null),
                     account: account,
                     server: server,
                     cloud: cloud,
@@ -590,7 +676,6 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
                   glyph: HoloGlyph.server,
                   builder: (context) => ServerSection(
                     focus: ServerFocus.cloud,
-                    onExit: () => MobileShell.goTo(context, null),
                     account: account,
                     server: server,
                     cloud: cloud,
@@ -601,7 +686,9 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
                     onSignIn: () => _openLogin(context),
                   ),
                 ),
-                ShellSection(id: 'chat', label: 'Chat', glyph: HoloGlyph.chat, builder: (_) => ChatSection(controller: claude, bridge: bridge, speech: widget.speech, now: widget.now, contacts: _contactsController())),
+                ShellSection(id: 'chat', label: 'Claude', glyph: HoloGlyph.chat, builder: (_) => ChatSection(controller: claude, bridge: bridge, speech: widget.speech, now: widget.now, models: _claudeModels)),
+                if (_contactsController() case final contacts?)
+                  ShellSection(id: 'contacts', label: 'Contactos', glyph: HoloGlyph.users, builder: (_) => ContactsSection(controller: contacts)),
                 ShellSection(
                   id: 'config',
                   label: 'Config',
@@ -625,17 +712,24 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
                     system: widget.system,
                     contacts: _contactsController(),
                     appLock: widget.appLock,
+                    dataUsage: widget.dataUsage,
                   ),
                 ),
-                // solo con la PC encendida: el teclado curvo que la maneja por la Wi-Fi
+                // los dispositivos que se manejan por la Wi-Fi: la PC y las televisiones (cada una con su consola)
                 if (bridge != null)
                   ShellSection(
                     id: 'control',
                     label: 'Control',
                     glyph: HoloGlyph.control,
-                    shown: () => bridge.pcOnline,
-                    watch: bridge,
-                    builder: (context) => ControlSection(control: _controlController(bridge)),
+                    immersive: true,
+                    builder: (context) => ControlSection(
+                      pc: _controlController(bridge),
+                      bridge: bridge,
+                      tvs: _tvs,
+                      cast: widget.screenCast,
+                      tvDriverFactory: widget.tvDriverFactory,
+                      waker: widget.tvWaker,
+                    ),
                   ),
               ],
             );

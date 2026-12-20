@@ -3,14 +3,16 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../data/chat_backend.dart';
+import '../data/data_usage.dart';
 import '../data/local_notifier.dart';
 import '../data/server_stats.dart';
 
 /// Cuánto ocupa tu proyecto de Supabase frente al plan gratuito. Mide al empezar, al volver a la app y cada 30 minutos; al llegar al 80 % de un
 /// límite avisa con una notificación (una vez al día por límite). Lo que se ve en la Nube y los límites de Configuración salen de aquí.
 class ServerController extends ChangeNotifier {
-  ServerController(this._backend, this._store, {LocalNotifier? notifier, DateTime Function()? now, Duration every = const Duration(minutes: 30)})
+  ServerController(this._backend, this._store, {LocalNotifier? notifier, DateTime Function()? now, Duration every = const Duration(minutes: 30), DataGate gate = DataGate.open})
       : _notifier = notifier, // ignore: prefer_initializing_formals
+        _gate = gate, // ignore: prefer_initializing_formals
         _now = now ?? (() => DateTime.now().toUtc()),
         _every = every; // ignore: prefer_initializing_formals
 
@@ -19,6 +21,7 @@ class ServerController extends ChangeNotifier {
   final LocalNotifier? _notifier;
   final DateTime Function() _now;
   final Duration _every;
+  final DataGate _gate;
 
   /// El número de la notificación de cada límite (propio de estos avisos).
   static const notifIdBase = 0x3F000000;
@@ -52,6 +55,11 @@ class ServerController extends ChangeNotifier {
   /// Mide ahora. Si ya hay una medición en curso no empieza otra.
   Future<void> measure() async {
     if (measuring || _disposed) return;
+    if (!_gate.allows(DataUse.server)) {
+      error = DataGate.pausedText;
+      _tell();
+      return;
+    }
     measuring = true;
     _tell();
     try {

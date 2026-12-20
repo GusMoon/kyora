@@ -1,6 +1,6 @@
-"""El panel de carpetas del escritorio: carga tus carpetas, se mueve con las flechas, abre lo elegido, se cierra con
-Esc o con su ✕ y entra deslizándose desde la izquierda (Qt fuera de pantalla)."""
-from PySide6.QtCore import QEvent, QPointF, QRect, Qt
+"""El panel de carpetas del escritorio: carga tus carpetas, se mueve con las flechas, abre lo elegido, lo pone la escena
+justo en el panel de detalle (y lo quita) y se traza al aparecer (Qt fuera de pantalla)."""
+from PySide6.QtCore import QEvent, QPointF, QRect, QRectF, Qt
 from PySide6.QtGui import QKeyEvent, QMouseEvent
 from PySide6.QtWidgets import QApplication
 
@@ -10,6 +10,7 @@ from kyora.ui.theme import THEME
 
 app = QApplication.instance() or QApplication([])
 SIZE = (1536, 864)
+DETAIL = QRectF(880, 120, 600, 680)  # el panel de detalle del nivel de almacenamiento
 
 
 class Screen:
@@ -74,35 +75,29 @@ def test_the_arrows_move_unfold_and_enter_opens_the_file():
     assert opened[-1] == ("C:/Docs/Fotos", True)
 
 
-def test_escape_and_its_cross_ask_to_close_it_and_it_goes_away():
+def test_the_scene_puts_it_in_the_detail_panel_and_takes_it_away():
     files, hud, _opened, _asked = panel()
-    asked = []
-    files.back.connect(lambda: asked.append(True))
-    files.open()
+    key(hud, Qt.Key_Escape)  # Esc no es suyo: la escena vuelve a la torre
+    files.set_embedded(DETAIL)
+    assert files.shown and files.geometry() == DETAIL.toAlignedRect()
     files.trace.settle()
-    key(hud, Qt.Key_Escape)
-    point = files.close_rect().center()
-    for kind in (QEvent.MouseButtonPress, QEvent.MouseButtonRelease):
-        QApplication.sendEvent(files, QMouseEvent(kind, QPointF(point), QPointF(point), Qt.LeftButton,
-                                                  Qt.LeftButton, Qt.NoModifier))
-    assert asked == [True, True]
-    files.close()
+    assert files.panel_rect() == QRectF(0, 0, DETAIL.width(), DETAIL.height())
+    files.set_embedded(None)
     assert not files.shown and files.trace.leaving
     files.trace.settle()  # (en las pruebas no corre el tiempo)
     files._gone()
     assert files.isHidden()
 
 
-def test_it_slides_in_from_the_left_into_the_column_under_the_clock():
+def test_the_tree_appears_when_the_frame_is_almost_drawn():
     files, _hud, _opened, _asked = panel()
-    files.open()
+    files.set_embedded(DETAIL)
     files.trace._tween.stop()
     files.trace.drawn = 0.2
     files._drawn(0.2)
-    assert files._moved().left() < files.panel_rect().left() and files.tree.isHidden()  # aún entrando
+    assert files.tree.isHidden()  # aún trazándose
     files.trace.settle()
-    assert files._moved() == files.panel_rect() and not files.tree.isHidden()
-    assert files.tree.geometry().left() > files.panel_rect().left()
+    assert not files.tree.isHidden() and files.tree.geometry().left() > files.panel_rect().left()
     assert not files.grab().isNull()
 
 

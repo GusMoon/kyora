@@ -367,7 +367,7 @@ class MusicService:
         try:
             try:
                 path, title = run(True)
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc:
                 if self._cancel.is_set() or not ytdlp.format_refused(exc):
                     raise
                 # con las cookies YouTube no da audio (suelen estar caducadas): se intenta otra vez sin ellas

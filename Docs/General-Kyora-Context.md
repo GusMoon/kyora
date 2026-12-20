@@ -94,7 +94,7 @@ Entrada: `kyora/__main__.py` → `kyora/app.py`, que une interfaz, gestor de ven
 | Módulo | Qué hace | Código (`Platform/Desktop/kyora/`) |
 |---|---|---|
 | Gestor de ventanas y escritorios | Mosaico de 3, ventanas en espera, escritorios con holograma, arrastre a huecos. | `wm/`, `ui/switcher.py`, `ui/dropzones.py` |
-| Escritorio de Kyora (HUD) | Reactor con hora, clima, apps, escritorios y medidores. | `ui/hudscreen.py`, `ui/reactor.py` |
+| Escritorio de Kyora (HUD) | Solo la **torre** holográfica (abajo a la izquierda, animada): cada nivel es una función. Un clic en un nivel divide la pantalla: el nivel pasa a ser la pieza principal, con sus tarjetas y el detalle a la derecha. 1 funciones básicas (Música, Notas, accesos), 2 chat (Claude, móvil), 3 almacenamiento (Server y carpetas), 4 configuración (hora, equipo, ajustes y **interruptores para encender y apagar cada sección de Kyora**). Fondo sin bordes y tramado (sin franjas). | `ui/hudscreen.py`, `ui/desk_scene.py`, `ui/desk_levels.py`, `ui/desk_levels_data.py`, `ui/desk_model.py`, `ui/iso_ink.py`, `ui/dither.py`, `core/sections.py` |
 | Buscador | Ventanas, páginas web, apps, carpetas y archivos (`<`, `/`, `@`). Aloja notas, chat y fondos. | `ui/search*.py`, `search/` |
 | Archivos | Árbol, vista previa y operaciones con Papelera y deshacer. | `directory/`, `ui/explorer/` |
 | Notas | Un `.md` por nota, con barra de formato. | `notes/`, `ui/notes.py`, `core/mdfile.py` |

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../data/data_usage.dart';
 import '../data/weather_service.dart';
 import '../data/weather_store.dart';
 
@@ -25,7 +26,7 @@ enum WeatherStatus {
 
 /// El clima de la ciudad que elegiste. Recuerda la ciudad y el último dato, así sin internet se ve lo de la última vez.
 class WeatherController extends ChangeNotifier {
-  WeatherController(this._backend, this._store) {
+  WeatherController(this._backend, this._store, {DataGate gate = DataGate.open}) : _gate = gate { // ignore: prefer_initializing_formals
     _city = _store.city;
     _weather = _store.last;
     _status = _city == null ? WeatherStatus.noCity : (_weather != null ? WeatherStatus.ready : WeatherStatus.loading);
@@ -33,6 +34,7 @@ class WeatherController extends ChangeNotifier {
 
   final WeatherBackend _backend;
   final WeatherStore _store;
+  final DataGate _gate;
 
   String? _city;
   Weather? _weather;
@@ -75,6 +77,12 @@ class WeatherController extends ChangeNotifier {
   Future<void> refresh({bool force = false}) async {
     final city = _city;
     if (city == null) return;
+    // con datos móviles y el clima en pausa se queda con el último dato
+    if (!_gate.allows(DataUse.weather)) {
+      if (_weather != null) _status = WeatherStatus.offline;
+      notifyListeners();
+      return;
+    }
     final at = _fetchedAt;
     if (!force && at != null && _status == WeatherStatus.ready && DateTime.now().difference(at) < freshFor) return;
     final request = ++_request;

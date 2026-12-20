@@ -189,4 +189,65 @@ void main() {
       expect(bridge.requests.single.answer?['option'], 'Postgres');
     });
   });
+
+  group('CLAUDE: proyectos', () {
+    test('solo los proyectos abiertos, uno por carpeta principal: lo de sus subcarpetas es suyo y las sesiones sueltas no salen', () async {
+      backend.opened = ['C:\\repos\\kyora', 'c:/repos/kyora/', 'C:\\repos\\web'];
+      backend.sessionList = [
+        session('m1', SessionState.working, project: 'Mobile', cwd: 'C:\\repos\\kyora\\Platform\\Mobile', at: clock),
+        session('x1', SessionState.working, project: 'otro', cwd: 'D:\\otro', at: clock),
+      ];
+      backend.catalogValue = ClaudeCatalog(projects: [
+        pcProject('kyora', chats: [('k1', 'raíz')], at: clock.subtract(const Duration(hours: 1))),
+        pcProject('web', at: clock.subtract(const Duration(hours: 2))),
+      ]);
+      await bridge.start();
+      final projects = bridge.projects;
+      expect(projects.map((p) => p.name), ['kyora', 'web']);
+      expect(projects.first.chats.map((c) => c.id), ['m1', 'k1']); // el de Mobile es el último del proyecto
+      expect(bridge.projectFor('Mobile'), 'kyora');
+      expect(bridge.projectFor('otro'), isNull);
+    });
+
+    test('sin «Control móvil» no se envía; se sigue el último chat y, sin sesión viva, la PC lo retoma donde se abrió', () async {
+      backend.opened = ['C:\\repos\\web'];
+      backend.catalogValue = ClaudeCatalog(projects: [pcProject('web', chats: [('c1', 'algo'), ('c0', 'viejo')])]);
+      await bridge.start();
+      final web = bridge.projects.single;
+      expect(await bridge.sendToProject('hola', project: web), contains('Control móvil'));
+      backend.remote = true;
+      await bridge.refresh();
+      expect(await bridge.sendToProject('hola', project: web, model: 'claude-haiku-5-5'), isNull);
+      final sent = backend.prompts.single;
+      expect((sent.session, sent.newChat, sent.cwd, sent.model), ('c1', true, 'C:\\repos\\web', 'claude-haiku-5-5'));
+    });
+
+    test('abrir un proyecto guarda su carpeta principal (sin repetir); crear uno y quitarlo', () async {
+      backend.replies['open_project'] = (id, payload) => ClaudeCommand(id: id, status: 'done', result: const {'name': 'kyora', 'path': 'C:\\repos\\kyora'});
+      backend.replies['new_project'] = (id, payload) => ClaudeCommand(id: id, status: 'failed', result: const {'error': 'Ya hay una carpeta con ese nombre'});
+      await bridge.start();
+      expect((await bridge.openProject('C:\\repos\\kyora\\Platform')).name, 'kyora');
+      expect((await bridge.openProject('C:\\repos\\kyora\\Docs')).name, 'kyora');
+      expect(backend.opened, ['C:\\repos\\kyora']);
+      expect((await bridge.newProject('C:\\repos', 'x')).error, 'Ya hay una carpeta con ese nombre');
+      expect((await bridge.newProject('', 'x')).error, contains('carpeta'));
+      expect(await bridge.closeProject(bridge.projects.single), isNull);
+      expect(backend.opened, isEmpty);
+    });
+
+    test('borrar los mensajes los quita todos', () async {
+      backend.requestList.addAll([permission('r1'), pendingPrompt('p1')]);
+      await bridge.start();
+      expect(bridge.requests, hasLength(2));
+      expect(await bridge.clearMessages(), isNull);
+      expect(bridge.requests, isEmpty);
+      expect(backend.requestList, isEmpty);
+    });
+
+    test('pathInside: rutas de Windows sin importar mayúsculas ni barras, y sin confundir carpetas hermanas', () {
+      expect(pathInside('c:/Repos/Kyora/Platform', 'C:\\repos\\kyora\\'), isTrue);
+      expect(pathInside('C:\\repos\\kyora', 'C:\\repos\\kyora'), isTrue);
+      expect(pathInside('C:\\repos\\kyora-web', 'C:\\repos\\kyora'), isFalse);
+    });
+  });
 }

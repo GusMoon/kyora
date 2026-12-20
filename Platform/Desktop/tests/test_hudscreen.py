@@ -1,13 +1,14 @@
-"""El escritorio de Kyora: el fondo con su velo ligero, la hora arriba a la izquierda y la banda de abajo con la
-ubicación, el clima y el equipo (Qt fuera de pantalla)."""
+"""El escritorio de Kyora: el fondo (casi negro sin cuadrícula, o el fondo de pantalla con su velo ligero), el aviso de
+cada minuto para la hora y las capas y las ventanitas de los lados encima (Qt fuera de pantalla)."""
 import datetime
 from dataclasses import replace
+from itertools import pairwise
 
 from PySide6.QtCore import QEvent, QPointF, QRect, Qt, Signal
 from PySide6.QtGui import QColor, QImage, QKeyEvent, QMouseEvent
 from PySide6.QtWidgets import QApplication, QWidget
 
-from kyora.ui import desk_info, hudscreen
+from kyora.ui import desk_info, dither, hud_backdrop, hudscreen
 from kyora.ui.theme import THEME
 from kyora.ui.win import ScreenMap
 
@@ -42,7 +43,7 @@ def test_the_clock_and_the_date_read_in_spanish():
     assert desk_info.coords_text(None, 1) == ""
 
 
-def test_the_band_has_location_weather_cpu_ram_and_storage_in_that_order():
+def test_the_texts_of_location_weather_cpu_ram_and_storage_come_in_that_order():
     rows = desk_info.columns(WEATHER, DEVICES)
     assert [r["label"] for r in rows] == ["UBICACIÓN", "CLIMA", "CPU", "RAM", "ALMACENAMIENTO"]
     assert rows[0]["value"] == "Mérida, México" and "N" in rows[0]["detail"]
@@ -59,28 +60,21 @@ def test_what_is_not_known_yet_shows_a_dash_and_a_weather_error_says_so():
     assert rows[0]["value"] == "Sin ubicación" and rows[1]["detail"] == "Sin datos del clima"
 
 
-def test_the_band_sits_at_the_bottom_and_its_columns_fit_inside_it():
-    band = desk_info.band_rect(1366, 768, THEME)
-    assert band.bottom() == 768 and band.height() == THEME.band_height
-    cols = desk_info.column_rects(band, THEME)
-    assert len(cols) == 5 and cols[0].left() >= THEME.desk_margin and cols[-1].right() <= 1366 - THEME.desk_margin + 1
-    assert all(band.contains(c) for c in cols)
-    clock = desk_info.clock_rect(1366, 768, THEME)
-    assert clock.bottom() <= THEME.desk_top_room and not clock.intersects(band)
+def test_the_middle_of_the_desktop_has_no_text_only_the_dark_background():
+    desk, _ = make(1366, 768)
+    shot = desk.grab().toImage()
+    for y in range(40, 140, 4):  # donde iba la hora: ahora nada (arriba solo está la muesca del marco)
+        assert shot.pixelColor(683, y).lightness() < 40
 
 
-def test_it_paints_with_full_partial_and_missing_data():
+def test_it_paints_the_background():
     desk, _ = make()
     assert not desk.grab().isNull()
-    desk.on_devices(DEVICES)
-    desk.on_weather(WEATHER)
-    assert not desk.grab().isNull()
-    desk.on_devices({"ram": 50})
-    desk.on_weather({"error": "Sin conexión"})
+    desk.retheme(THEME.for_desk())
     assert not desk.grab().isNull()
 
 
-def test_the_band_is_darker_than_the_rest_and_the_background_is_only_lightly_veiled(tmp_path):
+def test_the_wallpaper_is_only_lightly_veiled_and_even_all_the_way_down(tmp_path):
     wall = tmp_path / "fondo.png"
     image = QImage(320, 180, QImage.Format_RGB32)
     image.fill(QColor("#c0c0c0"))
@@ -92,10 +86,10 @@ def test_the_band_is_darker_than_the_rest_and_the_background_is_only_lightly_vei
     middle = shot.pixelColor(shot.width() // 2, shot.height() // 2)
     bottom = shot.pixelColor(shot.width() // 2, shot.height() - 3)
     assert middle.lightness() > 100  # el fondo se ve: el velo es ligero
-    assert bottom.lightness() < middle.lightness() - 40  # abajo, la banda oscurece
+    assert abs(bottom.lightness() - middle.lightness()) < 6  # ya no hay banda oscura abajo
 
 
-def test_the_bottom_is_darkened_but_not_blurred(tmp_path):
+def test_the_wallpaper_is_not_blurred(tmp_path):
     class Screen:
         geometry = QRect(0, 0, 800, 600)
         dpr = 1.0
@@ -110,10 +104,8 @@ def test_the_bottom_is_darkened_but_not_blurred(tmp_path):
                                clock=lambda: NOW)
     desk.resize(800, 600)
     shot = desk._background().toImage()
-    row = 600 - THEME.band_height + 6  # dentro de la banda, justo encima de las columnas
-    white, black = shot.pixelColor(18, row).lightness(), shot.pixelColor(22, row).lightness()
-    assert white - black > 60  # el borde entre rayas sigue nítido
-    assert white < shot.pixelColor(18, 200).lightness() - 40  # y más oscuro que arriba
+    for row in (200, 580):
+        assert shot.pixelColor(18, row).lightness() - shot.pixelColor(22, row).lightness() > 60  # nítido
 
 
 def test_it_stays_when_clicked_and_esc_sends_it_back():
@@ -130,18 +122,17 @@ def test_it_stays_when_clicked_and_esc_sends_it_back():
     desk.hide()
 
 
-def test_the_clock_only_repaints_when_the_minute_changes(monkeypatch):
+def test_it_tells_the_clock_only_when_the_minute_changes():
     desk, _ = make()
-    desk.show()
-    desk.grab()
-    painted = []
-    monkeypatch.setattr(desk, "update", lambda *args: painted.append(args))
+    seen = []
+    desk.minute_changed.connect(lambda: seen.append(desk.now()))
     desk._clock_tick()
-    assert painted == []                                                 # el mismo minuto
+    assert len(seen) == 1                                                # el primer minuto que ve
+    desk._clock_tick()
+    assert len(seen) == 1                                                # el mismo minuto: nada
     desk._clock = lambda: NOW + datetime.timedelta(minutes=1)
     desk._clock_tick()
-    assert painted and isinstance(painted[0][0], QRect)                  # solo la zona de la hora
-    desk.hide()
+    assert len(seen) == 2 and seen[-1] == NOW + datetime.timedelta(minutes=1)
 
 
 def test_the_background_is_painted_once_per_wallpaper_and_theme():
@@ -152,22 +143,60 @@ def test_the_background_is_painted_once_per_wallpaper_and_theme():
     assert desk._background() is not first
 
 
-def test_the_hud_background_is_dark_navy_and_ignores_the_wallpaper(tmp_path):
+def test_the_hud_background_is_almost_black_without_a_grid_and_ignores_the_wallpaper(tmp_path):
     wall = tmp_path / "fondo.png"
     image = QImage(320, 180, QImage.Format_RGB32)
     image.fill(QColor("#ffffff"))
     image.save(str(wall))
     desk = hudscreen.HudScreen(THEME.for_desk(), ScreenMap(app.primaryScreen()), lambda *a, **k: None,
                                wallpaper_path=lambda: str(wall), clock=lambda: NOW)
-    desk.resize(800, 600)
+    desk.resize(960, 600)
     shot = desk._background().toImage()
     middle = shot.pixelColor(shot.width() // 2 + 7, shot.height() // 2 + 7)
-    assert middle.lightness() < 70  # oscuro: el fondo blanco no se ve
-    assert middle.blue() > middle.red()  # y azul marino
+    assert middle.lightness() < 40  # el fondo blanco no se ve y todo es muy oscuro
+    assert middle.blue() > middle.red() + 10 and middle.blue() < 90  # con un leve tono azul, nada fuerte
+    corner = shot.pixelColor(shot.width() // 2, 4)
+    assert corner.lightness() < 20
+    row = shot.height() // 2 + 7
+    for x in range(96, 864, 48):  # donde iban las líneas de la cuadrícula: nada resalta
+        assert abs(shot.pixelColor(x, row).lightness() - shot.pixelColor(x + 3, row).lightness()) <= 3, x
     assert desk._background() is desk._background()  # se pinta una vez
 
 
-def test_the_desk_layers_are_placed_above_the_band_and_get_the_keys_first():
+def test_the_hud_background_has_no_frame_or_rulers_on_the_edges_of_the_screen():
+    desk = hudscreen.HudScreen(THEME.for_desk(), ScreenMap(app.primaryScreen()), lambda *a, **k: None,
+                               wallpaper_path=lambda: "", clock=lambda: NOW)
+    desk.resize(1366, 768)
+    shot = desk._background().toImage()
+    for x, y in ((14, 384), (22, 384), (1352, 384), (683, 14), (700, 18), (683, 753), (60, 14), (1300, 753)):
+        around = [shot.pixelColor(x + dx, y + dy).lightness() for dx in (-6, 6) for dy in (-6, 6)]
+        assert abs(shot.pixelColor(x, y).lightness() - sum(around) / 4) <= 3, (x, y)  # ni una línea ni una marca
+
+
+def test_the_hud_background_gradient_has_no_rings():
+    """Un degradado casi negro con pocos niveles se veía a anillos de 50 px: pintado en 16 bits y tramado, el promedio de
+    cada 16 píxeles cambia poco a poco (antes saltaba hasta 2 niveles de golpe)."""
+    for scale in (1.0, 1.25):
+        image = hud_backdrop.hud_backdrop_image(1366, 768, THEME.for_desk(), scale)
+        assert image.devicePixelRatio() == scale and image.width() == round(1366 * scale)
+        row = round(image.height() * 0.61)
+        for channel in (1, 2):  # verde y azul
+            means = []
+            for x in range(round(140 * scale), round(640 * scale), 16):
+                values = [image.pixelColor(xx, yy).getRgb()[channel] for xx in range(x, x + 16) for yy in range(row - 8, row + 8)]
+                means.append(sum(values) / len(values))
+            assert max(abs(b - a) for a, b in pairwise(means)) < 1.15, (scale, channel)
+        assert len({image.pixel(x, row) for x in range(300, 340)}) > 3  # y con grano, no a escalones
+
+
+def test_the_dither_is_the_same_every_time():
+    assert dither.render(64, 48, 1.0, lambda p: None) == dither.render(64, 48, 1.0, lambda p: None)
+    flat = dither.render(64, 48, 1.0, lambda p: p.fillRect(0, 0, 64, 48, QColor("#030a14")))
+    values = {flat.pixelColor(x, y).blue() for x in range(64) for y in range(48)}
+    assert values <= {20, 21} and len(values) == 2  # un nivel de grano, nada más
+
+
+def test_the_desk_layers_fill_the_screen_get_the_keys_first_and_the_sides_stay_on_top():
     desk, _ = make()
 
     class Layer(QWidget):
@@ -186,6 +215,17 @@ def test_the_desk_layers_are_placed_above_the_band_and_get_the_keys_first():
 
     layer = Layer(desk)
     desk.attach_layer(layer)
-    assert layer.geometry() == QRect(0, 0, 1366, 768 - THEME.band_height)
+    assert layer.geometry() == QRect(0, 0, 1366, 768)
     desk.keyPressEvent(QKeyEvent(QEvent.KeyPress, Qt.Key_Left, Qt.NoModifier))
     assert layer.keys == [Qt.Key_Left]
+
+    class Side(QWidget):
+        def place(self, width, height):
+            self.setGeometry(10, 10, width // 4, height // 2)
+
+    side = Side(desk)
+    desk.attach_side(side)
+    assert side.geometry() == QRect(10, 10, 341, 384)
+    layer.raise_()  # un panel que se abre se pone delante...
+    desk.raise_sides()  # ...y los de la izquierda vuelven encima
+    assert desk.children().index(side) > desk.children().index(layer)

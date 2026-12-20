@@ -5,6 +5,9 @@
     <uses-permission android:name="android.permission.READ_CONTACTS"/>
     <!-- Inicio: saber si el Wi-Fi y el Bluetooth están encendidos (no se cambian desde la app: se abre el panel del sistema) -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
+    <!-- Control › televisión: oír a las teles de la Wi-Fi (SSDP, multicast) y mostrarles la pantalla del móvil (espejo de Kyora). -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
     <!-- Inicio: saber si hay datos móviles en uso. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30"/>
@@ -81,6 +84,11 @@
                 <category android:name="android.intent.category.DEFAULT"/>
             </intent-filter>
         </activity-alias>
+        <!-- El espejo de Kyora: captura la pantalla y la sirve por la Wi-Fi para que una tele la abra en su navegador (MirrorService.kt). -->
+        <service
+            android:name=".MirrorService"
+            android:foregroundServiceType="mediaProjection"
+            android:exported="false"/>
         <!-- Mantiene vivo el proceso para que los avisos de Claude Code lleguen con Mobile en segundo plano (ListenService.kt). -->
         <service
             android:name=".ListenService"

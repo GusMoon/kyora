@@ -7,6 +7,13 @@ import 'package:just_audio_background/just_audio_background.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'config.dart';
+import 'data/tv/screen_cast.dart';
+import 'data/tv/tv_discovery.dart';
+import 'data/tv/tv_network.dart';
+import 'data/tv/tv_store.dart';
+import 'data/tv/wake_on_lan.dart';
+import 'state/tv_directory.dart';
+import 'data/data_usage.dart';
 import 'data/gesture_settings.dart';
 import 'data/account_backend.dart';
 import 'data/app_divisions_store.dart';
@@ -19,6 +26,7 @@ import 'data/audio_levels.dart';
 import 'data/background_playback.dart';
 import 'data/chat_repository.dart';
 import 'data/cover_store.dart';
+import 'data/control_favorites_store.dart';
 import 'data/dock_store.dart';
 import 'data/duration_cache.dart';
 import 'data/favorites_store.dart';
@@ -37,6 +45,7 @@ import 'data/server_stats.dart';
 import 'data/weather_service.dart';
 import 'data/weather_store.dart';
 import 'state/app_lock_controller.dart';
+import 'state/data_usage_controller.dart';
 import 'state/app_divisions_controller.dart';
 import 'state/app_icons_controller.dart';
 import 'state/calendar_list_controller.dart';
@@ -94,7 +103,7 @@ Future<void> main() async {
     PrefsCoverStore.open(),
     PrefsWeatherStore.open(),
   ).wait;
-  final (dockStore, vaultStore, serverStore, divisionsStore, calendarStore, iconsStore, gestures) = await (
+  final (dockStore, vaultStore, serverStore, divisionsStore, calendarStore, iconsStore, gestures, controlFavorites) = await (
     PrefsDockStore.open(),
     PrefsVaultStore.open(),
     PrefsServerStore.open(),
@@ -102,12 +111,16 @@ Future<void> main() async {
     PrefsCalendarListStore.open(),
     PrefsAppIconsStore.open(),
     GestureSettings.open(),
+    PrefsControlFavoritesStore.open(),
   ).wait;
   await Future.wait([audioReady, backgroundReady, supabaseReady]);
   // las notificaciones del teléfono dentro de la app (la campana y las tarjetas flotantes)
   unawaited(NoticeCenter.main.connect(AndroidPhoneNotifications()));
   final favorites = FavoritesController(favoritesStore);
-  final weather = WeatherController(OpenMeteoWeather(), weatherStore);
+  // Uso de datos: con datos móviles se pausa lo que se haya elegido (Config › Uso de datos)
+  final dataUsage = DataUsageController(await PrefsDataUsageStore.open());
+  final weather = WeatherController(OpenMeteoWeather(), weatherStore, gate: dataUsage);
+  const tvNetwork = ChannelTvNetwork();
   runApp(
     KyoraChatApp(
       repository: ChatRepository(Supabase.instance.client),
@@ -125,6 +138,10 @@ Future<void> main() async {
       vault: VaultController(AndroidVaultSource(), vaultStore),
       serverStore: serverStore,
       gestures: gestures,
+      controlFavorites: controlFavorites,
+      tvDirectory: TvDirectory(discovery: SsdpTvDiscovery(network: tvNetwork), store: await PrefsTvStore.open()),
+      tvNetwork: tvNetwork,
+      dataUsage: dataUsage,
     ),
   );
 }
@@ -147,6 +164,10 @@ class KyoraChatApp extends StatefulWidget {
     this.vault,
     this.serverStore,
     this.gestures,
+    this.controlFavorites,
+    this.tvDirectory,
+    this.tvNetwork = const NoTvNetwork(),
+    this.dataUsage,
   });
 
   final ChatRepository repository;
@@ -178,6 +199,18 @@ class KyoraChatApp extends StatefulWidget {
 
   /// Los ajustes de los gestos (tocar dos veces el inicio apaga la pantalla).
   final GestureSettings? gestures;
+
+  /// Las apps favoritas del Control (salen primero en su lista).
+  final ControlFavoritesStore? controlFavorites;
+
+  /// Las televisiones de la casa (las que se recuerdan y la búsqueda en la Wi-Fi).
+  final TvDirectory? tvDirectory;
+
+  /// Lo que la red de Android pide para encender y encontrar teles.
+  final TvNetwork tvNetwork;
+
+  /// Uso de datos (qué se pausa con datos móviles).
+  final DataUsageController? dataUsage;
 
   @override
   State<KyoraChatApp> createState() => _KyoraChatAppState();
@@ -265,7 +298,12 @@ class _KyoraChatAppState extends State<KyoraChatApp> {
         server: widget.repository,
         cloud: widget.repository,
         serverStore: widget.serverStore,
+        controlFavorites: widget.controlFavorites,
+        tvDirectory: widget.tvDirectory,
+        screenCast: widget.tvDirectory == null ? const NoScreenCast() : const ChannelScreenCast(),
+        tvWaker: UdpWaker(broadcast: widget.tvNetwork.broadcast),
         gestures: widget.gestures,
+        dataUsage: widget.dataUsage,
         background: AndroidBackgroundPlayback(),
         levels: AndroidAudioLevels(),
         notifier: AndroidLocalNotifier(),

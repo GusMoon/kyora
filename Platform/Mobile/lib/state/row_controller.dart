@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../data/chat_backend.dart';
+import '../data/data_usage.dart';
 import '../data/sync_rows.dart';
 
 /// Cómo va la puesta al día con Supabase.
@@ -12,14 +13,16 @@ enum SyncState { idle, syncing, offline, error }
 /// cuando hay internet (se reintenta cada [retry] mientras haya algo por subir o no haya conexión); lo que cambió en otros dispositivos se
 /// baja en la misma pasada y gana el más reciente. Sin [backend] (sin Supabase) solo es local.
 abstract class RowController<T extends SyncRow> extends ChangeNotifier {
-  RowController(this.store, this.backend, {DateTime Function()? now, Duration retry = const Duration(seconds: 30)})
+  RowController(this.store, this.backend, {DateTime Function()? now, Duration retry = const Duration(seconds: 30), DataGate gate = DataGate.open})
     : now = now ?? (() => DateTime.now().toUtc()),
+      _gate = gate, // ignore: prefer_initializing_formals
       _retry = retry; // ignore: prefer_initializing_formals
 
   final RowStore<T> store;
   final RowBackend<T>? backend;
   final DateTime Function() now;
   final Duration _retry;
+  final DataGate _gate;
 
   List<T> _all = const [];
   Timer? _timer;
@@ -91,6 +94,8 @@ abstract class RowController<T extends SyncRow> extends ChangeNotifier {
   Future<void> sync() {
     final backend = this.backend;
     if (backend == null || _disposed) return Future.value();
+    // con datos móviles y la sincronización en pausa, los cambios se guardan en el teléfono y suben al volver el Wi-Fi
+    if (!_gate.allows(DataUse.sync)) return Future.value();
     final running = _running;
     if (running != null) {
       _again = true;

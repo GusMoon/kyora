@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kyora_mobile/data/app_divisions_store.dart';
 import 'package:kyora_mobile/data/dock_store.dart';
+import 'package:kyora_mobile/data/gesture_settings.dart';
 import 'package:kyora_mobile/data/installed_apps.dart';
 import 'package:kyora_mobile/data/system_info.dart';
 import 'package:kyora_mobile/models/track.dart';
@@ -69,19 +70,23 @@ void main() {
 
   const ids = ['calendar', 'music', 'server', 'chat', 'config'];
 
-  Future<void> open(WidgetTester tester, {PlayerController? player, Stream<String>? requests, bool Function()? canExit}) async {
+  Future<void> open(WidgetTester tester, {PlayerController? player, Stream<String>? requests, bool Function()? canExit, GestureSettings? gestures, String? immersive}) async {
     useLandscape(tester);
     await tester.pumpWidget(MaterialApp(
       theme: buildTheme(),
-      home: MobileShell(
-        dock: dock,
-        divisions: divisions,
-        system: system,
-        player: player,
-        requests: requests,
-        canExit: canExit,
-        now: () => DateTime(2026, 12, 4, 9, 41),
-        sections: [for (final id in ids) ShellSection(id: id, label: id, glyph: HoloGlyph.apps, builder: (_) => _Page(id))],
+      home: GestureScope(
+        settings: gestures ?? GestureSettings.memory(),
+        child: MobileShell(
+          dock: dock,
+          divisions: divisions,
+          system: system,
+          gestures: gestures,
+          player: player,
+          requests: requests,
+          canExit: canExit,
+          now: () => DateTime(2026, 12, 4, 9, 41),
+          sections: [for (final id in ids) ShellSection(id: id, label: id, glyph: HoloGlyph.apps, builder: (_) => _Page(id), immersive: id == immersive)],
+        ),
       ),
     ));
     await tester.pumpAndSettle();
@@ -107,6 +112,26 @@ void main() {
       await tester.tap(find.byKey(const Key('brand')));
       await tester.pumpAndSettle();
       expect(homeCards(tester), ids.toSet());
+    });
+  });
+
+  group('una sección inmersiva', () {
+    testWidgets('esconde la barra de arriba mientras está abierta, deja la de abajo y la barra vuelve al salir', (tester) async {
+      await open(tester, immersive: 'chat');
+      await tester.tap(find.byKey(const Key('card-music')));
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(find.byKey(const Key('brand'))).dy, greaterThanOrEqualTo(0));
+      await tester.tap(find.byKey(const Key('brand')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('card-chat')));
+      await tester.pumpAndSettle();
+      expect(find.text('Pantalla chat'), findsOneWidget);
+      expect(tester.getBottomLeft(find.byKey(const Key('brand'))).dy, lessThanOrEqualTo(0), reason: 'la barra de arriba salió de la pantalla');
+      expect(find.byKey(const Key('corner-back')), findsOneWidget, reason: 'la barra de abajo se queda');
+      await tester.tap(find.byKey(const Key('corner-back')));
+      await tester.pumpAndSettle();
+      expect(homeCards(tester), ids.toSet());
+      expect(tester.getTopLeft(find.byKey(const Key('brand'))).dy, greaterThanOrEqualTo(0));
     });
   });
 
@@ -160,12 +185,33 @@ void main() {
       await swipeUp(tester);
       expect(find.byKey(const Key('app-grid')), findsOneWidget);
       expect(find.byKey(const Key('app-com.zeta')), findsOneWidget);
-      await tester.dragFrom(tester.getCenter(find.text('APPS')), const Offset(0, 260));
+      await tester.dragFrom(tester.getCenter(find.descendant(of: find.byKey(const Key('app-grid')), matching: find.text('APPS'))), const Offset(0, 260));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('app-grid')), findsNothing);
       await goToSection(tester, 'server');
       await swipeUp(tester, from: tester.getCenter(find.text('Pantalla server')) + const Offset(0, 120));
       expect(find.byKey(const Key('app-grid')), findsOneWidget);
+    });
+
+    testWidgets('deslizar hacia arriba sobre la barra de abajo abre las apps desde cualquier sección; hacia abajo las cierra', (tester) async {
+      await open(tester);
+      await goToSection(tester, 'server');
+      final dockCenter = tester.getCenter(find.byKey(const Key('app-dock')));
+      await tester.dragFrom(dockCenter, const Offset(0, -70));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('app-grid')), findsOneWidget);
+      // la barra de arriba lo dice y la sección de debajo ya no se ve: la lista es una pantalla propia
+      expect(tester.widget<Text>(find.byKey(const Key('top-section'))).data, 'APPS');
+      await tester.dragFrom(dockCenter, const Offset(0, 70));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('app-grid')), findsNothing);
+    });
+
+    testWidgets('con el gesto apagado, deslizar sobre la barra de abajo no abre nada', (tester) async {
+      await open(tester, gestures: GestureSettings.memory()..set(Gesture.dockSwipeUp, false));
+      await tester.dragFrom(tester.getCenter(find.byKey(const Key('app-dock'))), const Offset(0, -90));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('app-grid')), findsNothing);
     });
 
     testWidgets('deslizar a la izquierda ya no abre nada (el panel de estado se quitó)', (tester) async {

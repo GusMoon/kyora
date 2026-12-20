@@ -34,7 +34,8 @@ List<InstalledApp> searchApps(List<InstalledApp> apps, String query) {
   return [for (final s in scored) s.app];
 }
 
-/// **Todas las apps del teléfono** en una cuadrícula de líneas finas (deslizar hacia arriba desde cualquier sección). Arriba van las letras de
+/// **Todas las apps del teléfono**: una pantalla propia (opaca, con el fondo del holograma; se abre deslizando hacia arriba sobre la barra de
+/// abajo o desde el inicio) con una cuadrícula de líneas finas. Arriba van las letras de
 /// las columnas y a la izquierda los números de las filas, tenues, como coordenadas; los huecos vacíos llevan una trama rayada.
 ///
 /// * Tocar una app la abre.
@@ -189,19 +190,40 @@ class _AppGridState extends State<AppGrid> {
           key: const Key('app-grid'),
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // la cabecera: el título, cuántas hay, el buscador y cerrar
+            // la cabecera: el título, cuántas hay, el filtro de letra, el buscador y cerrar
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 6, 16, 8),
+              padding: const EdgeInsets.fromLTRB(24, 8, 16, 6),
               child: Row(
                 children: [
-                  HoloIcon(HoloGlyph.apps, size: 20, color: c.accent),
+                  HoloIcon(HoloGlyph.apps, size: 22, color: c.accent),
                   const SizedBox(width: 12),
-                  Text('APPS', style: Holo.label(size: 15, color: c.ink)),
+                  Text('APPS', style: Holo.label(size: 16, color: c.ink)),
                   const SizedBox(width: 12),
                   Text(
-                    _letter == null ? '${widget.dock.installed.length}' : '$_letter · ${groups.fold<int>(0, (n, g) => n + g.apps.length)}',
+                    _query.isNotEmpty || _letter != null ? '${groups.fold<int>(0, (n, g) => n + g.apps.length)} de ${widget.dock.installed.length}' : '${widget.dock.installed.length}',
+                    key: const Key('app-grid-count'),
                     style: Holo.mono(size: 13, color: c.dim),
                   ),
+                  if (_letter != null) ...[
+                    const SizedBox(width: 12),
+                    GestureDetector(
+                      key: const Key('app-grid-clear-letter'),
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => setState(() => _letter = null),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                        decoration: BoxDecoration(border: Border.all(color: c.accent.withValues(alpha: 0.7))),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(_letter!, style: Holo.label(size: 12, color: c.accent, glow: false)),
+                            const SizedBox(width: 6),
+                            HoloIcon(HoloGlyph.close, size: 11, color: c.accent, glow: false),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                   const Spacer(),
                   SizedBox(
                     width: 260,
@@ -222,6 +244,7 @@ class _AppGridState extends State<AppGrid> {
                 ],
               ),
             ),
+            const Padding(padding: EdgeInsets.symmetric(horizontal: 24), child: HoloLine(glow: false)),
             Expanded(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -233,6 +256,8 @@ class _AppGridState extends State<AppGrid> {
                         var row = 0;
                         return !widget.dock.loaded
                             ? Center(child: Text('BUSCANDO APPS…', style: Holo.label(size: 12, color: c.dim)))
+                            : (_query.isNotEmpty && all.isEmpty)
+                            ? Center(child: Text('NINGUNA APP SE LLAMA ASÍ', key: const Key('app-grid-empty'), style: Holo.label(size: 12, color: c.dim)))
                             : CustomScrollView(
                                 controller: _scroll,
                                 slivers: [

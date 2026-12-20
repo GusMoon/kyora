@@ -8,8 +8,11 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../data/control_favorites_store.dart';
 import '../data/control_link.dart';
 import '../models/bridge.dart';
+import '../models/pc_context.dart';
+import '../models/pc_levels.dart';
 
 enum ControlStatus {
   /// La sección no está abierta.
@@ -26,6 +29,12 @@ enum ControlStatus {
   /// La PC no aceptó la clave.
   refused,
 }
+
+/// Cuántas columnas y filas tiene la cuadrícula con que se acomodan las ventanas.
+const gridCols = 4, gridRows = 3;
+
+/// Qué mueve el dial: la rueda del ratón de la PC, el volumen o el brillo.
+enum DialMode { scroll, volume, brightness }
 
 /// Ctrl, Alt y Shift «de una vez»: se encienden con su tecla y se apagan al usarse.
 enum ControlMod { ctrl, alt, shift }
@@ -85,9 +94,17 @@ class PcApp {
 }
 
 class ControlController extends ChangeNotifier {
-  ControlController(this._link, {required this.address, this.retryMax = const Duration(seconds: 10)});
+  ControlController(
+    this._link, {
+    required this.address,
+    this.retryMax = const Duration(seconds: 10),
+    ControlFavoritesStore? favoritesStore,
+  }) : _favoritesStore = favoritesStore ?? MemoryControlFavoritesStore() {
+    favorites = _favoritesStore.load();
+  }
 
   final ControlLink _link;
+  final ControlFavoritesStore _favoritesStore;
 
   /// Dónde está la PC ahora mismo (del latido de Supabase); null si no lo dijo.
   final LanAddress? Function() address;
@@ -101,6 +118,20 @@ class ControlController extends ChangeNotifier {
   bool muted = false;
   int? brightness;
   final Set<ControlMod> mods = {};
+
+  /// Lo que la PC ve en la ventana de delante (pestañas, resultados…); se actualiza solo mientras hay conexión.
+  PcContext context = const PcContext();
+
+  /// Los ids de las apps favoritas, en el orden en que se marcaron.
+  List<String> favorites = const [];
+
+  /// Los niveles del escritorio de Kyora (la PC los describe al conectar) y qué secciones de Kyora están encendidas.
+  PcLevels levels = const PcLevels();
+  Map<String, bool> sections = const {};
+
+  /// El nivel que el móvil abrió en el escritorio de la PC (null: ninguno) y qué mueve el dial.
+  int? openedLevel;
+  DialMode dialMode = DialMode.scroll;
 
   /// El último aviso de la PC («Esta pantalla no deja cambiar el brillo»…); se borra solo.
   String? notice;
@@ -162,6 +193,9 @@ class ControlController extends ChangeNotifier {
       _listening = channel.messages.listen(_receive, onDone: _lost);
       _set(ControlStatus.online);
       channel.send({'t': 'windows'});
+      channel.send({'t': 'context'});
+      channel.send({'t': 'levels'});
+      channel.send({'t': 'apps'});
     } on ControlException catch (e) {
       _set(e.failure == ControlFailure.refused ? ControlStatus.refused : ControlStatus.unreachable);
       _schedule();
@@ -210,6 +244,13 @@ class ControlController extends ChangeNotifier {
       case 'windows':
         final list = message['desktops'];
         desktops = [if (list is List) for (final d in list) ?PcDesktop.parse(d)];
+      case 'context':
+        context = PcContext.parse(message);
+      case 'levels':
+        levels = PcLevels.parse(message);
+      case 'sections':
+        final on = message['on'];
+        sections = {if (on is Map) for (final e in on.entries) '${e.key}': e.value == true};
       case 'apps':
         final list = message['items'];
         apps = [
@@ -267,6 +308,22 @@ class ControlController extends ChangeNotifier {
     _send({'t': 'text', 's': text});
   }
 
+  /// El campo de texto del móvil cambió de `before` a `after`: la PC recibe solo la diferencia (las letras que sobran se borran y se
+  /// escribe lo nuevo), así lo que se teclea se ve en la PC al instante.
+  void mirror(String before, String after) {
+    if (before == after) return;
+    var common = 0;
+    while (common < before.length && common < after.length && before.codeUnitAt(common) == after.codeUnitAt(common)) {
+      common++;
+    }
+    final erase = before.length - common;
+    for (var i = 0; i < erase; i++) {
+      _send({'t': 'key', 'k': 'backspace', 'mods': <String>[]});
+    }
+    final added = after.substring(common);
+    if (added.isNotEmpty) _send({'t': 'text', 's': added});
+  }
+
   /// Una tecla especial: enter, backspace, tab, esc, delete, left, right, up, down, home, end.
   void key(String name) => _send({'t': 'key', 'k': name, 'mods': _takeMods()});
 
@@ -310,10 +367,38 @@ class ControlController extends ChangeNotifier {
 
   bool isChosen(PcWindow w) => w.hwnd == _chosen;
 
-  void choose(PcWindow w) {
-    _chosen = _chosen == w.hwnd ? null : w.hwnd;
+  /// Tocar una ventana: se trae al frente y las teclas de ventana (MIN, MAX, CERRAR…) actúan sobre ella.
+  void bringToFront(PcWindow w) {
+    _chosen = w.hwnd;
     notifyListeners();
+    _send({'t': 'window', 'hwnd': w.hwnd, 'do': 'focus'});
   }
+
+  // ---------- la cuadrícula para acomodar una ventana (se ve en la PC a la vez) ----------
+
+  void gridOpen(PcWindow w) {
+    _chosen = w.hwnd;
+    notifyListeners();
+    _send({'t': 'grid', 'do': 'open', 'hwnd': w.hwnd, 'cols': gridCols, 'rows': gridRows});
+  }
+
+  /// El dedo pasa por las celdas (de `c0,r0` a `c1,r1`, en cualquier orden): la PC lo marca en su pantalla.
+  void gridHover(int c0, int r0, int c1, int r1) => _send({'t': 'grid', 'do': 'hover', 'c0': c0, 'r0': r0, 'c1': c1, 'r1': r1});
+
+  /// Soltar: la ventana va a esas celdas.
+  void gridDrop(PcWindow w, int c0, int r0, int c1, int r1) => _send({
+    't': 'grid',
+    'do': 'drop',
+    'hwnd': w.hwnd,
+    'cols': gridCols,
+    'rows': gridRows,
+    'c0': c0,
+    'r0': r0,
+    'c1': c1,
+    'r1': r1,
+  });
+
+  void gridCancel() => _send({'t': 'grid', 'do': 'cancel'});
 
   void refreshWindows() => _send({'t': 'windows'});
 
@@ -350,7 +435,87 @@ class ControlController extends ChangeNotifier {
     _window('move', {'desktop': to});
   }
 
+  // ---------- el escritorio de Kyora en la PC: los cuatro niveles ----------
+
+  /// Abre un nivel en la PC (el escritorio pasa al frente en ese nivel), con una de sus tarjetas elegida si se dice.
+  void openLevel(int level, [String? card]) {
+    openedLevel = level;
+    notifyListeners();
+    _send({'t': 'desk', 'do': 'open', 'level': level, 'card': ?card});
+  }
+
+  /// Manda el escritorio de la PC otra vez detrás de las ventanas.
+  void closeLevel() {
+    openedLevel = null;
+    notifyListeners();
+    _send({'t': 'desk', 'do': 'close'});
+  }
+
+  /// Un botón del detalle de un nivel (`action:wifi`, `open:music`…).
+  void deskAct(String key) => _send({'t': 'desk', 'do': 'act', 'key': key});
+
+  void loadSections() => _send({'t': 'sections'});
+
+  /// Enciende o apaga una sección de Kyora en la PC (se ve al momento y la PC confirma con su estado).
+  void setSection(String key, bool on) {
+    sections = {...sections, key: on};
+    notifyListeners();
+    _send({'t': 'section', 'key': key, 'on': on});
+  }
+
+  // ---------- el dial ----------
+
+  void cycleDial() {
+    dialMode = DialMode.values[(dialMode.index + 1) % DialMode.values.length];
+    if (dialMode == DialMode.brightness && brightness == null) dialMode = DialMode.scroll; // pantalla sin brillo: se salta
+    notifyListeners();
+  }
+
+  /// Giro del dial: `steps` pasos (positivo, en el sentido de las agujas del reloj = hacia abajo / más). Mueve lo que diga [dialMode].
+  void turnDial(double steps) {
+    switch (dialMode) {
+      case DialMode.scroll:
+        wheel(-steps);
+      case DialMode.volume:
+        final delta = (steps * 2).round();
+        if (delta != 0) changeVolume(delta);
+      case DialMode.brightness:
+        final delta = (steps * 3).round();
+        if (delta != 0) changeBrightness(delta);
+    }
+  }
+
+  // ---------- el contexto: lo que se ve en la PC ----------
+
+  /// Elegir una pestaña, un resultado o un perfil de lo que la PC enseña.
+  void pick(PcContextItem item) => _send({'t': 'ctx_pick', 'id': item.id});
+
+  /// Una acción del programa de delante (Buscar, Nueva pestaña, Atrás…).
+  void act(PcContextAction action) => _send({'t': 'ctx_action', 'id': action.id});
+
+  /// Girar la rueda del ratón en la PC (positivo = hacia arriba).
+  void wheel(double notches) {
+    if (notches != 0) _send({'t': 'wheel', 'dy': notches});
+  }
+
   // ---------- apps ----------
+
+  bool isFavorite(PcApp app) => favorites.contains(app.id);
+
+  /// Las favoritas que la PC tiene, en el orden en que se marcaron.
+  List<PcApp> get favoriteApps => [for (final id in favorites) ...apps.where((a) => a.id == id)];
+
+  /// Las apps con las favoritas primero (en el orden en que se marcaron) y luego las demás.
+  List<PcApp> get appsFavoritesFirst {
+    final favs = [for (final id in favorites) ...apps.where((a) => a.id == id)];
+    return [...favs, ...apps.where((a) => !favorites.contains(a.id))];
+  }
+
+  void toggleFavorite(PcApp app) {
+    favorites = isFavorite(app) ? [for (final id in favorites) if (id != app.id) id] : [...favorites, app.id];
+    notifyListeners();
+    unawaited(_favoritesStore.save(favorites));
+  }
 
   void loadApps() => _send({'t': 'apps'});
 

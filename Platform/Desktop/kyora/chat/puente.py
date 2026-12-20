@@ -25,10 +25,12 @@ import shutil
 import subprocess
 import sys
 import time
+import uuid
 from pathlib import Path
 
 from kyora import config as app_config
 from kyora.chat import env as chat_env
+from kyora.chat import projects
 from kyora.chat.client import ChatError, SupabaseClient
 
 log = logging.getLogger("kyora.chat")
@@ -49,7 +51,8 @@ FROM_PHONE = ("[Mensaje del usuario, escrito desde su móvil. Haz solo lo que pi
 # ---------------------------------------------------------------- lo que se cuenta de un evento
 
 def project_of(event):
-    return Path(str(event.get("cwd") or "")).name or "Claude Code"
+    """El proyecto de la sesión: el repositorio en el que se trabaja (una sesión en `kyora/Platform/Mobile` es de `kyora`)."""
+    return projects.project_name(event.get("cwd") or "") or "Claude Code"
 
 
 def summary_of(tool, tool_input):
@@ -114,10 +117,13 @@ class Bridge:
     def remote_on(self):
         return self.client.rpc("remote_control_get") is True
 
-    def set_state(self, event, state, detail=""):
-        self.client.rpc("claude_session_set", {
-            "p_session": str(event.get("session_id") or "sin-sesion"), "p_project": project_of(event),
-            "p_cwd": str(event.get("cwd") or ""), "p_state": state, "p_detail": detail or ""})
+    def set_state(self, event, state, detail="", model=""):
+        params = {"p_session": str(event.get("session_id") or "sin-sesion"), "p_project": project_of(event),
+                  "p_cwd": str(event.get("cwd") or ""), "p_state": state, "p_detail": detail or ""}
+        model = model or (event.get("model") if isinstance(event.get("model"), str) else "")
+        if model:  # el modelo solo se manda si se sabe (y así un `puente.sql` viejo, sin `p_model`, sigue sirviendo)
+            params["p_model"] = model
+        self.client.rpc("claude_session_set", params)
 
     # ---- permisos y preguntas
 
@@ -180,6 +186,9 @@ class Bridge:
         try:
             while True:
                 claimed = self.client.rpc("claude_prompt_claim", {"p_session": session})
+                if isinstance(claimed, dict) and claimed.get("handover"):
+                    # el móvil pide otro modelo: se suelta la sesión (queda inactiva) y Kyora de escritorio la reanuda con ese modelo
+                    return None
                 if claimed and claimed.get("text"):
                     delivered = True
                     self.set_state(event, "working", "")
@@ -199,7 +208,7 @@ class Bridge:
             if not delivered:  # cualquier salida sin prompt (se acabó la espera, se apagó el control, falló la red…) deja la sesión inactiva
                 try:
                     self.set_state(event, "idle", detail)
-                except Exception:  # noqa: BLE001 — nada de esto debe romper Claude Code
+                except Exception:
                     log.debug("Puente: no pude marcar la sesión como inactiva", exc_info=True)
 
 
@@ -273,25 +282,64 @@ class Resumer:
                     log.warning("Puente: no encuentro Claude Code para reanudar la sesión (pon su ruta en KYORA_CLAUDE)")
                     self._warned = True
                 return resumed
-            claimed = self.client.rpc("claude_prompt_claim", {"p_session": session})
+            params = {"p_session": session}
+            if "model" in item:  # `puente.sql` nuevo: al reanudar no hay traspaso de modelo que esperar
+                params["p_resume"] = True
+            claimed = self.client.rpc("claude_prompt_claim", params)
             text = str((claimed or {}).get("text") or "") if isinstance(claimed, dict) else ""
             if not text:
                 continue
-            cwd = str(item.get("cwd") or "")
-            event = {"session_id": session, "cwd": cwd}
-            Bridge(self.client).set_state(event, "working", "")
-            try:
-                self._children[session] = self._popen(
-                    [claude, *RESUME_FLAGS, session, FROM_PHONE + text], cwd=cwd if cwd and self._is_dir(cwd) else None,
-                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                    creationflags=DETACHED if os.name == "nt" else 0, close_fds=True)
-            except OSError:
-                log.exception("Puente: no pude reanudar la sesión %s", session)
-                Bridge(self.client).set_state(event, "idle", "No se pudo reanudar la sesión desde la PC")
-                continue
-            resumed.append(session)
-            log.info("Puente: sesión %s reanudada por un prompt del móvil", session)
+            model = str(claimed.get("model") or item.get("model") or "")
+            if self._start(claude, [*RESUME_FLAGS, session], session, str(item.get("cwd") or ""), model, text):
+                resumed.append(session)
+                log.info("Puente: sesión %s reanudada por un prompt del móvil", session)
         return resumed
+
+    def launch(self, new_id=lambda: str(uuid.uuid4())):
+        """Los chats que pide el móvil desde CLAUDE (`claude_prompt_fresh`): uno nuevo en la carpeta del proyecto (`--session-id`) o uno
+        viejo que se reabre (`--resume`), con el modelo elegido. Sin ventana: la respuesta llega al móvil y el chat sigue en la PC.
+        Devuelve los ids de las sesiones que arrancó."""
+        fresh = self.client.rpc("claude_prompt_fresh") or []
+        started = []
+        for item in fresh if isinstance(fresh, list) else ():
+            item = item or {}
+            request, cwd = str(item.get("id") or ""), str(item.get("cwd") or "")
+            session = str(item.get("session_id") or "")
+            if not request or (session and (session in started or self._busy(session))):
+                continue  # ese chat sigue trabajando: el prompt espera a la siguiente pasada
+            if not cwd or not self._is_dir(cwd):
+                log.warning("Puente: el proyecto %s no está en esta PC", cwd)
+                self.client.rpc("claude_request_expire", {"p_id": request})
+                continue
+            claude = self._claude or self._find()
+            if not claude:
+                if not self._warned:
+                    log.warning("Puente: no encuentro Claude Code para abrir el chat (pon su ruta en KYORA_CLAUDE)")
+                    self._warned = True
+                return started
+            flags = [*RESUME_FLAGS, session] if session else ["-p", "--session-id", session := new_id()]
+            text = self.client.rpc("claude_prompt_take", {"p_id": request, "p_session": session})
+            if not text:  # otro se lo llevó (o caducó)
+                continue
+            if self._start(claude, flags, session, cwd, str(item.get("model") or ""), str(text)):
+                started.append(session)
+                log.info("Puente: chat %s abierto desde el móvil en %s", session, cwd)
+        return started
+
+    def _start(self, claude, flags, session, cwd, model, text):
+        event = {"session_id": session, "cwd": cwd}
+        Bridge(self.client).set_state(event, "working", "", model)
+        try:
+            self._children[session] = self._popen(
+                [claude, *flags, *(["--model", model] if model else []), FROM_PHONE + text],
+                cwd=cwd if cwd and self._is_dir(cwd) else None,
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                creationflags=DETACHED if os.name == "nt" else 0, close_fds=True)
+        except OSError:
+            log.exception("Puente: no pude abrir la sesión %s", session)
+            Bridge(self.client).set_state(event, "idle", "No se pudo abrir la sesión desde la PC")
+            return False
+        return True
 
 
 # ---------------------------------------------------------------- entrada
@@ -362,6 +410,6 @@ def main(argv=None, stdin=None, out=print, connector=connect, spawn=spawn_status
         result = handle(event, Bridge(client))
         if result is not None:
             out(json.dumps(result, ensure_ascii=False))
-    except Exception:  # noqa: BLE001 - un hook nunca debe romper Claude Code
+    except Exception:
         log.exception("Puente: fallo con el evento %s", name)
     return 0

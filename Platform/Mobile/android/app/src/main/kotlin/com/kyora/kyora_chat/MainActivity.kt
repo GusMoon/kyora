@@ -22,12 +22,14 @@ import android.database.Cursor
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
+import android.graphics.pdf.PdfRenderer
 import android.media.AudioManager
 import android.media.ExifInterface
 import android.media.MediaMetadataRetriever
 import android.media.MediaScannerConnection
 import android.media.audiofx.Visualizer
 import android.net.Uri
+import android.net.wifi.WifiInfo
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Environment
@@ -50,6 +52,7 @@ class MainActivity : AudioServiceActivity() {
 
     // La respuesta pendiente del selector de archivos del Vault («Exportar») y a qué carpeta van a ir.
     private var pendingImport: MethodChannel.Result? = null
+    private val tv = TvChannel(this)
     private var importTree: String = ""
     private var importDir: String = ""
     private var importMove: Boolean = true
@@ -62,6 +65,7 @@ class MainActivity : AudioServiceActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        tv.register(flutterEngine)
         speech = SpeechChannel(this).also { it.configure(flutterEngine) }
         tts = KyoraTts(this).also { it.configure(flutterEngine) }
         configureAudioLevels(flutterEngine)
@@ -210,40 +214,88 @@ class MainActivity : AudioServiceActivity() {
         } catch (e: Exception) {
             null
         }
-        // Los datos móviles: hay una red celular con salida a internet (aunque ahora se use el Wi-Fi). Es «en uso», no el interruptor.
-        val mobileData = try {
+        // La red. Todo sale del sistema de redes (ConnectivityManager), que no pide ningún permiso: por dónde sale ahora a internet, si hay datos
+        // móviles y qué Wi-Fi hay conectado (con su IP). `WifiManager.connectionInfo` queda de respaldo para la señal y el nombre: en Android 10+
+        // dice «sin red» estando conectado y no da el nombre sin el permiso de ubicación.
+        var transport: String? = null
+        var metered: Boolean? = null
+        var mobileData: Boolean? = null
+        var wifiLinked: Boolean? = null
+        var wifiOnline: Boolean? = null
+        var wifiInfo: WifiInfo? = null
+        var ip: String? = null
+        try {
             val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+            val activeCaps = cm.activeNetwork?.let { cm.getNetworkCapabilities(it) }
+            if (activeCaps != null) {
+                transport = when {
+                    activeCaps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
+                    activeCaps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) -> "cellular"
+                    activeCaps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET) -> "ethernet"
+                    activeCaps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_BLUETOOTH) -> "bluetooth"
+                    else -> "other"
+                }
+            }
+            metered = cm.isActiveNetworkMetered
             @Suppress("DEPRECATION")
-            cm.allNetworks.any { network ->
+            val networks = cm.allNetworks
+            // Los datos móviles: hay una red celular con salida a internet (aunque ahora se use el Wi-Fi). Es «en uso», no el interruptor.
+            mobileData = networks.any { network ->
                 val caps = cm.getNetworkCapabilities(network)
                 caps != null && caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) &&
                     caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
             }
+            val wifiNet = networks.firstOrNull { network ->
+                cm.getNetworkCapabilities(network)?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true
+            }
+            wifiLinked = wifiNet != null
+            if (wifiNet != null) {
+                val caps = cm.getNetworkCapabilities(wifiNet)
+                wifiOnline = caps?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) wifiInfo = caps?.transportInfo as? WifiInfo
+                ip = cm.getLinkProperties(wifiNet)?.linkAddresses
+                    ?.map { it.address }
+                    ?.firstOrNull { it is java.net.Inet4Address }
+                    ?.hostAddress
+            }
         } catch (e: Exception) {
-            null
         }
-        // El Wi-Fi al que está conectado: señal, velocidad, frecuencia, IP y (solo con permiso de ubicación) su nombre.
+        // El Wi-Fi al que está conectado: señal, velocidad, frecuencia y (solo con permiso de ubicación) su nombre.
         var wifiRssi: Int? = null
         var wifiLevel: Int? = null
         var wifiMbps: Int? = null
         var wifiFreq: Int? = null
-        var ip: String? = null
         var ssid: String? = null
         try {
             val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
             @Suppress("DEPRECATION")
-            val info = wm.connectionInfo
-            if (info != null && info.networkId != -1) {
-                wifiRssi = info.rssi
-                @Suppress("DEPRECATION")
-                wifiLevel = WifiManager.calculateSignalLevel(info.rssi, 5)
-                wifiMbps = info.linkSpeed
-                wifiFreq = info.frequency
-                @Suppress("DEPRECATION")
-                val raw = info.ipAddress
-                if (raw != 0) ip = "${raw and 0xff}.${raw shr 8 and 0xff}.${raw shr 16 and 0xff}.${raw shr 24 and 0xff}"
-                val name = info.ssid?.trim('"')
-                if (!name.isNullOrEmpty() && name != "<unknown ssid>") ssid = name
+            val old = wm.connectionInfo
+            // sin saber por el sistema de redes si hay Wi-Fi, vale lo de siempre
+            val linked = wifiLinked ?: (old != null && old.networkId != -1)
+            if (linked) {
+                val info = wifiInfo ?: old
+                val rssi = listOf(wifiInfo?.rssi, old?.rssi).firstOrNull { it != null && it > -127 }
+                if (rssi != null) {
+                    wifiRssi = rssi
+                    @Suppress("DEPRECATION")
+                    wifiLevel = WifiManager.calculateSignalLevel(rssi, 5)
+                }
+                val speed = listOf(wifiInfo?.linkSpeed, old?.linkSpeed).firstOrNull { it != null && it > 0 }
+                if (speed != null) wifiMbps = speed
+                val freq = listOf(wifiInfo?.frequency, old?.frequency).firstOrNull { it != null && it > 0 }
+                if (freq != null) wifiFreq = freq
+                if (ip == null && old != null) {
+                    @Suppress("DEPRECATION")
+                    val raw = old.ipAddress
+                    if (raw != 0) ip = "${raw and 0xff}.${raw shr 8 and 0xff}.${raw shr 16 and 0xff}.${raw shr 24 and 0xff}"
+                }
+                for (candidate in listOf(old?.ssid, info?.ssid)) {
+                    val name = candidate?.trim('"')
+                    if (!name.isNullOrEmpty() && name != "<unknown ssid>") {
+                        ssid = name
+                        break
+                    }
+                }
             }
         } catch (e: Exception) {
         }
@@ -282,6 +334,10 @@ class MainActivity : AudioServiceActivity() {
             "wifi" to wifi,
             "bluetooth" to bluetooth,
             "mobileData" to mobileData,
+            "transport" to transport,
+            "metered" to metered,
+            "wifiLinked" to wifiLinked,
+            "wifiOnline" to wifiOnline,
         )
     }
 
@@ -737,6 +793,7 @@ class MainActivity : AudioServiceActivity() {
     @Deprecated("Lo usa el selector de carpeta (FlutterActivity todavía no ofrece otra forma).")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (tv.onActivityResult(requestCode, resultCode, data)) return
         if (requestCode == IMPORT_FILES) {
             finishImport(resultCode, data)
             return
@@ -1252,6 +1309,9 @@ class MainActivity : AudioServiceActivity() {
                     vaultThumb(call.argument<String>("uri") ?: "", call.argument<Int>("side") ?: 480, call.argument<String>("mime") ?: "")
                 }
                 "open" -> result.success(vaultOpen(call.argument<String>("uri") ?: "", call.argument<String>("mime") ?: ""))
+                "pdf" -> inThread(result, "pdf_failed", "No se pudo abrir el PDF.") {
+                    vaultPdf(call.argument<String>("uri") ?: "", call.argument<Int>("page") ?: 0, call.argument<Int>("width") ?: 1200)
+                }
                 "import" -> vaultImport(
                     call.argument<String>("treeUri") ?: "",
                     call.argument<String>("dirUri") ?: "",
@@ -1377,6 +1437,36 @@ class MainActivity : AudioServiceActivity() {
             }.toByteArray()
         } catch (e: SecurityException) {
             throw FolderLostException("Android ya no deja leer esa imagen: elige la carpeta otra vez.")
+        }
+    }
+
+    /// Una página de un PDF (del teléfono o bajado a una ruta) pintada sobre blanco: `{count, png}`.
+    private fun vaultPdf(text: String, page: Int, width: Int): Map<String, Any> {
+        val descriptor = try {
+            contentResolver.openFileDescriptor(readableUri(text), "r")
+        } catch (e: SecurityException) {
+            throw FolderLostException("Android ya no deja leer ese archivo: elige la carpeta otra vez.")
+        } ?: throw IOException("No se pudo abrir el PDF.")
+        val renderer = PdfRenderer(descriptor)
+        try {
+            val count = renderer.pageCount
+            if (count <= 0) throw IOException("El PDF no tiene páginas.")
+            val sheet = renderer.openPage(page.coerceIn(0, count - 1))
+            try {
+                val w = width.coerceIn(200, 2400)
+                val h = maxOf(1, (w.toFloat() * sheet.height / maxOf(1, sheet.width)).toInt())
+                val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                bitmap.eraseColor(android.graphics.Color.WHITE)
+                sheet.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                val png = ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+                bitmap.recycle()
+                return mapOf("count" to count, "png" to png)
+            } finally {
+                sheet.close()
+            }
+        } finally {
+            renderer.close()
+            descriptor.close()
         }
     }
 

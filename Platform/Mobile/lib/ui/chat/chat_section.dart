@@ -3,12 +3,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../data/claude_model_store.dart';
 import '../../data/gesture_settings.dart';
 import '../../data/speech_input.dart';
 import '../../models/bridge.dart';
 import '../../state/bridge_controller.dart';
 import '../../state/claude_controller.dart';
-import '../../state/contacts_controller.dart';
 import '../../state/dictation.dart';
 import '../../theme.dart';
 import '../../util/format.dart';
@@ -17,31 +17,33 @@ import '../holo/holo_icons.dart';
 import '../holo/holo_menu.dart';
 import '../holo/holo_panel.dart';
 import '../server/file_navigator.dart' show confirmHolo;
-import 'contacts_pane.dart';
+import 'pc_browser.dart';
 
-/// **Chat**: Claude Code de tu PC como una conversación.
+/// **Claude**: Claude Code de tu PC, **un chat por proyecto**.
 ///
-/// * A la izquierda, **el estado**: si la PC está encendida (Kyora de escritorio manda un «sigo aquí» cada 30 s; sin él, «apagada» y cuánto
-///   hace que se la vio), qué hace Claude (trabajando, esperando tu prompt, pidiendo permiso) y los **proyectos** con cuántos avisos tiene cada uno.
-/// * A la derecha, la **conversación**: los avisos de Claude, tus prompts y las **peticiones** (un permiso se contesta con *Aceptar*,
-///   *Denegar* o *En la PC*; una pregunta, con sus opciones). Abajo, el **compositor**: escribir o dictar un prompt.
+/// * A la izquierda, **el estado** de la PC y de Claude y **los proyectos abiertos**. «+» abre otro: en el panel del chat salen las carpetas
+///   de la PC y se elige una; si está dentro de un repositorio (`kyora\Platform\Mobile`), se abre el proyecto entero (`kyora`). Mantener un
+///   proyecto lo quita de la lista.
+/// * A la derecha, **el chat del proyecto**: sus avisos, tus prompts y las peticiones de Claude (un permiso se contesta con *Aceptar*,
+///   *Denegar* o *En la PC*; una pregunta, con sus opciones), de todo el proyecto y sus subcarpetas. Abajo, el **compositor** con el
+///   **modelo** y **«@»** para mencionar una carpeta o un archivo del proyecto.
 ///
-/// Un prompt entra en Claude Code **cuando termina su turno** y solo con «Control desde el móvil» encendido (si no, los hooks de la PC no
-/// esperan nada). Mantener una burbuja deja copiarla o borrarla.
+/// Desde el móvil se sigue siempre **el último chat** del proyecto: si la PC lo sigue, el prompt va a su sesión (lo recibe al terminar su
+/// turno); si no, Kyora de escritorio lo reabre (o abre el primero) **en segundo plano**. Todo solo con «Control móvil» encendido.
 class ChatSection extends StatefulWidget {
-  const ChatSection({super.key, required this.controller, this.bridge, this.speech, this.now, this.contacts});
+  const ChatSection({super.key, required this.controller, this.bridge, this.speech, this.now, this.models});
 
   final ClaudeController controller;
 
-  /// El puente con la PC. Sin él no hay estado de la PC ni compositor (solo los avisos de siempre).
+  /// El puente con la PC. Sin él no hay estado de la PC, ni proyectos, ni compositor (solo los avisos de siempre).
   final BridgeController? bridge;
 
   /// De dónde sale el dictado (el micrófono). Sin él no hay botón de micrófono.
   final SpeechInput? speech;
   final DateTime Function()? now;
 
-  /// La agenda del teléfono (pestaña «Contactos»). Sin ella, el Chat es solo «Trabajo».
-  final ContactsController? contacts;
+  /// Dónde se recuerda el modelo elegido. Sin él, se elige cada vez.
+  final ClaudeModelStore? models;
 
   @override
   State<ChatSection> createState() => _ChatSectionState();
@@ -50,7 +52,6 @@ class ChatSection extends StatefulWidget {
 /// Algo de la línea de tiempo: un aviso de Claude o una petición (un prompt tuyo, un permiso, una pregunta).
 sealed class _Item {
   DateTime get at;
-  String get project;
 }
 
 class _NoteItem extends _Item {
@@ -60,9 +61,6 @@ class _NoteItem extends _Item {
 
   @override
   DateTime get at => note.at;
-
-  @override
-  String get project => note.project;
 }
 
 class _RequestItem extends _Item {
@@ -72,20 +70,19 @@ class _RequestItem extends _Item {
 
   @override
   DateTime get at => request.createdAt;
-
-  @override
-  String get project => request.project;
 }
 
-class _ChatSectionState extends State<ChatSection> {
-  /// La pestaña abierta: `false` = Trabajo (Claude Code), `true` = Contactos.
-  bool _contactsTab = false;
+/// Lo que enseña el panel de la derecha: el chat, o las carpetas de la PC para abrir un proyecto o mencionar algo.
+enum _Pane { chat, open, mention }
 
-  /// El proyecto elegido (`null` = todos).
+class _ChatSectionState extends State<ChatSection> {
+  /// El proyecto elegido (`null` = el usado más hace poco).
   String? _project;
 
-  /// La sesión a la que va el prompt (`null` = la primera que espere).
-  String? _target;
+  _Pane _pane = _Pane.chat;
+
+  /// El modelo elegido ('' = el de siempre de Claude Code).
+  String _model = '';
 
   final _text = TextEditingController();
   final _focus = FocusNode();
@@ -112,6 +109,12 @@ class _ChatSectionState extends State<ChatSection> {
     super.initState();
     unawaited(_c.catchUp());
     unawaited(_b?.start());
+    unawaited(_loadModel());
+  }
+
+  Future<void> _loadModel() async {
+    final saved = await widget.models?.load();
+    if (saved != null && mounted) setState(() => _model = saved);
   }
 
   @override
@@ -143,47 +146,130 @@ class _ChatSectionState extends State<ChatSection> {
     }
   }
 
+  bool get _hasMessages => _c.notes.isNotEmpty || (_b?.requests.isNotEmpty ?? false);
+
+  /// Borra **todos** los mensajes: los avisos de Claude y tus prompts, permisos y preguntas, de todos los proyectos.
   Future<void> _clear() async {
-    if (_c.notes.isEmpty) return;
-    if (!await confirmHolo(context, title: '¿Borrar todos los avisos?', subtitle: 'Se borran del servidor. No se puede deshacer.', yes: 'Borrar todo')) return;
-    await _c.deleteAll();
-  }
-
-  // ---------- el puente ----------
-
-  /// La sesión a la que irá el prompt: la elegida, si sigue a la vista, o la primera (las que ya esperan van antes que las que trabajan).
-  /// Un prompt siempre lleva una sesión concreta: así no puede entrar en otra que no era.
-  ClaudeSession? _targetSession(BridgeController b) {
-    final reachable = b.reachable;
-    if (_target != null) {
-      final chosen = [...reachable, ...b.resumable].where((s) => s.id == _target).firstOrNull;
-      if (chosen != null) return chosen;
+    if (!_hasMessages) return;
+    if (!await confirmHolo(
+      context,
+      title: '¿Borrar todos los mensajes?',
+      subtitle: 'Los avisos de Claude, tus prompts y los permisos de todos los proyectos. Se borran del servidor y no se puede deshacer.',
+      yes: 'Borrar todo',
+    )) {
+      return;
     }
-    return reachable.firstOrNull ?? b.resumable.firstOrNull; // sin nadie esperando, la más reciente de las inactivas (se reanuda)
+    final error = await _b?.clearMessages();
+    await _c.deleteAll();
+    if (error != null && mounted) holoToast(context, error);
   }
 
-  Future<void> _pickTarget(BridgeController b) async {
-    final reachable = b.reachable;
+  // ---------- proyectos ----------
+
+  /// Los proyectos abiertos y, mientras Claude espere tu respuesta en uno que no lo está, ese también (para no dejarlo esperando). Sin el
+  /// puente, los de los avisos.
+  List<ProjectView> _projects(BridgeController? b) {
+    if (b == null) {
+      final names = <String>{};
+      return [for (final n in _c.notes) if (n.project.isNotEmpty && names.add(n.project.toLowerCase())) ProjectView(n.project, '', n.at, [])];
+    }
+    final list = b.projects;
+    for (final r in b.asks) {
+      if (r.project.isNotEmpty && b.projectFor(r.project, list) == null) list.add(ProjectView(r.project, '', r.createdAt, []));
+    }
+    return list;
+  }
+
+  /// El proyecto de un aviso o una petición (uno de una subcarpeta, como «Mobile», cuenta como el de su proyecto).
+  String _owner(BridgeController? b, String project, List<ProjectView> projects) =>
+      b == null || project.isEmpty ? project : (b.projectFor(project, projects) ?? project);
+
+  ProjectView? _current(List<ProjectView> projects) =>
+      projects.where((p) => p.name.toLowerCase() == _project?.toLowerCase()).firstOrNull ?? projects.firstOrNull;
+
+  String? _chatState(BridgeController b, ProjectChat chat) {
+    final s = chat.session;
+    if (s == null || !b.liveSessions.contains(s)) return null;
+    return switch (b.stateOf(s)) {
+      SessionState.waiting => 'espera tu prompt',
+      SessionState.working => 'trabajando',
+      SessionState.asking => 'pide permiso',
+      SessionState.idle => 'inactivo',
+      SessionState.ended => null,
+    };
+  }
+
+  Future<void> _projectMenu(BridgeController b, ProjectView p) async {
+    if (p.path.isEmpty) return;
+    unawaited(HapticFeedback.selectionClick());
     final choice = await showHoloMenu<String>(
       context,
-      title: 'Enviar a…',
-      subtitle: 'Las que esperan tu prompt lo reciben al momento; las que trabajan, cuando terminen su turno; las inactivas se reanudan desde la PC.',
-      items: [
-        const HoloMenuItem(value: '', label: 'La primera disponible', glyph: HoloGlyph.forward),
-        for (final s in reachable)
-          HoloMenuItem(value: s.id, label: '${s.project.isEmpty ? 'Claude Code' : s.project} · ${b.stateOf(s) == SessionState.waiting ? 'espera' : 'trabaja'}', glyph: HoloGlyph.chat, selected: s.id == _target),
-        for (final s in b.resumable)
-          HoloMenuItem(value: s.id, label: '${s.project.isEmpty ? 'Claude Code' : s.project} · inactiva (se reanuda)', glyph: HoloGlyph.refresh, selected: s.id == _target),
-      ],
+      title: p.name,
+      subtitle: p.path,
+      items: const [HoloMenuItem(value: 'close', label: 'Quitar de la lista', glyph: HoloGlyph.close, danger: true)],
     );
-    if (choice != null && mounted) setState(() => _target = choice.isEmpty ? null : choice);
+    if (choice != 'close' || !mounted) return;
+    final error = await b.closeProject(p);
+    if (error != null && mounted) holoToast(context, error);
   }
 
-  Future<void> _send(BridgeController b) async {
+  Future<void> _pickModel() async {
+    final choice = await showHoloMenu<String>(
+      context,
+      title: 'Modelo de Claude',
+      subtitle: 'Con el que se abre o sigue el chat desde aquí. Si el chat va con otro, la PC lo reanuda con este.',
+      items: [for (final m in claudeModels) HoloMenuItem(value: m.id, label: m.label, glyph: HoloGlyph.speed, selected: m.id == _model)],
+    );
+    if (choice == null || !mounted) return;
+    setState(() => _model = choice);
+    unawaited(widget.models?.save(choice));
+  }
+
+  Future<void> _open(BridgeController b, String path) async {
+    final opened = await b.openProject(path);
+    if (!mounted) return;
+    if (opened.error != null) return holoToast(context, opened.error!);
+    setState(() {
+      _project = opened.name;
+      _pane = _Pane.chat;
+    });
+  }
+
+  Future<void> _newFolder(BridgeController b, String parent) async {
+    final name = await askHoloText(context, title: 'Proyecto nuevo', hint: 'Nombre de la carpeta', confirm: 'Crear');
+    if (name == null || !mounted) return;
+    final made = await b.newProject(parent, name);
+    if (!mounted) return;
+    if (made.error != null) return holoToast(context, made.error!);
+    setState(() {
+      _project = made.name;
+      _pane = _Pane.chat;
+    });
+  }
+
+  /// Pone «@ruta» (relativa al proyecto, con «/») en el campo, donde está el cursor.
+  void _mention(ProjectView project, String path) {
+    var rel = path.substring(project.path.length.clamp(0, path.length)).replaceAll('\\', '/');
+    while (rel.startsWith('/')) {
+      rel = rel.substring(1);
+    }
+    if (!pathInside(path, project.path) || rel.isEmpty) rel = path.replaceAll('\\', '/');
+    final insert = '@$rel ';
+    final value = _text.value;
+    final at = value.selection.isValid ? value.selection.start : value.text.length;
+    final before = value.text.substring(0, at);
+    final glue = before.isEmpty || before.endsWith(' ') ? '' : ' ';
+    final text = '$before$glue$insert${value.text.substring(at)}';
+    _text.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: (before + glue + insert).length));
+    setState(() => _pane = _Pane.chat);
+  }
+
+  Future<void> _send(BridgeController b, ProjectView? project) async {
     final text = _text.text.trim();
     if (text.isEmpty || _sending) return;
+    if (project == null) return holoToast(context, 'Abre un proyecto.');
     setState(() => _sending = true);
-    final error = await b.sendPrompt(text, session: _targetSession(b));
+    final error = await b.sendToProject(text, project: project, model: _model);
     if (!mounted) return;
     setState(() => _sending = false);
     if (error != null) return holoToast(context, error);
@@ -219,14 +305,17 @@ class _ChatSectionState extends State<ChatSection> {
 
   // ---------- pantalla ----------
 
-  List<_Item> _timeline(BridgeController? b) {
+  List<_Item> _timeline(BridgeController? b, ProjectView? project, List<ProjectView> projects) {
+    if (project == null) return [];
+    final name = project.name.toLowerCase();
+    bool mine(String p) => _owner(b, p, projects).toLowerCase() == name;
     final items = <_Item>[
-      for (final n in _c.notes) _NoteItem(n),
+      for (final n in _c.notes) if (mine(n.project)) _NoteItem(n),
       if (b != null)
-        for (final r in b.requests) _RequestItem(r),
+        for (final r in b.requests) if (r.project.isEmpty || mine(r.project)) _RequestItem(r),
     ];
     items.sort((a, c) => c.at.compareTo(a.at)); // el más nuevo primero (la lista va al revés)
-    return [for (final i in items) if (_project == null || i.project == _project || (i is _RequestItem && i.project.isEmpty)) i];
+    return items;
   }
 
   @override
@@ -234,31 +323,26 @@ class _ChatSectionState extends State<ChatSection> {
     return ListenableBuilder(
       listenable: Listenable.merge([_c, ?_b]),
       builder: (context, _) {
-        final notes = _c.notes;
-        final projects = <String, int>{};
-        for (final n in notes) {
-          projects[n.project] = (projects[n.project] ?? 0) + 1;
-        }
-        if (_project != null && !projects.containsKey(_project)) _project = null;
+        final projects = _projects(_b);
+        final project = _current(projects);
         final width = MediaQuery.sizeOf(context).width;
         final sideWidth = (width * 0.25).clamp(170.0, 230.0);
-        final contacts = widget.contacts;
-        if (contacts != null && _contactsTab) {
-          return Padding(
-            key: const Key('chat-section'),
-            padding: const EdgeInsets.fromLTRB(14, 2, 14, 6),
-            child: ContactsPane(controller: contacts, sideWidth: sideWidth, tabs: _tabs(context)),
-          );
-        }
+        final b = _b;
+        // sin proyectos abiertos (y con la PC a la vista), el panel ya enseña las carpetas para abrir uno
+        final pane = b != null && projects.isEmpty && b.pcOnline && b.loaded && !b.projectsMissing ? _Pane.open : _pane;
         return Padding(
           key: const Key('chat-section'),
           padding: const EdgeInsets.fromLTRB(14, 2, 14, 6),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SizedBox(width: sideWidth, child: _side(context, notes, projects)),
+              SizedBox(width: sideWidth, child: _side(context, projects, project)),
               const SizedBox(width: 12),
-              Expanded(child: _conversation(context)),
+              Expanded(
+                child: b != null && pane != _Pane.chat && (pane == _Pane.open || project != null)
+                    ? HoloPanel(padding: const EdgeInsets.fromLTRB(10, 8, 8, 8), child: _browser(b, pane, project, cancellable: projects.isNotEmpty))
+                    : _conversation(context, project, projects),
+              ),
             ],
           ),
         );
@@ -266,17 +350,55 @@ class _ChatSectionState extends State<ChatSection> {
     );
   }
 
-  /// La columna de la izquierda: el estado de la PC y de Claude, y los proyectos.
-  Widget _side(BuildContext context, List<ClaudeNote> all, Map<String, int> projects) {
+  /// Las carpetas de la PC en el panel del chat: para abrir un proyecto o para mencionar algo del proyecto.
+  Widget _browser(BridgeController b, _Pane pane, ProjectView? project, {required bool cancellable}) {
+    void cancel() => setState(() => _pane = _Pane.chat);
+    if (pane == _Pane.mention && project != null) {
+      return PcBrowser(
+        key: ValueKey('mention-${project.path}'),
+        bridge: b,
+        title: 'Mencionar en ${project.name}',
+        pickLabel: 'Mencionar esta carpeta',
+        start: project.path,
+        floor: project.path,
+        files: true,
+        onPick: (path) => _mention(project, path),
+        onCancel: cancel,
+      );
+    }
+    final last = b.opened.firstOrNull;
+    final start = last == null ? '' : (last.replaceAll('/', '\\').contains('\\') ? last.substring(0, last.replaceAll('/', '\\').lastIndexOf('\\') + 1) : '');
+    return PcBrowser(
+      key: const ValueKey('open-project'),
+      bridge: b,
+      title: 'Abrir proyecto',
+      pickLabel: 'Abrir este proyecto',
+      start: start,
+      onPick: (path) => unawaited(_open(b, path)),
+      onCancel: cancellable ? cancel : null,
+      onNewFolder: (parent) => unawaited(_newFolder(b, parent)),
+    );
+  }
+
+  /// La columna de la izquierda: el estado de la PC y de Claude, y los proyectos abiertos.
+  Widget _side(BuildContext context, List<ProjectView> projects, ProjectView? current) {
     final c = context.colors;
     final b = _b;
-    Widget thread(String? project, int count, ClaudeNote? last) {
-      final selected = _project == project;
+    Widget tile(ProjectView p) {
+      final selected = identical(p, current);
+      final asks = b == null ? 0 : b.asks.where((r) => _owner(b, r.project, projects).toLowerCase() == p.name.toLowerCase()).length;
+      final latest = p.chats.firstOrNull;
+      final state = b == null || latest == null ? null : _chatState(b, latest);
+      final detail = state ?? (p.path.isEmpty ? 'avisos' : (latest == null ? 'sin chat todavía' : 'último: ${dayLabel(latest.updatedAt, now: widget.now?.call())} ${clockText(latest.updatedAt)}'));
       return Padding(
         padding: const EdgeInsets.only(bottom: 6),
         child: HoloTap(
-          key: Key('chat-thread-${project ?? 'all'}'),
-          onTap: () => setState(() => _project = project),
+          key: Key('claude-project-${p.name}'),
+          onTap: () => setState(() {
+            _project = p.name;
+            _pane = _Pane.chat;
+          }),
+          onLongPress: b == null ? null : () => unawaited(_projectMenu(b, p)),
           builder: (context, pressed) => HoloPanel(
             active: selected || pressed,
             glow: selected,
@@ -284,28 +406,24 @@ class _ChatSectionState extends State<ChatSection> {
             padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
             child: Row(
               children: [
-                HoloIcon(project == null ? HoloGlyph.list : HoloGlyph.chat, size: 16, color: selected ? c.accent : c.ink),
+                HoloIcon(p.path.isEmpty ? HoloGlyph.chat : HoloGlyph.folder, size: 16, color: selected ? c.accent : c.ink),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text((project ?? 'Todos').toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: Holo.label(size: 10, color: c.ink, glow: false)),
-                      if (last != null)
-                        Text(
-                          '${last.kind == 'permission' ? 'pide permiso' : last.kind == 'done' ? 'terminó' : 'aviso'} · ${clockText(last.at)}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Holo.mono(size: 10, color: c.dim),
-                        ),
+                      Text(p.name.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: Holo.label(size: 10, color: c.ink, glow: false)),
+                      Text(detail, maxLines: 1, overflow: TextOverflow.ellipsis, style: Holo.mono(size: 10, color: state == null ? c.dim : c.accent)),
                     ],
                   ),
                 ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                  decoration: BoxDecoration(color: c.accent.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(10)),
-                  child: Text('$count', style: Holo.mono(size: 10.5, color: c.accent)),
-                ),
+                if (asks > 0)
+                  Container(
+                    key: Key('claude-asks-${p.name}'),
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                    decoration: BoxDecoration(color: c.warn.withValues(alpha: 0.22), borderRadius: BorderRadius.circular(10)),
+                    child: Text('$asks', style: Holo.mono(size: 10.5, color: c.warn)),
+                  ),
               ],
             ),
           ),
@@ -313,64 +431,46 @@ class _ChatSectionState extends State<ChatSection> {
       );
     }
 
+    final empty = b == null
+        ? 'Aún no hay avisos.'
+        : b.projectsMissing
+        ? 'Falta actualizar el servidor para abrir proyectos.'
+        : !b.pcOnline
+        ? 'Enciende la PC para abrir un proyecto.'
+        : 'Elige la carpeta de tu proyecto a la derecha.';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (widget.contacts != null) ...[_tabs(context), const SizedBox(height: 8)],
         if (b != null) _PcStatus(bridge: b),
         if (b != null) const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(child: Text('PROYECTOS', style: Holo.label(size: 10, color: c.dim, glow: false))),
+            if (b != null)
+              HoloIconButton(
+                key: const Key('claude-open'),
+                size: 28,
+                active: _pane == _Pane.open,
+                icon: HoloIcon(HoloGlyph.plus, size: 14, color: c.ink),
+                onTap: () => setState(() => _pane = _pane == _Pane.open ? _Pane.chat : _Pane.open),
+                tooltip: 'Abrir un proyecto',
+              ),
+          ],
+        ),
+        const SizedBox(height: 4),
         Expanded(
-          child: ListView(
-            padding: EdgeInsets.zero,
-            children: [
-              thread(null, all.length, all.firstOrNull),
-              for (final entry in projects.entries) thread(entry.key, entry.value, all.where((n) => n.project == entry.key).firstOrNull),
-            ],
-          ),
+          child: projects.isEmpty
+              ? Padding(padding: const EdgeInsets.only(top: 8), child: Text(empty, key: const Key('claude-projects-empty'), style: Holo.text(size: 13, color: c.dim)))
+              : ListView(padding: EdgeInsets.zero, children: [for (final p in projects) tile(p)]),
         ),
       ],
     );
   }
 
-  /// «TRABAJO · CONTACTOS», arriba a la izquierda.
-  Widget _tabs(BuildContext context) {
-    final c = context.colors;
-    Widget tab(String label, bool contacts, HoloGlyph glyph) {
-      final on = _contactsTab == contacts;
-      return Expanded(
-        child: HoloTap(
-          key: Key(contacts ? 'chat-tab-contacts' : 'chat-tab-work'),
-          onTap: () => setState(() => _contactsTab = contacts),
-          builder: (context, pressed) => HoloPanel(
-            active: on || pressed,
-            glow: on,
-            radius: 9,
-            fill: on ? 1 : 0.4,
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                HoloIcon(glyph, size: 14, color: on ? c.accent : c.dim),
-                const SizedBox(width: 5),
-                Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(label, style: Holo.label(size: 10, color: on ? c.accent : c.ink, glow: false)))),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Row(
-      key: const Key('chat-tabs'),
-      children: [tab('TRABAJO', false, HoloGlyph.chat), const SizedBox(width: 6), tab('CONTACTOS', true, HoloGlyph.users)],
-    );
-  }
-
-  Widget _conversation(BuildContext context) {
+  Widget _conversation(BuildContext context, ProjectView? project, List<ProjectView> projects) {
     final c = context.colors;
     final b = _b;
-    final items = _timeline(b);
-    final canSend = b != null && b.canPrompt;
+    final items = _timeline(b, project, projects);
     return HoloPanel(
       padding: const EdgeInsets.fromLTRB(10, 6, 8, 6),
       child: Column(
@@ -378,7 +478,7 @@ class _ChatSectionState extends State<ChatSection> {
         children: [
           Row(
             children: [
-              Expanded(child: Text((_project ?? 'Todo Claude Code').toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: Holo.label(size: 11.5, color: c.accent))),
+              Expanded(child: Text((project?.name ?? 'Claude').toUpperCase(), key: const Key('claude-title'), maxLines: 1, overflow: TextOverflow.ellipsis, style: Holo.label(size: 11.5, color: c.accent))),
               if (b != null) ...[
                 Text('CONTROL MÓVIL', style: Holo.label(size: 9, color: b.remote ? c.accent : c.dim, glow: false)),
                 SizedBox(
@@ -407,7 +507,7 @@ class _ChatSectionState extends State<ChatSection> {
                 },
                 tooltip: 'Volver a leer',
               ),
-              HoloIconButton(key: const Key('chat-clear'), size: 30, icon: HoloIcon(HoloGlyph.trash, size: 15, color: c.ink), onTap: _c.notes.isEmpty ? null : () => unawaited(_clear()), tooltip: 'Borrar los avisos'),
+              HoloIconButton(key: const Key('chat-clear'), size: 30, icon: HoloIcon(HoloGlyph.trash, size: 15, color: c.ink), onTap: _hasMessages ? () => unawaited(_clear()) : null, tooltip: 'Borrar todos los mensajes'),
             ],
           ),
           const HoloLine(glow: false),
@@ -418,7 +518,12 @@ class _ChatSectionState extends State<ChatSection> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          _c.error ?? (_c.loading ? 'LEYENDO…' : 'Aún no hay avisos.\nLlegan cuando Claude Code termina o pide permiso en tu PC.'),
+                          _c.error ??
+                              (_c.loading
+                                  ? 'LEYENDO…'
+                                  : project == null
+                                  ? (b == null ? 'Aún no hay avisos.\nLlegan cuando Claude Code termina o pide permiso en tu PC.' : 'Abre un proyecto para hablar con Claude.')
+                                  : 'Nada todavía en ${project.name}.\nEscribe abajo para empezar.'),
                           key: const Key('chat-empty'),
                           textAlign: TextAlign.center,
                           style: Holo.text(size: 14, color: _c.error != null ? c.warn : c.dim),
@@ -436,7 +541,7 @@ class _ChatSectionState extends State<ChatSection> {
                     padding: const EdgeInsets.only(top: 6, right: 4),
                     itemCount: items.length,
                     itemBuilder: (context, i) => switch (items[i]) {
-                      _NoteItem(:final note) => _Bubble(note: note, showProject: _project == null, now: widget.now, onMenu: () => unawaited(_noteMenu(note))),
+                      _NoteItem(:final note) => _Bubble(note: note, showProject: false, now: widget.now, onMenu: () => unawaited(_noteMenu(note))),
                       _RequestItem(:final request) => _RequestCard(
                         request: request,
                         now: widget.now,
@@ -446,11 +551,12 @@ class _ChatSectionState extends State<ChatSection> {
                     },
                   ),
           ),
-          if (b != null) b.remote ? _composer(context, b, canSend) : _remoteOff(context, b),
+          if (b != null) b.remote ? _composer(context, b, project) : _remoteOff(context, b),
         ],
       ),
     );
   }
+
 
   /// Con «Control móvil» apagado no hay dónde escribir: solo una franja que lo dice y lo enciende.
   Widget _remoteOff(BuildContext context, BridgeController b) {
@@ -484,18 +590,24 @@ class _ChatSectionState extends State<ChatSection> {
     );
   }
 
-  /// El compositor: a quién va, el campo, el micrófono y enviar, en una tarjeta del holograma. Si la PC está apagada o no hay sesión, lo dice en el
-  /// campo.
-  Widget _composer(BuildContext context, BridgeController b, bool canSend) {
+  /// El compositor: el modelo, «@» (mencionar), el campo, el micrófono y enviar, en una tarjeta del holograma. Lo que pasará al enviar va
+  /// en el campo.
+  Widget _composer(BuildContext context, BridgeController b, ProjectView? project) {
     final c = context.colors;
-    final target = _targetSession(b);
+    final canSend = b.canWrite && project != null && project.path.isNotEmpty;
+    final chat = project?.chats.firstOrNull;
+    final state = chat?.session != null && b.liveSessions.contains(chat!.session) ? b.stateOf(chat.session!) : null;
     final hint = !b.pcOnline
         ? 'La PC está apagada: no se puede enviar'
-        : b.reachable.isEmpty && b.resumable.isEmpty
-        ? 'Ninguna sesión de Claude a la vista: ábrela en la PC'
-        : b.reachable.isEmpty
-        ? 'Claude está inactivo: al enviar, la PC reanuda la sesión'
-        : (b.waiting.isEmpty ? 'Claude trabaja: lo recibirá al terminar su turno' : 'Escribe un prompt para Claude');
+        : project == null || project.path.isEmpty
+        ? 'Abre un proyecto para escribirle a Claude'
+        : chat == null
+        ? 'Primer mensaje de ${project.name}: la PC abre el chat en segundo plano'
+        : switch (state) {
+            SessionState.waiting => 'Escribe un prompt para Claude',
+            SessionState.working || SessionState.asking => 'Claude trabaja: lo recibirá al terminar su turno',
+            _ => 'Al enviar, la PC retoma el chat de ${project.name}',
+          };
     // los arrastres de lado dentro del compositor se quedan en él
     return GestureDetector(
       onHorizontalDragUpdate: (_) {},
@@ -509,26 +621,16 @@ class _ChatSectionState extends State<ChatSection> {
           padding: const EdgeInsets.fromLTRB(8, 4, 4, 4),
           child: Row(
             children: [
-              HoloTap(
-                key: const Key('chat-target'),
-                onTap: canSend ? () => unawaited(_pickTarget(b)) : null,
-                builder: (context, pressed) => Container(
-                  constraints: const BoxConstraints(maxWidth: 110),
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                  decoration: BoxDecoration(
-                    color: c.accent.withValues(alpha: pressed ? 0.22 : 0.1),
-                    border: Border.all(color: c.accent.withValues(alpha: canSend ? 0.6 : 0.2)),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Text(
-                    target == null ? 'AUTO' : (target.project.isEmpty ? 'CLAUDE' : target.project).toUpperCase(),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Holo.label(size: 9.5, color: canSend ? c.ink : c.dim, glow: false),
-                  ),
-                ),
+              _Chip(key: const Key('claude-model'), glyph: HoloGlyph.speed, label: modelLabel(_model).toUpperCase(), onTap: () => unawaited(_pickModel()), maxWidth: 160),
+              const SizedBox(width: 4),
+              HoloIconButton(
+                key: const Key('claude-mention'),
+                size: 32,
+                icon: Text('@', style: Holo.label(size: 15, color: canSend ? c.ink : c.dim, glow: false)),
+                onTap: canSend ? () => setState(() => _pane = _Pane.mention) : null,
+                tooltip: 'Mencionar una carpeta o un archivo',
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 6),
               Expanded(
                 child: TextField(
                   key: const Key('chat-input'),
@@ -540,7 +642,7 @@ class _ChatSectionState extends State<ChatSection> {
                   textCapitalization: TextCapitalization.sentences,
                   style: Holo.text(size: 15),
                   decoration: InputDecoration.collapsed(hintText: _listening ? 'Escuchando…' : hint, hintStyle: Holo.text(size: 14, color: c.dim)),
-                  onSubmitted: (_) => unawaited(_send(b)),
+                  onSubmitted: (_) => unawaited(_send(b, project)),
                 ),
               ),
               if (widget.speech != null) ...[
@@ -561,11 +663,46 @@ class _ChatSectionState extends State<ChatSection> {
                 size: 36,
                 ring: true,
                 icon: HoloIcon(HoloGlyph.send, size: 18, color: c.ink),
-                onTap: canSend && !_sending ? () => unawaited(_send(b)) : null,
+                onTap: canSend && !_sending ? () => unawaited(_send(b, project)) : null,
                 tooltip: 'Enviar a Claude',
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Una pastilla que se toca para elegir algo (el chat, el modelo).
+class _Chip extends StatelessWidget {
+  const _Chip({super.key, required this.glyph, required this.label, required this.onTap, this.maxWidth = 220});
+
+  final HoloGlyph glyph;
+  final String label;
+  final VoidCallback? onTap;
+  final double maxWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return HoloTap(
+      onTap: onTap,
+      builder: (context, pressed) => Container(
+        constraints: BoxConstraints(maxWidth: maxWidth),
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+        decoration: BoxDecoration(
+          color: c.accent.withValues(alpha: pressed ? 0.22 : 0.1),
+          border: Border.all(color: c.accent.withValues(alpha: onTap == null ? 0.2 : 0.6)),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            HoloIcon(glyph, size: 12, color: c.accent),
+            const SizedBox(width: 5),
+            Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: Holo.label(size: 9.5, color: c.ink, glow: false))),
+          ],
         ),
       ),
     );
@@ -715,6 +852,7 @@ class _RequestCard extends StatelessWidget {
     if (r.kind == RequestKind.prompt) {
       final state = switch (r.status) {
         RequestStatus.pending when lapsed => 'Caducó sin entregarse',
+        RequestStatus.pending when r.newChat => 'La PC está abriendo el chat…',
         RequestStatus.pending => 'Esperando a que Claude termine su turno…',
         RequestStatus.consumed || RequestStatus.answered => 'Entregado a Claude',
         RequestStatus.expired => 'Caducó sin entregarse',

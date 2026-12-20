@@ -18,14 +18,15 @@ Solo entran cuentas de administrador verificadas.
 
 ## 2. Navegación y shell
 
-- Pantalla de inicio con **solo las fichas de las funciones** (recuadro transparente con el icono y una banda abajo con el nombre): **Calendar, Notes, Music, Archivos, Servidor, Chat, Config** y **Control** (solo con la PC encendida).
+- Pantalla de inicio con **solo las fichas de las funciones** (recuadro transparente con el icono y una banda abajo con el nombre): **Calendar, Notes, Music, Archivos, Servidor, Claude, Contactos, Config** y **Control** (la PC y las televisiones).
 - Cambio de pantalla: los componentes se van hacia sus bordes y los nuevos llegan desde los suyos; los títulos se descifran letra a letra y los modelos se proyectan como un holograma.
 - Barra superior con «KYORA ECOSYSTEM» (vuelve al inicio), la hora, la sección abierta y los iconos de estado.
 - Barra inferior con **6 apps favoritas**, pegada al borde de abajo sobre una base de luz y con su reflejo; cada app con un icono del paquete de Mobile. Se cambian en Config › Barra de apps.
 - Ficha de la canción que suena, abajo a la izquierda; tocarla vuelve a Music.
 - Botón «Atrás» y botón de «Regresar» en las esquinas inferiores.
 - Gestos:
-  - Deslizar hacia arriba → cuadrícula de todas las apps, con filtro A–Z.
+  - Deslizar hacia arriba → lista de todas las apps, con filtro A–Z. **Es una pantalla propia** (fondo opaco del holograma, la barra de arriba dice «APPS»): ya no se ve la sección de debajo.
+  - **Deslizar hacia arriba sobre la barra de abajo** → la misma lista, **al instante y desde cualquier pantalla** (hacia abajo la cierra). Se apaga en Config › Gestos.
   - Dos toques en zona vacía → crear una división (carpeta) con nombre.
   - Mantener una app en la cuadrícula → menú (cambiar icono y demás).
 - Pantalla de inicio (launcher): puede configurarse como launcher predeterminado del teléfono (Config › Pantalla de inicio).
@@ -96,7 +97,12 @@ Solo entran cuentas de administrador verificadas.
 
 ## 7. Archivos y Servidor
 
-- Dos fichas en el inicio, cada una abre directamente lo suyo (con su modelo de fondo).
+- Dos fichas en el inicio: **Archivos** empieza en los archivos del teléfono y **Servidor**, en los del servidor.
+- Mismo diseño en los dos, en tres partes:
+  - **Izquierda**, justo debajo de «KYORA ECOSYSTEM»: el rótulo **LOCAL** (o **SERVIDOR**); tocarlo cambia al otro lado. Debajo, las carpetas principales con forma de carpeta (almacenamiento interno, tarjeta SD y favoritas; en el servidor, Servidor y Música). Dentro de una carpeta quedan ella y las de su mismo nivel, con la de arriba para volver.
+  - **Derecha**: la lista de carpetas y archivos de la carpeta elegida.
+  - **Centro**: el modelo del holograma (teléfono o servidor) girando. Tocar un archivo lo enseña ahí: imágenes, PDF (página a página), textos (.txt, .md…), vídeos y audios. **Mantener** un archivo enseña su información y sus acciones.
+  - «Atrás» cierra lo del centro, después sube de carpeta y, en la raíz, sale.
 - **Archivos** (teléfono):
   - Explorar carpetas del teléfono y elegir una carpeta con el selector.
   - Acceso a todos los archivos (permiso de Android).
@@ -110,33 +116,53 @@ Solo entran cuentas de administrador verificadas.
   - Subir archivos desde la galería, la cámara, el vídeo o cualquier archivo.
   - Enviar un archivo a la PC.
   - Volver a leer el servidor.
-- Visor de archivos: imágenes y vídeo, y apertura de otros tipos con las apps del teléfono.
+- Lo que no se puede ver en el centro (Word, comprimidos…) se abre con otra app; las imágenes también a pantalla completa.
 - Límites del plan del servidor (Config › Servidor).
 
-## 8. Chat (Claude Code de la PC)
+## 8. Claude (Claude Code de la PC)
 
-- Conversación con Claude Code de la PC.
-- Indicador de estado de la PC: encendida o apagada.
-- Avisos por proyecto (sesiones de Claude Code).
-- Elegir la sesión de destino: la primera disponible, o una sesión concreta (en espera, trabajando o inactiva).
+- **Un chat por proyecto** (antes «Chat»): a la izquierda, el estado de la PC y **los proyectos abiertos**; nada más (sin «Mobile», «Desktop»… sueltos).
+- **Abrir un proyecto** («+»): las carpetas de la PC salen **en el panel del chat**. Si eliges una carpeta de dentro de un repositorio (`kyora\Platform\Mobile`), se abre el proyecto principal (**kyora**). «Nueva carpeta» crea un proyecto nuevo. Sin proyectos abiertos, el panel ya enseña las carpetas.
+- **Mantener un proyecto** → «Quitar de la lista» (no borra nada en la PC).
+- Todo lo del proyecto y de sus subcarpetas va a **su único chat**; desde el móvil se sigue siempre el último chat de Claude Code de ese proyecto (sin lista de chats).
+- **«@»** en el compositor: menciona una carpeta o un archivo del proyecto (pone `@ruta/relativa` en el mensaje).
+- **Modelo**: se elige en el compositor (Por defecto, Fable 5.2, Opus 5.5, Sonnet 5.5, Haiku 5.5, Opus 5, Sonnet 5, Opus 4.8, Haiku 4.5) y se recuerda. Si el chat va con otro modelo, la PC lo reanuda con el elegido.
+- Si la PC sigue el chat, el prompt entra cuando Claude termina su turno; si no, **Kyora de escritorio lo retoma (o abre el primero) en segundo plano**, sin ventanas: la respuesta llega al móvil.
 - **Control móvil** (interruptor): permite mandar prompts desde el teléfono.
-- Escribir o dictar un prompt; entra en Claude cuando termina su turno.
-- Respuesta de Claude vuelve al Chat como aviso «terminó».
-- Responder a los permisos de Claude: **Aceptar**, **Denegar** o **En la PC**.
-- Copiar o borrar un aviso.
+- Escribir o dictar un prompt; la respuesta de Claude vuelve como aviso «terminó».
+- Responder a los permisos de Claude: **Aceptar**, **Denegar** o **En la PC** (cada proyecto marca cuántos esperan).
+- **Papelera**: borra todos los mensajes (avisos, prompts y permisos) de todos los proyectos.
 - Escuchar avisos en segundo plano (servicio `ListenService`).
-- Requiere `Server/supabase/claude.sql`, `puente.sql` y los hooks de `Platform/Desktop/tools/instalar_hooks_claude.py`.
+- Requiere `Server/supabase/claude.sql`, `puente.sql` (otra vez, por los proyectos) y los hooks de `Platform/Desktop/tools/instalar_hooks_claude.py`.
 
-## 8b. Control (manejar la PC)
+## 8b. Control (manejar la PC y las televisiones)
 
-- Solo aparece con la PC encendida. Habla con Kyora de escritorio **directamente por la Wi-Fi** (misma red).
-- Teclado curvo de dos partes: a la izquierda, comandos; a la derecha, caracteres.
-- **Escribir en tiempo real** en la ventana activa de la PC: letras (con Ñ y acentos al mantener), números, símbolos, espacio, borrar, Enter, flechas, Mayús.
-- Ctrl, Alt, Esc, Tab y Supr (Ctrl + letra = atajo, por ejemplo copiar o deshacer).
-- **Volumen** (subir, bajar, silencio) y **brillo** (en pantallas de portátil), con el nivel en la regla del abanico.
-- **Ventanas**: lista de todas, por escritorio, marcando las que se ven, las minimizadas y las ocultas en otro escritorio. Elegir una y: traer al frente, minimizar, maximizar, mitad izquierda o derecha, cerrar, o pasarla al escritorio anterior, siguiente o a uno nuevo.
-- **Apps**: lista de las aplicaciones de la PC con índice A–Z; tocar una la abre.
-- Avisa si no llega a la PC (otra red o firewall) con un botón **Reintentar**.
+- **Primera pantalla: DISPOSITIVOS.** Al entrar a Control salen, en una cuadrícula, **la PC y las televisiones que se encuentren en la misma Wi-Fi**, cada una como un **modelo de holograma** que gira despacio (un monitor con su torre; una tele plana con ondas de Wi-Fi) y, **debajo, su nombre y cómo está** (EN LÍNEA · APAGADA · SIN SEÑAL). «BUSCAR» vuelve a buscar (también busca solo al entrar). Control **se ve siempre** (ya no depende de que la PC esté encendida: la tele funciona sola). La PC apagada sale apagada y dice por qué; una tele recordada que no contesta se puede abrir igual, para **encenderla**.
+- Se toca un dispositivo y **la pantalla se adapta**: la PC abre su consola (8b.1) y la tele su mando (8b.2). «‹ PC» / «‹ TV» (y «atrás») vuelven a los dispositivos.
+- Hoy se maneja **LG webOS**; el móvil habla con cada marca por un «controlador» (`lib/data/tv/tv_driver.dart`) para poder añadir otras (Samsung, Roku, Android TV) sin tocar las pantallas. Todo va **por la red local**, sin Supabase.
+
+### 8b.1 Consola de la PC
+
+- Solo con la PC encendida. Habla con Kyora de escritorio **directamente por la Wi-Fi** (misma red).
+- Es una **consola de botones y un dial** (como un Loupedeck): una **cuadrícula de botones con nombre** a la izquierda, un **dial** redondo a la derecha y una **barra de escribir** abajo. Al entrar **se conecta sola**; la barra de arriba se esconde (la de abajo se queda, es la navegación). Arriba, el **riel de pestañas**: **INICIO · [programa de delante] · APPS · VENTANAS · TECLAS** y el estado de la conexión.
+- **INICIO**: fila 1 = los **4 niveles de la PC** (Básico, Chat, Archivos, Ajustes) y **Buscar**; fila 2 = tus **5 apps favoritas**; fila 3 = lo básico de la ventana de delante: **Mín, Máx, mitad izquierda, mitad derecha y Cerrar**.
+- **Niveles**: tocar uno lo **abre en la PC** y el móvil enseña **sus tarjetas**; Ajustes › **Secciones** tiene un interruptor por sección de Kyora. «‹ INICIO» cierra el nivel.
+- **Programa de delante**: la pestaña toma su nombre y enseña **botones propios por atajos de teclado** (Bloc de notas, VS Code, Explorador, navegador) y los comunes (Copiar, Pegar…); los que piden escribir **abren el teclado de Kyora**. El navegador además lee sus pestañas y resultados por accesibilidad.
+- **Dial (siempre)**: girar mueve la **rueda del ratón** de la PC; tocar el centro cambia a **VOLUMEN** y **BRILLO**. Debajo: Esc, Tab y Enter.
+- **Escribir en la PC**: la barra de abajo abre el **teclado de Kyora** y lo que escribes se ve en la PC al instante.
+- **Apps**: favoritas primero, luego A–Z. **Ventanas**: tocar trae al frente; **mantener** abre una **cuadrícula 4×3** en vivo. **Teclas**: flechas, borrar, Supr, inicio/fin, página y Ctrl/Alt/Mayús.
+- «Atrás» retrocede por capas (cuadrícula → nivel → INICIO → dispositivos). Avisa si no llega a la PC con un botón **Reintentar**.
+
+### 8b.2 Mando de la televisión (LG webOS)
+
+- **Encontrarla**: Mobile pregunta por la Wi-Fi (SSDP) y cada LG contesta con su nombre y dirección; las conocidas se recuerdan en el teléfono (con su clave y su MAC).
+- **Emparejar** (solo la primera vez): la tele pregunta **«¿Permitir?»** en su pantalla; se acepta con su mando. Después conecta sola sin preguntar.
+- **Riel**: **‹ TV · MANDO · APPS · CANALES · PRESENTAR** y la conexión. A la derecha, el **dial** (gira el **volumen**; tocar el centro cambia a **canal**) con Atrás, Inicio y OK. Abajo, **«Escribir en la tele»**: el teclado de Kyora escribe en la caja de texto que la tele tenga delante (buscador de Netflix, YouTube…) al instante.
+- **MANDO**: **Encender/Apagar**, Silencio, Inicio, Atrás, Menú, Salir; la **cruz de flechas con OK**; balancines de **volumen** (con su nivel) y **canal**; y el reproductor (⏪ ▶ ⏸ ⏹ ⏩).
+- **APPS**: las apps reales de la tele (Netflix, YouTube, Spotify…); tocar abre; **mantener** marca favorita (salen primero).
+- **CANALES**: las **entradas** (HDMI…) y la lista de **canales**; tocar sintoniza. Si la tele no tiene lista de canales, lo dice.
+- **Encender** una tele apagada: no tiene conexión, así que se le manda **Wake-on-LAN** con la MAC que aprendió la primera vez que conectó. Hace falta tener activado en la tele **«Encender por Wi-Fi»** (Ajustes › General › Dispositivos › Ajustes de conexión de la TV); si no hay MAC guardada, el botón dice cómo aprenderla (encenderla una vez con su mando y conectar desde aquí).
+- **PRESENTAR** (mostrar el móvil en la tele y manejarlo desde el móvil): **Transmitir** (recomendado) abre la pantalla compartida de la tele y el panel de «Transmitir» de Android (Smart View / Miracast: fluido y con sonido); **Espejo Kyora** (respaldo) captura la pantalla, la sirve por la Wi-Fi y la tele la abre en su navegador (sin sonido y con algo de retraso, ~12 fps). Mientras se presenta, un punto en la pestaña lo avisa y **el mando sigue disponible** (volumen, pausar, parar).
 
 ## 9. Config
 
@@ -145,6 +171,7 @@ Solo entran cuentas de administrador verificadas.
 - **Iconos**: paquete de iconos y opciones masivas.
 - **Pantalla de inicio**: launcher predeterminado.
 - **Gestos**: ajustes de gestos.
+- **Uso de datos**: qué se pausa cuando el teléfono usa **datos móviles** (ver la sección 12b).
 - **Clima**: ajustes del clima (usa el permiso de ubicación).
 - **Bloqueo**: PIN de la app y bloqueo inmediato.
 - **Contactos**: permiso para leer los contactos.
@@ -163,6 +190,7 @@ Solo entran cuentas de administrador verificadas.
 
 ## 11. Contactos
 
+- Sección propia en el inicio (antes era una pestaña del Chat).
 - Ver los contactos del teléfono (con permiso).
 - Llamar a un contacto.
 - Abrir WhatsApp con un contacto.
@@ -175,7 +203,17 @@ Iconos de estado en la barra de arriba: Wi-Fi, datos, Bluetooth y batería. El r
 
 Accesos rápidos del sistema desde la app: Wi-Fi, Bluetooth, red, datos móviles, linterna, ajustes de accesibilidad.
 
-**Reactor** (mantener un momento cualquier punto de la barra de abajo): semicírculo pegado al borde con el brillo (arco de arriba) y el volumen de la música (arco de abajo) para arrastrar; botones de Wi-Fi, datos, Bluetooth, linterna, brillo automático y ajustes de red; la batería en el núcleo; y la telemetría completa: nombre, señal, velocidad, banda e IP del Wi-Fi, compañía y señal de datos, temperatura de la batería, RAM, almacenamiento del teléfono y del servidor y clima. El brillo de todo el teléfono necesita el permiso «Modificar ajustes del sistema»; sin él, solo cambia dentro de Kyora.
+**Reactor** (mantener un momento cualquier punto de la barra de abajo): semicírculo pegado al borde con el brillo (arco de arriba) y el volumen de la música (arco de abajo), hechos de segmentos que se encienden, para arrastrar; interruptores cuadrados con marcas de visor (Wi-Fi, datos, Bluetooth, linterna, brillo automático y ajustes de red); la batería en el núcleo, con un anillo que se llena; y, a la izquierda, la **telemetría como texto pegado, sin cajas ni rayas**: nombre, señal, velocidad, banda e IP del Wi-Fi, compañía y señal de datos (y si se sale por datos móviles con el ahorro activo), temperatura de la batería, RAM, almacenamiento del teléfono y del servidor y clima. **El Wi-Fi se lee del sistema de redes de Android** (no depende del permiso de ubicación): si está conectado pero Android no da el nombre, dice «Red conectada» con su IP y ofrece «Permitir ver el nombre» (el nombre sí necesita el permiso de ubicación); avisa si ese Wi-Fi no tiene salida a internet. El brillo de todo el teléfono necesita el permiso «Modificar ajustes del sistema»; sin él, solo cambia dentro de Kyora.
+
+## 12b. Uso de datos (Config › Uso de datos)
+
+Cuando el teléfono sale a internet por **datos móviles** (fuera de casa, sin Wi-Fi), Mobile deja **en pausa** lo que gasta internet y se pone al día solo al volver al Wi-Fi. Se detecta por la red activa de Android (se vuelve a leer cada pocos segundos) y no pide ningún permiso.
+
+- **Ahorrar datos móviles**: interruptor general (encendido de serie). Apagado, todo usa internet como siempre.
+- Una lista de funciones, cada una con su interruptor «seguir usándola con datos móviles»: **Servidor** (archivos de la nube, límites de Supabase, subidas), **Música de la nube** (lista, escucharla y guardarla), **Claude y la PC** (puente, permisos y avisos), **Calendario y notas** (subir y bajar), **Clima** y **Usuarios en línea** (presencia). De serie siguen **Claude, Calendario y notas y Clima**; **Servidor, Música de la nube y Usuarios en línea** quedan en pausa.
+- Lo que se pausa **no se rompe**: se ve lo último que se bajó, lo ya guardado en el teléfono (música, notas, eventos) funciona siempre y los cambios hechos suben solos al volver el Wi-Fi. Las pantallas lo dicen («Datos móviles: en pausa para ahorrar…»).
+- **Permitir ahora**: deja pasar todo hasta que el teléfono vuelva al Wi-Fi (y «Pausar» lo revierte).
+- Al dejar de estar algo en pausa (vuelve el Wi-Fi o lo permites), esa función se pone al día en seguida.
 
 ## 13. Comandos de voz (micrófono)
 
@@ -213,7 +251,7 @@ Las respuestas se leen en voz alta (síntesis de voz de Android).
 - **Solo Android**. No hay versión de iPhone.
 - **Solo cuentas de administrador**.
 - **Siempre en horizontal**.
-- Base de datos de Supabase: ejecutar `Server/supabase/calendar.sql` (calendario y agenda), `claude.sql` y `puente.sql` (Chat).
+- Base de datos de Supabase: ejecutar `Server/supabase/calendar.sql` (calendario y agenda), `claude.sql` y `puente.sql` (Claude).
 - Notas: solo en el teléfono salvo que se suban al servidor.
-- Chat: necesita la PC encendida y los hooks instalados para responder y enviar prompts.
+- Claude: necesita la PC encendida y los hooks instalados para responder y enviar prompts.
 - Compilar el APK: `scripts/Mobile/compilar_movil.bat`.

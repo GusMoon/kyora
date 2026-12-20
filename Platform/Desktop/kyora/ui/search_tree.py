@@ -24,6 +24,7 @@ class TreeList(QWidget):
         super().__init__()
         self.theme = theme
         self._children, self._on_open, self._on_pick = children, on_open, on_pick
+        self.flat = False  # las filas del escritorio: sin el extremo en ángulo (ver `hud.paint_row`)
         self.nodes = []  # [{row, depth, open, kids}] en el orden en que se ven
         self.selected = 0
         self._scroll = 0
@@ -164,7 +165,7 @@ class TreeList(QWidget):
             y = PAD + (i - self._scroll) * ROW
             box = QRectF(PAD, y, self.width() - 2 * PAD, ROW - 2)
             if i == self.selected:  # la elegida: la fila del estilo JARVIS (barra del acento y extremo en ángulo)
-                hud.paint_row(p, box, t, selected=True)
+                hud.paint_row(p, box, t, selected=True, flat=self.flat)
             x = box.left() + 8 + node["depth"] * INDENT
             if row.get("is_dir"):  # el triángulo de desplegar
                 p.setPen(glyphs.pen(QColor(t.dim), 1.4))

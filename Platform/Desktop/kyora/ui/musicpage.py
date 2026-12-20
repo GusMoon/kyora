@@ -660,6 +660,22 @@ class MusicPage(DockPage):
             self.playing_changed.emit({"title": song["title"], "playing": self.sound != "paused", "id": song["id"],
                                        "next": self.at + 1 < len(self.queue), "download": song.get("state", "")})
 
+    def play_queue(self, playlist_id, songs, index):
+        """El reproductor del escritorio (desk_music.py): suena la canción `index` de `songs` (de la lista
+        `playlist_id`) y después las siguientes. Usa el mismo reproductor que esta página: lo que suena es uno solo."""
+        if not 0 <= index < len(songs):
+            return
+        self.queue, self.at = [dict(s) for s in songs], index
+        self.queue_playlist = playlist_id
+        self._start()
+
+    def send(self, playlist_id, ids, person):
+        """El reproductor del escritorio manda canciones a alguien (`person`: {id, name, me}); queda como la última
+        persona elegida."""
+        self.last_recipient = dict(person)
+        self._invoke("music.download", playlist=playlist_id, ids=list(ids), recipient=person.get("id"),
+                     recipient_name=person.get("name") or "Yo")
+
     def toggle_playback(self):
         self._toggle()
 

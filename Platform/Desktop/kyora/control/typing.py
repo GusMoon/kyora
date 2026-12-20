@@ -12,6 +12,10 @@ INPUT_KEYBOARD = 1
 KEYEVENTF_EXTENDEDKEY = 0x0001
 KEYEVENTF_KEYUP = 0x0002
 KEYEVENTF_UNICODE = 0x0004
+INPUT_MOUSE = 0
+MOUSEEVENTF_WHEEL = 0x0800
+WHEEL_NOTCH = 120  # lo que Windows cuenta por cada «clic» de la rueda
+MAX_NOTCHES = 40  # lo que se mueve la rueda como mucho en un mensaje
 MAX_TEXT = 200  # caracteres por mensaje: una pulsación son uno o dos, pegar algo largo no debe colgar la PC
 
 MODIFIERS = {"ctrl": 0x11, "alt": 0x12, "shift": 0x10}
@@ -19,6 +23,7 @@ KEYS = {
     "enter": 0x0D, "backspace": 0x08, "tab": 0x09, "esc": 0x1B, "space": 0x20,
     "left": 0x25, "up": 0x26, "right": 0x27, "down": 0x28,
     "delete": 0x2E, "home": 0x24, "end": 0x23, "pageup": 0x21, "pagedown": 0x22,
+    **{f"f{n}": 0x6F + n for n in range(1, 13)},  # F1 es 0x70
 }
 EXTENDED = {0x25, 0x26, 0x27, 0x28, 0x2E, 0x24, 0x23, 0x21, 0x22}
 
@@ -78,8 +83,9 @@ def _tap(vk):
 class Typer:
     """Manda los eventos a Windows. `send` se puede cambiar en las pruebas (recibe la lista de (vk, scan, flags))."""
 
-    def __init__(self, send=None):
+    def __init__(self, send=None, send_wheel=None):
         self._send = send or _send_input
+        self._send_wheel = send_wheel or _send_wheel
 
     def text(self, text):
         events = text_events(text)
@@ -88,6 +94,12 @@ class Typer:
 
     def key(self, name, mods=()):
         self._send(key_events(name, mods))
+
+    def wheel(self, notches):
+        """Gira la rueda del ratón (positivo, hacia arriba) sobre la ventana de delante: `notches` clics, con decimales."""
+        amount = round(max(-MAX_NOTCHES, min(MAX_NOTCHES, float(notches))) * WHEEL_NOTCH)
+        if amount:
+            self._send_wheel(amount)
 
 
 def _send_input(events):
@@ -100,3 +112,27 @@ def _send_input(events):
     sent = keys.user32.SendInput(len(events), batch, ctypes.sizeof(keys.INPUT))
     if sent != len(events):
         raise OSError("Windows no dejó escribir (¿la ventana de delante es de administrador?)")
+
+
+def _cursor_over_front_window(user32):
+    """La rueda la recibe la ventana que está bajo el cursor: si el cursor está fuera de la ventana de delante, se lleva a su
+    centro (el móvil está manejando esa ventana)."""
+    from ctypes import wintypes
+
+    hwnd = user32.GetForegroundWindow()
+    rect, point = wintypes.RECT(), wintypes.POINT()
+    if not hwnd or not user32.GetWindowRect(hwnd, ctypes.byref(rect)) or not user32.GetCursorPos(ctypes.byref(point)):
+        return
+    if not (rect.left <= point.x < rect.right and rect.top <= point.y < rect.bottom):
+        user32.SetCursorPos((rect.left + rect.right) // 2, (rect.top + rect.bottom) // 2)
+
+
+def _send_wheel(amount):
+    from kyora.system import keys  # solo en Windows de verdad
+
+    _cursor_over_front_window(keys.user32)
+    event = keys.INPUT()
+    event.type = INPUT_MOUSE
+    event.mi = keys._MOUSEINPUT(0, 0, amount & 0xFFFFFFFF, MOUSEEVENTF_WHEEL, 0, 0)
+    if keys.user32.SendInput(1, ctypes.byref(event), ctypes.sizeof(keys.INPUT)) != 1:
+        raise OSError("Windows no dejó mover la rueda")

@@ -1,13 +1,15 @@
 import 'dart:async';
 
 import '../data/admin_backend.dart';
+import '../data/data_usage.dart';
 
 /// El latido de presencia: mientras haya sesión y la app esté abierta, cada 30 segundos le dice al servidor «sigo aquí»
 /// (`touch_presence`). Así el administrador ve quién está en línea (visto en los últimos 90 s). Un fallo (sin internet) no hace nada:
 /// el siguiente latido lo intenta otra vez.
 class PresenceBeat {
-  PresenceBeat(this._backend, {this.every = const Duration(seconds: 30)});
+  PresenceBeat(this._backend, {this.every = const Duration(seconds: 30), DataGate gate = DataGate.open}) : _gate = gate; // ignore: prefer_initializing_formals
 
+  final DataGate _gate;
   final AdminBackend _backend;
   final Duration every;
   Timer? _timer;
@@ -32,6 +34,7 @@ class PresenceBeat {
   }
 
   Future<void> _beat() async {
+    if (!_gate.allows(DataUse.presence)) return;
     try {
       await _backend.touchPresence();
     } catch (_) {

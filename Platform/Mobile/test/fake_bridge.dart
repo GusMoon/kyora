@@ -14,7 +14,16 @@ class FakeBridgeBackend implements BridgeBackend {
   bool remote = false;
   ChatException? error;
 
-  final List<({String text, String? session})> prompts = [];
+  final List<({String text, String? session, String project, String cwd, String model, bool newChat})> prompts = [];
+
+  /// Lo que contó la PC de sus proyectos, la carpeta elegida y las órdenes que se le mandan.
+  ClaudeCatalog? catalogValue;
+  List<String> opened = [];
+  final List<({String kind, Map<String, Object?> payload})> commands = [];
+
+  /// Cómo contesta la PC a cada orden (por su tipo); sin respuesta, la orden se queda pendiente.
+  final Map<String, ClaudeCommand Function(String id, Map<String, Object?> payload)> replies = {};
+  final Map<String, ClaudeCommand> _commandStates = {};
   final Map<String, Map<String, Object?>> answers = {};
   int reads = 0;
   final _changes = StreamController<void>.broadcast();
@@ -54,12 +63,53 @@ class FakeBridgeBackend implements BridgeBackend {
   }
 
   @override
-  Future<String> sendPrompt({required String text, String? sessionId, String project = ''}) async {
+  Future<String> sendPrompt({required String text, String? sessionId, String project = '', String cwd = '', String model = '', bool newChat = false}) async {
     if (error != null) throw error!;
-    prompts.add((text: text, session: sessionId));
+    prompts.add((text: text, session: sessionId, project: project, cwd: cwd, model: model, newChat: newChat));
     final id = 'p${prompts.length}';
-    requestList.add(ClaudeRequest(id: id, kind: RequestKind.prompt, status: RequestStatus.pending, summary: text, createdAt: DateTime.now().toUtc(), sessionId: sessionId, project: project));
+    requestList.add(ClaudeRequest(id: id, kind: RequestKind.prompt, status: RequestStatus.pending, summary: text, createdAt: DateTime.now().toUtc(), sessionId: sessionId, project: project, newChat: newChat));
     return id;
+  }
+
+  @override
+  Future<void> clearRequests() async {
+    if (error != null) throw error!;
+    requestList.clear();
+    sessionList = [for (final s in sessionList) if (s.state != SessionState.idle && s.state != SessionState.ended) s];
+  }
+
+  @override
+  Future<ClaudeCatalog?> catalog() async {
+    if (error != null) throw error!;
+    return catalogValue;
+  }
+
+  @override
+  Future<List<String>> openProjects() async {
+    if (error != null) throw error!;
+    return [...opened];
+  }
+
+  @override
+  Future<void> setOpenProjects(List<String> paths) async {
+    if (error != null) throw error!;
+    opened = [...paths];
+  }
+
+  @override
+  Future<String> command(String kind, [Map<String, Object?> payload = const {}]) async {
+    if (error != null) throw error!;
+    commands.add((kind: kind, payload: payload));
+    final id = 'c${commands.length}';
+    final reply = replies[kind];
+    _commandStates[id] = reply == null ? ClaudeCommand(id: id, status: 'pending') : reply(id, payload);
+    return id;
+  }
+
+  @override
+  Future<ClaudeCommand?> commandState(String id) async {
+    if (error != null) throw error!;
+    return _commandStates[id];
   }
 
   @override
@@ -113,8 +163,16 @@ ClaudeRequest question(String id, List<String> options, {String summary = '¿Qu�
 /// La hora «de hoy» de las pruebas de reloj fijo (las sesiones se crean en este instante salvo que se diga otro).
 final testNow = DateTime.utc(2026, 12, 6, 12);
 
-ClaudeSession session(String id, SessionState state, {String project = 'kyora', DateTime? at}) =>
-    ClaudeSession(id: id, project: project, state: state, updatedAt: at ?? testNow);
+ClaudeSession session(String id, SessionState state, {String project = 'kyora', DateTime? at, String? cwd, String model = ''}) =>
+    ClaudeSession(id: id, project: project, state: state, updatedAt: at ?? testNow, cwd: cwd ?? 'C:\\repos\\$project', model: model);
+
+/// Un proyecto de la PC con sus chats (ids y títulos), el más reciente primero.
+ClaudeProject pcProject(String name, {List<(String, String)> chats = const [], DateTime? at}) => ClaudeProject(
+  name: name,
+  path: 'C:\\repos\\$name',
+  updatedAt: at ?? testNow,
+  chats: [for (var i = 0; i < chats.length; i++) ClaudeChat(id: chats[i].$1, title: chats[i].$2, cwd: 'C:\\repos\\$name', updatedAt: (at ?? testNow).subtract(Duration(minutes: i)))],
+);
 
 /// Un prompt tuyo que sigue pendiente, con la hora a la que caduca.
 ClaudeRequest pendingPrompt(String id, {String summary = 'corre las pruebas', DateTime? expiresAt}) => ClaudeRequest(

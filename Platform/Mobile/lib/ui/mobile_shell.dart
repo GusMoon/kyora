@@ -10,6 +10,7 @@ import '../data/gesture_settings.dart';
 import '../data/speaker.dart';
 import '../data/speech_input.dart';
 import '../state/app_divisions_controller.dart';
+import '../state/data_usage_controller.dart';
 import '../state/dock_controller.dart';
 import '../state/player_controller.dart';
 import '../state/server_controller.dart';
@@ -20,6 +21,7 @@ import '../util/format.dart';
 import '../voice/voice_assistant.dart';
 import 'apps/app_grid.dart';
 import 'holo/holo.dart';
+import 'holo/holo_background.dart';
 import 'holo/app_icon_view.dart';
 import 'holo/holo_icons.dart';
 import 'holo/holo_panel.dart';
@@ -37,7 +39,7 @@ import 'widgets/quick_apps.dart';
 
 /// Una función de Mobile (Calendar, Notes, Music, Archivos, Servidor, Chat, Config, Control): su ficha en el inicio y lo que se ve al abrirla.
 class ShellSection {
-  const ShellSection({required this.id, required this.label, required this.glyph, this.builder, this.shown, this.watch});
+  const ShellSection({required this.id, required this.label, required this.glyph, this.builder, this.shown, this.watch, this.immersive = false});
 
   final String id;
   final String label;
@@ -50,6 +52,9 @@ class ShellSection {
   /// encendida).
   final bool Function()? shown;
   final Listenable? watch;
+
+  /// Ocupa toda la pantalla salvo la barra de abajo: mientras está abierta la barra de arriba se esconde (el Control).
+  final bool immersive;
 
   bool get visible => shown?.call() ?? true;
 }
@@ -84,6 +89,7 @@ class MobileShell extends StatefulWidget {
     this.weather,
     this.server,
     this.gestures,
+    this.dataUsage,
     this.requests,
     this.canExit,
     this.now,
@@ -103,6 +109,9 @@ class MobileShell extends StatefulWidget {
 
   /// Los ajustes de los gestos (tocar dos veces el inicio apaga la pantalla). Sin esto, encendido.
   final GestureSettings? gestures;
+
+  /// Uso de datos (el reactor dice si hay algo en pausa por los datos móviles).
+  final DataUsageController? dataUsage;
 
   /// Peticiones de abrir una sección por su `id` desde fuera (tocar una notificación de Claude abre «chat»).
   final Stream<String>? requests;
@@ -285,6 +294,21 @@ class _MobileShellState extends State<MobileShell> with WidgetsBindingObserver {
     _open(id, keepForward: true);
   }
 
+  /// Lo que lleva recorrido el dedo hacia arriba o abajo sobre la barra de abajo.
+  double _dockDy = 0;
+
+  /// Deslizar sobre la barra de abajo: hacia arriba abre la lista de apps (desde donde sea) y, si ya está abierta, hacia abajo la cierra.
+  void _onDockSwipeEnd(DragEndDetails details) {
+    final v = details.primaryVelocity ?? 0;
+    final up = _dockDy < -dockSwipeDistance || (v < -swipeVelocity && _dockDy < -24);
+    final down = _dockDy > dockSwipeDistance || (v > swipeVelocity && _dockDy > 24);
+    if (up && _overlay != _Overlay.apps && _overlay != _Overlay.reactor && widget.dock != null) _setOverlay(_Overlay.apps);
+    if (down && _overlay == _Overlay.apps) _setOverlay(_Overlay.none);
+  }
+
+  /// En la barra de abajo basta un deslizamiento corto (no hay nada que desplazar ahí).
+  static const dockSwipeDistance = 44.0;
+
   void _onVerticalEnd(DragEndDetails details) {
     final v = details.primaryVelocity ?? 0;
     final up = _dy < -swipeDistance || (v < -swipeVelocity && _dy < -24);
@@ -300,6 +324,8 @@ class _MobileShellState extends State<MobileShell> with WidgetsBindingObserver {
     // con el teclado abierto (escribir un prompt) se quitan las barras de la app y la sección llega hasta el teclado
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     final typing = keyboard > 0;
+    // una sección inmersiva esconde la barra de arriba (la de abajo se queda: es la navegación)
+    final hideTop = typing || (section?.immersive == true && _overlay == _Overlay.none);
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -323,12 +349,12 @@ class _MobileShellState extends State<MobileShell> with WidgetsBindingObserver {
                 curve: Curves.easeOutCubic,
                 left: 0,
                 right: 0,
-                top: typing ? -Holo.topBarHeight : 0,
+                top: hideTop ? -Holo.topBarHeight : 0,
                 height: Holo.topBarHeight,
                 child: ValueListenableBuilder<DateTime>(
                   valueListenable: _time,
                   builder: (context, now, _) => _TopBar(
-                    section: section,
+                    section: _overlay == _Overlay.apps ? _appsSection : section,
                     now: now,
                     system: widget.system,
                     player: _current == widget.musicId ? null : widget.player,
@@ -353,7 +379,7 @@ class _MobileShellState extends State<MobileShell> with WidgetsBindingObserver {
                 curve: Curves.easeOutCubic,
                 left: 0,
                 right: 0,
-                top: typing ? 0 : Holo.topBarHeight,
+                top: hideTop ? 0 : Holo.topBarHeight,
                 bottom: typing ? keyboard : Holo.dockHeight,
                 // lo que se va hacia los bordes desaparece en el borde de este hueco (no pasa por encima de las barras)
                 child: ClipRect(
@@ -384,16 +410,16 @@ class _MobileShellState extends State<MobileShell> with WidgetsBindingObserver {
                   ),
                 ),
               ),
-              // 4. lo de encima: el velo (tocarlo cierra), la cuadrícula de apps y la lista de avisos
+              // 4. lo de encima: el velo de los avisos (tocarlo cierra), la lista de apps (pantalla propia, opaca) y la lista de avisos
               IgnorePointer(
-                ignoring: _overlay == _Overlay.none || _overlay == _Overlay.reactor,
+                ignoring: _overlay != _Overlay.notices,
                 child: AnimatedOpacity(
                   duration: Holo.fast,
-                  opacity: _overlay == _Overlay.none || _overlay == _Overlay.reactor ? 0 : 1,
+                  opacity: _overlay == _Overlay.notices ? 1 : 0,
                   child: GestureDetector(
                     key: const Key('overlay-scrim'),
                     onTap: () => _setOverlay(_Overlay.none),
-                    child: ColoredBox(color: Colors.black.withValues(alpha: _overlay == _Overlay.apps ? 0.72 : 0.4)),
+                    child: ColoredBox(color: Colors.black.withValues(alpha: 0.4)),
                   ),
                 ),
               ),
@@ -407,15 +433,27 @@ class _MobileShellState extends State<MobileShell> with WidgetsBindingObserver {
                   child: AnimatedSlide(
                     duration: Holo.medium,
                     curve: Curves.easeOutCubic,
-                    offset: _overlay == _Overlay.apps ? Offset.zero : const Offset(0, 0.08),
+                    offset: _overlay == _Overlay.apps ? Offset.zero : const Offset(0, 0.1),
                     child: AnimatedOpacity(
                       duration: Holo.medium,
                       opacity: _overlay == _Overlay.apps ? 1 : 0,
                       child: _overlay == _Overlay.apps && widget.dock != null
-                          ? AppGrid(
-                              dock: widget.dock!,
-                              divisions: widget.divisions ?? _fallbackDivisions,
-                              onClose: () => _setOverlay(_Overlay.none),
+                          // una pantalla propia: el mismo fondo del holograma, opaco, para que no se vea la sección de debajo
+                          ? ClipRect(
+                              child: Stack(
+                                fit: StackFit.expand,
+                                clipBehavior: Clip.hardEdge,
+                                children: [
+                                  const ColoredBox(color: Holo.deep),
+                                  // el fondo es el de toda la pantalla (se estira sobre las dos barras) para que no haya costuras
+                                  const Positioned(left: 0, right: 0, top: -Holo.topBarHeight, bottom: -Holo.dockHeight, child: HoloBackground()),
+                                  AppGrid(
+                                    dock: widget.dock!,
+                                    divisions: widget.divisions ?? _fallbackDivisions,
+                                    onClose: () => _setOverlay(_Overlay.none),
+                                  ),
+                                ],
+                              ),
                             )
                           : const SizedBox.shrink(),
                     ),
@@ -477,7 +515,8 @@ class _MobileShellState extends State<MobileShell> with WidgetsBindingObserver {
               ],
               // 7. toda la barra de abajo (los iconos y las esquinas): mantener el dedo un momento abre el reactor. No tapa lo de debajo: un
               //    toque sigue abriendo la app o retrocediendo.
-              if (!typing && _overlay != _Overlay.reactor && GestureScope.of(context).isOn(Gesture.reactorHold))
+              //    Deslizar hacia arriba sobre esa misma barra abre la lista de apps desde cualquier pantalla (hacia abajo la cierra).
+              if (!typing && _overlay != _Overlay.reactor)
                 Positioned(
                   left: 0,
                   right: 0,
@@ -487,10 +526,19 @@ class _MobileShellState extends State<MobileShell> with WidgetsBindingObserver {
                     key: const Key('reactor-hold'),
                     behavior: HitTestBehavior.translucent,
                     gestures: {
-                      LongPressGestureRecognizer: GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
-                        () => LongPressGestureRecognizer(duration: reactorHold),
-                        (r) => r.onLongPress = () => _setOverlay(_Overlay.reactor),
-                      ),
+                      if (GestureScope.of(context).isOn(Gesture.reactorHold))
+                        LongPressGestureRecognizer: GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
+                          () => LongPressGestureRecognizer(duration: reactorHold),
+                          (r) => r.onLongPress = () => _setOverlay(_Overlay.reactor),
+                        ),
+                      if (GestureScope.of(context).isOn(Gesture.dockSwipeUp) && widget.dock != null)
+                        VerticalDragGestureRecognizer: GestureRecognizerFactoryWithHandlers<VerticalDragGestureRecognizer>(
+                          VerticalDragGestureRecognizer.new,
+                          (r) => r
+                            ..onStart = ((_) => _dockDy = 0)
+                            ..onUpdate = ((d) => _dockDy += d.delta.dy)
+                            ..onEnd = _onDockSwipeEnd,
+                        ),
                     },
                   ),
                 ),
@@ -506,7 +554,7 @@ class _MobileShellState extends State<MobileShell> with WidgetsBindingObserver {
                 Positioned.fill(
                   child: Padding(
                     padding: const EdgeInsets.only(top: 6, bottom: 6, left: 16),
-                    child: ReactorPanel(system: widget.system, weather: widget.weather, server: widget.server, onClose: () => _setOverlay(_Overlay.none)),
+                    child: ReactorPanel(system: widget.system, weather: widget.weather, server: widget.server, dataUsage: widget.dataUsage, onClose: () => _setOverlay(_Overlay.none)),
                   ),
                 ),
               ],
@@ -523,6 +571,9 @@ class _MobileShellState extends State<MobileShell> with WidgetsBindingObserver {
   /// Cuánto hay que mantener el dedo en la barra de abajo para abrir el reactor (algo menos que una pulsación larga normal).
   static const reactorHold = Duration(milliseconds: 350);
   static const cornerHeight = Holo.dockHeight + 10;
+
+  /// La «sección» que dice la barra de arriba con la lista de apps abierta.
+  static final _appsSection = ShellSection(id: 'apps', label: 'Apps', glyph: HoloGlyph.apps, builder: (_) => const SizedBox.shrink());
 
   /// Sin controlador de divisiones (solo en pruebas): uno en memoria.
   late final AppDivisionsController _fallbackDivisions = AppDivisionsController(MemoryAppDivisionsStore());

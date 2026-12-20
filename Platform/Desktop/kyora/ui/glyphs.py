@@ -5,7 +5,7 @@ Cada función pinta su icono dentro de `box` (un QRectF cuadrado) con el lápiz 
 import math
 
 from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import QPainterPath, QPen
+from PySide6.QtGui import QPainterPath, QPen, QPolygonF
 
 STROKE = 1.4
 
@@ -515,3 +515,28 @@ def status_done(p, box):
 
 
 STATUS_GLYPHS = {"pending": status_pending, "doing": status_doing, "review": status_review, "done": status_done}
+
+
+def _sheet(p, box):
+    """Una hoja de línea con la esquina doblada (el pincel ya puesto)."""
+    left, top, w, h = box.left() + box.width() * 0.16, box.top(), box.width() * 0.68, box.height()
+    fold = w * 0.34
+    p.setBrush(Qt.NoBrush)
+    p.drawPolygon(QPolygonF([QPointF(left, top), QPointF(left + w - fold, top), QPointF(left + w, top + fold),
+                             QPointF(left + w, top + h), QPointF(left, top + h)]))
+    p.drawPolyline(QPolygonF([QPointF(left + w - fold, top), QPointF(left + w - fold, top + fold),
+                              QPointF(left + w, top + fold)]))
+    for share in (0.55, 0.74):
+        p.drawLine(QPointF(left + w * 0.22, top + h * share), QPointF(left + w * 0.78, top + h * share))
+
+
+def category(p, box, key):
+    """El icono de una categoría del Server: imágenes, audio, video o (lo demás) un documento."""
+    if key == "images":
+        picture(p, box)
+    elif key == "audio":
+        music(p, box)
+    elif key == "video":
+        play(p, box)
+    else:
+        _sheet(p, box)

@@ -11,7 +11,7 @@ El modelo completo (tablas, funciones, permisos y Storage) está en **[`MODELO.m
 | `MODELO.md` | El modelo de datos, las funciones y los pasos para aplicar los cambios. |
 | `server.sql` | En una base ya existente: Server solo de archivos y **sin borrado automático**. No borra datos. |
 | `claude.sql` | En una base ya existente, después de `server.sql`: los **avisos de Claude Code** (texto solo en la conversación «Claude»). No borra datos. |
-| `puente.sql` | En una base ya existente: el **puente PC ↔ móvil** con Claude Code (presencia por dispositivo, sesiones, prompts, permisos y el interruptor «Control móvil»). No borra datos. |
+| `puente.sql` | En una base ya existente: el **puente PC ↔ móvil** con Claude Code (presencia por dispositivo, sesiones, prompts, permisos, el interruptor «Control móvil» y, para la sección Claude, los proyectos abiertos (un chat por proyecto), los chats nuevos con modelo y las órdenes del móvil a la PC). No borra datos. |
 | `calendar.sql` | En una base ya existente: el **calendario** de Kyora Mobile (tabla `events`). No borra datos. |
 | `functions/admin-users/` | Alta y gestión de cuentas. |
 | `endpoints.md` | Los endpoints que usan las apps, con ejemplos. |
@@ -35,7 +35,7 @@ Los avisos los manda la PC con la misma cuenta del `.env` (`sender_device` = `cl
 
 ## Puente con Claude Code (06/12/2026): haz esto en tu proyecto
 
-1. **SQL Editor** → pega todo `puente.sql` → **Run**. Crea `device_presence`, `claude_sessions`, `claude_requests` y `bridge_settings` (solo tu cuenta de administrador las ve) y las funciones `touch_device`, `device_status`, `claude_session_set`, `claude_request_create/answer/poll/expire`, `claude_prompt_claim` y `remote_control_get/set`. Se puede ejecutar varias veces.
+1. **SQL Editor** → pega todo `puente.sql` → **Run**. Crea `device_presence`, `claude_sessions`, `claude_requests` y `bridge_settings` (solo tu cuenta de administrador las ve) y las funciones `touch_device`, `device_status`, `claude_session_set`, `claude_request_create/answer/poll/expire`, `claude_prompt_claim` y `remote_control_get/set`; además `claude_catalog` y `claude_commands` con `claude_projects_get/set` (los proyectos abiertos), `claude_requests_clear`, `claude_catalog_set`, `claude_prompt_fresh/take` y `claude_command_create/pending/finish`. Se puede ejecutar varias veces.
 2. Abre Kyora de escritorio (manda su «sigo aquí» cada 30 s) e instala la Kyora Mobile nueva.
 3. Para el control de Claude Code: `Platform\Desktop\.venv\Scripts\python Platform\Desktop\tools\instalar_hooks_claude.py` (ver `Docs/COMANDOS.md`, «Control de Claude Code desde el móvil»).
 

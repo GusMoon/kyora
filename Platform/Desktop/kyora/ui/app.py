@@ -12,6 +12,7 @@ from PySide6.QtWidgets import QApplication, QToolTip, QWidget
 
 from kyora.ui import fonts
 from kyora.ui.accent import palette_from_path, wallpaper_palette
+from kyora.ui.control_grid import GridOverlay
 from kyora.ui.desk_scene import DeskScene
 from kyora.ui.desknotice import DesktopNotice
 from kyora.ui.explorer import file_icons
@@ -54,6 +55,8 @@ class UiBridge(QObject):
     hud_toggle = Signal()  # Ctrl+Shift+H: el escritorio de Kyora al frente, o de vuelta atrás
     page_open = Signal(str)  # el buscador pidió una página: wifi, bluetooth, config o clock
     page_toggle = Signal(str)  # un atajo abre o cierra una página (Ctrl+Alt+C: la configuración)
+    control_desk = Signal(str, object)  # el móvil maneja el escritorio: ("open" | "act" | "close", datos)
+    control_grid = Signal(str, object)  # la cuadrícula del Control del móvil: ("open" | "hover" | "close", datos)
     music_result = Signal(object)
     chat_event = Signal(object)  # lo que pasa en el Server: archivos, estados y conexión
     bluetooth_result = Signal(object)
@@ -123,6 +126,12 @@ def apply_theme(app, roots, theme):
                 obj.update()
 
 
+def wifi_name(wifi):
+    """La red a la que está conectada la PC ("" si no lo está), para la tarjeta de accesos del equipo."""
+    wifi = wifi or {}
+    return (wifi.get("ssid") or "Conectado") if wifi.get("connected") else ""
+
+
 def build_ui(kyora, app, theme=THEME):
     """Crea las ventanas y las conecta; devuelve (puente, contorno, escritorio, buscador, selector de ventanas, otras
     ventanas propias)."""
@@ -158,6 +167,7 @@ def build_ui(kyora, app, theme=THEME):
     hud = HudScreen(theme, screen_map, kyora.invoke_async, guard)
     card = CardWindow(theme, screen_map, kyora.invoke_async, kyora.config_data)
     notice = DesktopNotice(theme, screen_map)  # los números al cambiar de escritorio
+    grid = GridOverlay(theme, screen_map, kyora.manager.work_rect)  # la cuadrícula del móvil, en vivo en la PC
     search = SearchPopout(
         theme, screen_map,
         query=kyora.search_query,
@@ -167,8 +177,8 @@ def build_ui(kyora, app, theme=THEME):
         children=children,
         call=call,
     )
-    # el escritorio con sus modelos (árbol, PC y servidor), el panel de carpetas y el Server viven en el propio fondo:
-    # nunca quedan por encima de las ventanas. Se crean en este orden para que lo que se abre quede encima.
+    # el escritorio (la torre y sus niveles), el panel de carpetas y el Server viven en el propio fondo: nunca quedan por
+    # encima de las ventanas. Las carpetas y el Server van en el detalle del nivel de almacenamiento (ver desk_scene.py).
     def roots():
         result = call("files.roots")
         return result["data"] if result["ok"] else {}
@@ -177,25 +187,51 @@ def build_ui(kyora, app, theme=THEME):
         hud.send_back()
         kyora.invoke_async("search.launch", kind="path", id=row["id"], files=ctrl)
 
-    def calendar():
+    def open_page(page):
+        """Una página de Kyora (Música, Ajustes, el calendario…) que se abre desde un nivel de la torre."""
         hud.send_back()
-        card.show_page("clock")
+        card.show_page(page)
 
     def desk_awake():
-        """¿Se ve el escritorio? Al frente, o sin ventanas a la vista en este escritorio (el árbol gira solo así)."""
+        """¿Se ve el escritorio? Al frente, o sin ventanas a la vista en este escritorio (la torre solo se mueve así)."""
         manager = getattr(kyora, "manager", None)
         return hud.front or manager is None or not manager.visible_windows()
 
-    scene = DeskScene(theme, hud, call, open_calendar=calendar, awake=desk_awake)
+    def quick(key):
+        """Un acceso del equipo del nivel de abajo o de los ajustes."""
+        if key in ("config", "wifi", "bluetooth"):
+            open_page(key)
+        elif key == "calendar":
+            open_page("clock")
+        else:
+            hud.send_back()
+            if key == "search":
+                kyora.invoke_async("search.toggle")
+            elif key == "wallpaper":
+                kyora.invoke_async("wallpaper.mode")
+            elif key == "power":
+                kyora.invoke_async("power.menu")
+
+    def act(key):
+        """Un botón del detalle de un nivel: «open:música», «action:wifi»…"""
+        kind, _, name = key.partition(":")
+        if kind == "action":
+            quick(name)
+        elif name == "music":
+            open_page("music")
+        elif name == "notes":
+            hud.send_back()
+            kyora.invoke_async("search.open_mode", mode="notes")
+
     files = FilesPanel(theme, hud, roots, children, launch)
     server = ServerView(theme, hud, call, shown=False, in_sight=lambda: hud.front, step_back=lambda: hud.send_back())
-    scene.panels = {"files": files, "server": server}
-    files.back.connect(lambda: scene._closed_by_panel("files"))
-    server.back.connect(lambda: scene._closed_by_panel("server"))
+    scene = DeskScene(theme, hud, call, files=files, server=server, act=act, awake=desk_awake)
     hud.attach_server(server)  # las teclas van primero a los paneles abiertos
     hud.attach_layer(files)
     hud.attach_layer(scene)
     scene.load_state()
+    scene.set_fact("now", hud.now())
+    hud.minute_changed.connect(lambda: scene.set_fact("now", hud.now()))
     switcher = WaitingStack(
         theme, screen_map,
         items=kyora.switcher_items,
@@ -209,11 +245,13 @@ def build_ui(kyora, app, theme=THEME):
     bridge.page_open.connect(card.show_page)
     bridge.page_toggle.connect(card.toggle)
     bridge.music_result.connect(card.music.on_result)
+    card.music.playing_changed.connect(lambda now: scene.set_fact("playing", (now or {}).get("title") or ""))
     bridge.state_changed.connect(card.wifi.on_state)
+    bridge.state_changed.connect(lambda state: scene.set_fact("wifi", wifi_name((state or {}).get("wifi"))))
     bridge.wifi_result.connect(card.wifi.on_result)
     bridge.bluetooth_result.connect(card.bluetooth.on_result)
-    bridge.devices_changed.connect(hud.on_devices)
-    bridge.weather_changed.connect(hud.on_weather)
+    bridge.devices_changed.connect(lambda data: scene.set_fact("devices", dict(data or {})))
+    bridge.weather_changed.connect(lambda data: scene.set_fact("weather", data))
     # las ventanas fantasma: se acomodan primero y las apps se colocan debajo
     transition = WindowTransition(theme, screen_map, hud.snapshot)
     bridge.transition_end.connect(transition.finish)
@@ -222,6 +260,20 @@ def build_ui(kyora, app, theme=THEME):
     transition.slid.connect(notice.follow)  # la luz del aviso se mueve con el deslizamiento, en tiempo real
     bridge.switcher_toggle.connect(switcher.toggle)
     bridge.desktops_overview.connect(notice.peek)
+    bridge.control_grid.connect(grid.on_step)
+
+    def on_desk(step, data):
+        """El móvil abre un nivel del escritorio (con una tarjeta), pulsa un botón de su detalle o lo manda atrás."""
+        if step == "open":
+            hud.bring_front()
+            scene.open_level(int(data["level"]), data.get("card") or None)
+        elif step == "act":
+            act(str(data["key"]))
+        elif step == "close":
+            scene.close_level()
+            hud.send_back()
+
+    bridge.control_desk.connect(on_desk)
 
     # ---------- una sola ventana emergente a la vez ----------
     def close_search():
@@ -241,7 +293,7 @@ def build_ui(kyora, app, theme=THEME):
 
     card.visibility.connect(card_visibility)
     hud.empty_clicked.connect(empty_click)
-    bridge.server_toggle.connect(lambda: scene.toggle("server"))
+    bridge.server_toggle.connect(lambda: scene.toggle(2))
     bridge.search_open.connect(lambda mode: card.close_card(refocus=False))
     bridge.search_open.connect(search.open)
     bridge.search_close.connect(search.close_popout)
@@ -263,13 +315,13 @@ def build_ui(kyora, app, theme=THEME):
 
     bridge.toast.connect(toast)
     bridge.chat_event.connect(server.on_event)  # el Server: archivos nuevos, estados y conexión
-    bridge.chat_event.connect(scene.on_event)  # el escritorio: la conexión, para el estado junto al servidor
+    bridge.chat_event.connect(scene.on_event)  # el escritorio: la conexión y lo que ocupa la nube
     server.notify.connect(toast)
     search.notify.connect(toast)
     bridge.focus_target.connect(ring.set_focus_target)
 
     # colores en marcha: el carrusel de fondos pone un fondo -> se sacan sus colores en un hilo -> se aplican
-    roots = [ring, hud, card, notice, search, switcher, transition, power, wallpapers]  # el Server va dentro de hud
+    roots = [ring, hud, card, notice, grid, search, switcher, transition, power, wallpapers]  # el Server va dentro de hud
     turn = {"n": 0}  # solo vale la última petición (varias flechas seguidas)
 
     def wallpaper_changed(path):
@@ -290,7 +342,7 @@ def build_ui(kyora, app, theme=THEME):
     hud.show_desktop()
     bridge.palette_ready.connect(palette_ready)
     kyora.ui = bridge
-    return bridge, ring, hud, search, switcher, (transition, card, notice, power, wallpapers)
+    return bridge, ring, hud, search, switcher, (transition, card, notice, grid, power, wallpapers)
 
 
 def run_ui(kyora):

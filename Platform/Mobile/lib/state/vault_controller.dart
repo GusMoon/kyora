@@ -41,6 +41,9 @@ class VaultController extends ChangeNotifier {
 
   /// Las carpetas por las que se ha entrado desde la raíz (la última es la de ahora).
   final List<VaultEntry> _trail = [];
+
+  /// Lo que había en cada carpeta de arriba al entrar (una lista por cada tramo de [_trail]): de ahí salen las carpetas hermanas.
+  final List<List<VaultEntry>> _levels = [];
   List<VaultEntry> _entries = const [];
   bool _loading = false;
   String? _error;
@@ -91,6 +94,9 @@ class VaultController extends ChangeNotifier {
 
   /// Lo que hay en la carpeta de ahora, ordenado.
   List<VaultEntry> get entries => _entries;
+
+  /// Las carpetas del mismo nivel que la de ahora (ella incluida), en el orden de la lista; vacía en la raíz.
+  List<VaultEntry> get siblings => _levels.isEmpty ? const [] : [for (final e in _levels.last) if (e.isDir) e];
 
   /// Las imágenes de la carpeta de ahora que se pueden enseñar (para pasar de una a otra).
   List<VaultEntry> get images => [for (final e in _entries) if (e.canShow) e];
@@ -184,6 +190,7 @@ class VaultController extends ChangeNotifier {
   Future<void> _use(VaultFolder folder) async {
     _root = folder;
     _trail.clear();
+    _levels.clear();
     _open.clear();
     _children.clear();
     _thumbs.clear();
@@ -196,6 +203,7 @@ class VaultController extends ChangeNotifier {
     _generation++;
     _root = null;
     _trail.clear();
+    _levels.clear();
     _entries = const [];
     _rootEntries = const [];
     _open.clear();
@@ -237,7 +245,15 @@ class VaultController extends ChangeNotifier {
   /// Entra en una carpeta de la lista.
   Future<void> enter(VaultEntry folder) async {
     if (!folder.isDir) return;
+    _levels.add(_entries);
     _trail.add(folder);
+    await refresh();
+  }
+
+  /// Cambia la carpeta de ahora por otra del mismo nivel (una de [siblings]).
+  Future<void> swap(VaultEntry sibling) async {
+    if (!sibling.isDir || _trail.isEmpty || _trail.last.uri == sibling.uri) return;
+    _trail[_trail.length - 1] = sibling;
     await refresh();
   }
 
@@ -245,6 +261,7 @@ class VaultController extends ChangeNotifier {
   Future<void> up() async {
     if (_trail.isEmpty) return;
     _trail.removeLast();
+    if (_levels.isNotEmpty) _levels.removeLast();
     await refresh();
   }
 
@@ -252,6 +269,7 @@ class VaultController extends ChangeNotifier {
   Future<void> goTo(int depth) async {
     if (depth < 0 || depth >= _trail.length) return;
     _trail.removeRange(depth, _trail.length);
+    if (_levels.length > depth) _levels.removeRange(depth, _levels.length);
     await refresh();
   }
 
@@ -383,6 +401,9 @@ class VaultController extends ChangeNotifier {
 
   /// Abre el archivo con la app del teléfono que sepa verlo.
   Future<bool> open(VaultEntry entry) => _source.open(entry.uri, entry.mime);
+
+  /// Una página de un PDF (del teléfono, o uno bajado a una ruta) en imagen, con cuántas tiene.
+  Future<PdfPage> pdfPage(String uri, {int page = 0, int width = 1200}) => _source.pdfPage(uri, page: page, width: width);
 
   @override
   void dispose() {

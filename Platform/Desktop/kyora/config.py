@@ -4,6 +4,8 @@ import json
 import os
 from pathlib import Path
 
+from kyora.core.sections import SECTIONS
+
 CONFIG_VERSION = 30  # súbelo cuando cambien los valores por defecto: el config.json anterior se guarda aparte
 
 
@@ -58,6 +60,7 @@ DEFAULTS = {
     # el fondo del escritorio: "hud" (el propio, azul marino con el holograma y el estilo JARVIS) o "wallpaper" (tu
     # fondo de pantalla, que además da los colores)
     "desk": {"style": "hud"},
+    "sections": {key: True for key in SECTIONS},  # las secciones encendidas (nivel de arriba de la torre)
     "animate_windows": True,  # holograma al cambiar de escritorio (False: cambia de golpe)
     "ignore_processes": [
         "TextInputHost.exe",

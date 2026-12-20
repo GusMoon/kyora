@@ -5,7 +5,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 enum Gesture {
   // ----- Inicio -----
   homeDoubleTapOff('Tocar dos veces para apagar la pantalla', 'En el inicio, fuera del estado y de las fichas.', 'Inicio'),
-  homeSwipeUp('Deslizar hacia arriba: todas las apps', 'Desde el inicio, abre la cuadrícula de apps.', 'Inicio'),
+  homeSwipeUp('Deslizar hacia arriba: todas las apps', 'Desde el inicio, abre la lista de apps.', 'Inicio'),
+  dockSwipeUp('Deslizar hacia arriba sobre la barra de abajo: apps', 'Desde cualquier pantalla, abre la lista de apps al instante (hacia abajo la cierra).', 'Inicio'),
   reactorHold('Mantener la barra de abajo: reactor', 'Brillo, volumen, Wi‑Fi y la telemetría.', 'Inicio'),
   cornerButtons('Esquinas de abajo: atrás y regresar', 'Los toques invisibles de las dos esquinas.', 'Inicio'),
 
@@ -30,7 +31,8 @@ enum Gesture {
   notesMultiSelect('Dos dedos: selección múltiple de notas', 'Pasa dos dedos por las notas para elegirlas.', 'Notes'),
 
   // ----- Archivos y Servidor -----
-  sourceHold('Mantener una fuente de archivos', 'Las fuentes de arriba (Servidor, Música…).', 'Archivos'),
+  sourceHold('Mantener una carpeta de la izquierda', 'Las carpetas de la columna de la izquierda (las favoritas: orden o quitar).', 'Archivos'),
+  fileHold('Mantener un archivo: su información', 'Se ve en el centro, con sus acciones.', 'Archivos'),
   filesMultiSelect('Dos dedos: selección múltiple de archivos', 'Pasa dos dedos por los archivos para elegirlos.', 'Archivos'),
 
   // ----- Chat -----

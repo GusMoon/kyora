@@ -4,7 +4,7 @@ No arranca el núcleo, no toca Windows ni abre ventanas: arma cada pieza con un 
 sobre un fondo de pantalla inventado.
 
     .venv\\Scripts\\python.exe tools\\vista_previa.py --out C:\\una\\carpeta [--scale 1.25] [--accent "#35d4ff"]
-    [--size 1920x1080] [--style hud|wallpaper] [--only escritorio,carpetas,server,ventanas,buscador]
+    [--size 1920x1080] [--style hud|wallpaper] [--level 0..3] [--only escritorio,niveles,carpetas,server,ventanas,buscador]
 """
 import argparse
 import os
@@ -26,6 +26,7 @@ def arguments():
     parser.add_argument("--size", default="1366x768", help="tamaño de la pantalla inventada")
     parser.add_argument("--hue", type=int, default=205, help="tono del fondo inventado (0 a 359)")
     parser.add_argument("--style", default="hud", help="fondo del escritorio: hud o wallpaper")
+    parser.add_argument("--level", type=int, default=-1, help="solo ese nivel de la torre (0 el de abajo); sin él, los cuatro")
     return parser.parse_args()
 
 
@@ -95,7 +96,13 @@ def save(widget, name):
 DEVICES = {"cpu": 34, "ram": 62, "ram_used": 10_100_000_000, "ram_total": 16_900_000_000, "disk": 93,
            "disk_used": 443_000_000_000, "disk_total": 476_000_000_000, "battery": 83,
            "plugged": False, "volume": 45, "muted": False, "brightness": 70,
-           "history": {"cpu": [20, 31, 25, 48, 40, 34], "ram": [58, 59, 61, 60, 62, 62]}}
+           "history": {"cpu": [20 + (k * 37) % 35 for k in range(60)], "ram": [58 + (k * 7) % 6 for k in range(60)]}}
+PLAYLISTS = [{"id": f"PL{i}", "title": t, "count": c} for i, (t, c) in enumerate(
+    (("Videos que me gustan", 412), ("Para programar", 86), ("Rock en español", 140), ("Lo-fi de noche", 58),
+     ("Gimnasio", 73), ("Viaje 2026", 34), ("Clásicos", 120)))]
+SONGS = [{"id": f"v{i}", "title": t, "duration": d, "state": "pending"} for i, (t, d) in enumerate(
+    (("Back in Black", 255), ("Thunderstruck", 292), ("Highway to Hell", 208), ("Shoot to Thrill", 317),
+     ("Iron Man", 356), ("Should I Stay or Should I Go", 188)))]
 WEATHER = {"icon": "sun", "temp": 28, "text": "Despejado", "place": "Mérida, México", "lat": 20.9674, "lon": -89.5926,
            "hours": [{"hour": f"{h:02d}", "temp": 27 + h % 4, "icon": "sun" if h < 19 else "cloud"}
                      for h in range(15, 23)]}
@@ -179,7 +186,7 @@ def page_data():
 # ---------------------------------------------------------------- las superficies
 
 def desktop(screen):
-    """El escritorio de Kyora con datos de ejemplo: la hora, la fecha y la banda de abajo."""
+    """El escritorio de Kyora con datos de ejemplo: el fondo y la hora con la fecha."""
     import datetime
 
     from kyora.ui.hudscreen import HudScreen
@@ -190,41 +197,66 @@ def desktop(screen):
     desk = HudScreen(THEMED, screen, nothing, wallpaper_path=lambda: str(wall),
                      clock=lambda: datetime.datetime(2026, 11, 30, 18, 42))
     desk.resize(screen.geometry.size())
-    desk.on_devices(dict(DEVICES))
-    desk.on_weather(dict(WEATHER))
     return desk
 
 
-def desk_models(screen, devices=None, state="online"):
-    """El escritorio con sus modelos (árbol, PC y servidor), el panel de carpetas y el Server, como lo arma la
-    interfaz."""
+def desk_stage(screen, devices=None, state="online", sections=None):
+    """El escritorio con la torre, el panel de carpetas y el Server, como lo arma la interfaz, con datos de ejemplo."""
+    import datetime
+
     from kyora.ui.desk_scene import DeskScene
     from kyora.ui.files_panel import FilesPanel
     from kyora.ui.server_view import ServerView
 
     devices = devices if devices is not None else [{"device": "movil", "online": True, "age_seconds": 12,
                                                      "info": {"battery": 71}}]
+    kept = dict(sections or {})
 
     def core(action, **payload):
         if action == "chat.devices":
             return {"ok": True, "data": devices}
         if action == "files.roots":
             return {"ok": True, "data": {"roots": FOLDERS, "expanded": ["C:/Users/yo/Documents"]}}
+        if action == "config.sections":
+            return {"ok": True, "data": kept}
+        if action == "config.set_section":
+            kept[payload["key"]] = payload["on"]
+            return {"ok": True, "data": kept}
+        if action == "notes.list":
+            return {"ok": True, "data": [{"id": n} for n in range(7)]}
         return call(action, **payload)
 
     desk = desktop(screen)
-    scene = DeskScene(THEMED, desk, core, run=lambda job: job())
     files = FilesPanel(THEMED, desk, lambda: core("files.roots")["data"], folder_children, nothing)
     view = ServerView(THEMED, desk, core, shown=False)
     view._run = lambda job: job()
-    scene.panels = {"files": files, "server": view}
+    scene = DeskScene(THEMED, desk, core, files=files, server=view, run=lambda job: job(), clock=lambda: 1.35)
     desk.attach_server(view)
     desk.attach_layer(files)
     desk.attach_layer(scene)
-    scene.state = state
-    scene.yaw = 24.0
+    scene.now = 1.35
+    scene.load_state()
+    scene.set_fact("state", state)
+    scene.set_fact("now", datetime.datetime(2026, 11, 30, 18, 42))
+    scene.set_fact("devices", dict(DEVICES))
+    scene.set_fact("weather", dict(WEATHER))
+    scene.set_fact("wifi", WIFI.get("ssid", "Casa"))
+    scene.set_fact("playing", SONGS[4]["title"])
+    scene.set_fact("notes", 7)
+    scene.set_fact("roots", len(FOLDERS))
+    scene.set_fact("claude_projects", 3)
     scene.set_presence(core("chat.devices"))
     return desk, scene, files, view
+
+
+def settle_scene(scene):
+    """Termina el viaje de abrir o cerrar un nivel sin esperar a la animación."""
+    scene._fly.stop()
+    scene._swap.stop()
+    scene._set_progress(0.0 if scene._closing else (1.0 if scene.level >= 0 else 0.0))
+    scene._flown()
+    scene._set_swap(1.0)
+    settle(100)
 
 
 FOLDERS = [
@@ -247,32 +279,49 @@ def folder_children(path):
     return []
 
 
+def levels_wanted():
+    return [ARGS.level] if ARGS.level >= 0 else [0, 1, 2, 3]
+
+
 def desktop_screen(screen):
-    desk, scene, _files, _view = desk_models(screen)
+    """El escritorio: la torre sola y, con el cursor encima, cada nivel encendido con su rótulo."""
+    desk, scene, _files, _view = desk_stage(screen)
     settle(100)
     save(desk, "escritorio")
-    scene.hover = "pc"
-    save(desk, "escritorio_pc")
-    seen = [{"device": "movil", "online": False, "age_seconds": 47 * 60, "info": {}}]
-    empty, scene, _files, _view = desk_models(screen, seen, state="offline")
-    empty.on_devices({})
-    empty.on_weather({"error": "Sin conexión"})
-    scene.hover = "server"
-    save(empty, "escritorio_sin_datos")
+    for level in levels_wanted():
+        scene.hover_level = level
+        scene.update()
+        save(desk, f"escritorio_nivel_{level}")
+    scene.hover_level = -1
+
+
+def levels(screen):
+    """Cada nivel abierto con cada una de sus tarjetas (la pantalla dividida), más el viaje a medio camino."""
+    from kyora.ui import desk_levels_data as data
+
+    desk, scene, _files, _view = desk_stage(screen)
+    for level in levels_wanted():
+        scene.open_level(level)
+        scene._fly.stop()
+        scene._set_progress(0.6)
+        save(desk, f"nivel_{level}_viaje")
+        settle_scene(scene)
+        for card in data.CARDS[level]:
+            scene.select_card(data.card_index(level, card.key))
+            settle(100)
+            save(desk, f"nivel_{level}_{card.key}")
+    scene.set_section("music", False)
+    scene.open_level(0, "music")
+    settle_scene(scene)
+    save(desk, "nivel_0_musica_apagada")
 
 
 def folders(screen):
-    """El panel de carpetas: entrando (a medio trazar) y ya quieto, con Documentos desplegado."""
-    desk, scene, files, _view = desk_models(screen)
-    scene.open("files")
-    files.trace._tween.stop()
-    files.trace.drawn = 0.4
-    files._drawn(0.4)
-    scene._fade.stop()
-    scene._set_tree_opacity(0.5)
-    save(desk, "carpetas_entrando")
+    """El nivel de almacenamiento con la tarjeta de carpetas (el árbol de tus carpetas en el detalle)."""
+    desk, scene, files, _view = desk_stage(screen)
+    scene.open_level(2, "folders")
+    settle_scene(scene)
     files.trace.settle()
-    scene._set_tree_opacity(0.0)
     files.tree.move(3)
     save(desk, "carpetas")
 
@@ -377,35 +426,26 @@ def search(screen):
 
 
 def server(screen):
-    """El Server: saliendo del servidor pequeño, desplegado, con una categoría (la lista) y con un archivo."""
+    """El Server en el detalle del nivel de almacenamiento: sin elegir archivo, con la lista y con un archivo elegido."""
     photo = sample_photo()
     for item in MESSAGES:
         if item["id"] == "m6":
             item["attachments"][0].update(local_path=photo, kept=1)
-    desk, scene, _files, view = desk_models(screen)
-    scene.open("server")
-    view._unfolding.stop()
-    view.trace._tween.stop()
-    view.trace.drawn = 0.45
-    view._set_unfold(0.5)
-    scene._fade.stop()
-    scene._set_tree_opacity(0.4)
-    save(desk, "server_abriendo")
+    desk, scene, _files, view = desk_stage(screen)
+    scene.open_level(2, "images")
+    settle_scene(scene)
     view.trace.settle()
-    view._set_unfold(1.0)
-    scene._set_tree_opacity(0.0)
+    view.refresh_data()
 
     def shot(name):
         settle(100)
         save(desk, name)
 
-    shot("server")
-    view.choose_category("images")
-    view.model.hover = "video"
     shot("server_lista")
-    view.model.hover = ""
     view.choose("a6")
     shot("server_contenido")
+    scene.select_card(3)
+    shot("server_documentos")
 
 
 def switcher(screen):
@@ -442,7 +482,7 @@ def wallpapers(screen):
     mode.strip.stop()
 
 
-SURFACES = {"escritorio": desktop_screen, "carpetas": folders, "ventanas": popups,
+SURFACES = {"escritorio": desktop_screen, "niveles": levels, "carpetas": folders, "ventanas": popups,
             "buscador": search, "server": server,
             "selector": switcher, "apagar": power, "fondos": wallpapers}
 

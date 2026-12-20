@@ -1,6 +1,10 @@
-/// La sección Control: el teclado curvo que maneja la PC por la Wi-Fi. A la izquierda el abanico de comandos (ventanas, apps, volumen,
-/// brillo, Ctrl/Alt/Esc/Tab/Supr y lo que se hace con una ventana); a la derecha las filas de caracteres, que escriben en la PC al
-/// momento. En el hueco del abanico se ve si hay conexión y sobre qué ventana actúan las teclas de ventana.
+/// La consola de la **PC** (una de las pantallas del Control, ver `control_hub.dart`): maneja la PC por la Wi-Fi, con botones grandes y un
+/// dial (como las consolas de las referencias). Al abrirla se conecta sola a la PC (si está en línea) y ocupa casi toda la pantalla.
+///
+/// - Arriba, el riel de pestañas: **INICIO** (los 4 niveles del escritorio de Kyora, tus apps favoritas y lo básico de las ventanas),
+///   el **programa de delante** (sus botones: EDGE, CODE, NOTEPAD…), **APPS**, **VENTANAS** y **TECLAS**.
+/// - A la derecha, el **dial** (scroll de la PC; el centro lo cambia a volumen o brillo) y Esc, Tab y Enter.
+/// - Abajo, la barra «Escribir en la PC»: abre el teclado de Kyora y lo que se teclea se ve en la PC al instante.
 library;
 
 import 'package:flutter/material.dart';
@@ -10,219 +14,217 @@ import '../../theme.dart';
 import '../holo/holo.dart';
 import '../widgets/edge_motion.dart';
 import '../widgets/hack_text.dart';
-import 'arc_keyboard.dart';
-import 'arc_layout.dart';
+import 'console_pages.dart';
+import 'context_panel.dart';
+import 'control_buttons.dart';
 import 'control_panels.dart';
+import 'dial.dart';
+import 'type_bar.dart';
+import 'window_grid.dart';
 
-enum _Panel { windows, apps }
+enum _Tab { home, app, apps, windows, keys }
 
-enum _Shift { off, once, lock }
-
-class ControlSection extends StatefulWidget {
-  const ControlSection({super.key, required this.control});
+class PcConsole extends StatefulWidget {
+  const PcConsole({super.key, required this.control, this.onExit});
 
   final ControlController control;
 
-  /// Cuánto sube o baja el volumen y el brillo cada pulsación (y cada repetición al mantener).
-  static const volumeStep = 4, brightnessStep = 5;
+  /// Vuelve a la cuadrícula de dispositivos («‹ PC» del riel y «atrás» desde INICIO). Sin esto, «atrás» sale de la sección.
+  final VoidCallback? onExit;
 
   @override
-  State<ControlSection> createState() => _ControlSectionState();
+  State<PcConsole> createState() => _PcConsoleState();
 }
 
-class _ControlSectionState extends State<ControlSection> {
-  CharPage _page = CharPage.letters;
-  _Shift _shift = _Shift.off;
-  _Panel? _panel;
+class _PcConsoleState extends State<PcConsole> {
+  _Tab _tab = _Tab.home;
+
+  /// El nivel del escritorio abierto en INICIO (null: la cuadrícula de INICIO).
+  int? _level;
+
+  /// La ventana que se está acomodando en la cuadrícula (null = no hay cuadrícula).
+  PcWindow? _gridWindow;
+
+  final _typeBar = GlobalKey<ControlTypeBarState>();
+  DateTime? _launchedAt;
+  String _lastApp = '';
 
   ControlController get _c => widget.control;
 
   @override
   void initState() {
     super.initState();
+    _lastApp = _c.context.app;
+    _c.addListener(_onControl);
     _c.attach();
   }
 
   @override
   void dispose() {
+    _c.removeListener(_onControl);
     _c.detach();
     super.dispose();
   }
 
-  void _toggle(_Panel panel) {
-    setState(() => _panel = _panel == panel ? null : panel);
-    if (_panel == _Panel.windows) _c.refreshWindows();
-    if (_panel == _Panel.apps && !_c.appsLoaded) _c.loadApps();
+  /// Si se abrió una app desde el móvil y la PC ya la tiene delante, se pasa a su pestaña: ahí están sus botones.
+  void _onControl() {
+    final app = _c.context.app;
+    final recent = _launchedAt != null && DateTime.now().difference(_launchedAt!) < const Duration(seconds: 8);
+    if (app != _lastApp && app.isNotEmpty && recent && mounted && _tab != _Tab.app) {
+      _launchedAt = null;
+      setState(() {
+        _tab = _Tab.app;
+        _gridWindow = null;
+      });
+    }
+    _lastApp = app;
   }
 
-  void _onKey(ArcKey k, {bool alternate = false}) {
-    final c = _c;
-    switch (k.action) {
-      case ArcAction.char:
-        var text = alternate ? (arcAlternates[k.value] ?? k.value) : k.value;
-        if (_shift != _Shift.off) text = text.toUpperCase();
-        c.type(text);
-        if (_shift == _Shift.once) setState(() => _shift = _Shift.off);
-      case ArcAction.space:
-        c.type(' ');
-      case ArcAction.backspace:
-        c.key('backspace');
-      case ArcAction.enter:
-        c.key('enter');
-      case ArcAction.left:
-        c.key('left');
-      case ArcAction.right:
-        c.key('right');
-      case ArcAction.up:
-        c.key('up');
-      case ArcAction.down:
-        c.key('down');
-      case ArcAction.esc:
-        c.key('esc');
-      case ArcAction.tab:
-        c.key('tab');
-      case ArcAction.delete:
-        c.key('delete');
-      case ArcAction.shift:
-        setState(() => _shift = _Shift.values[(_shift.index + 1) % _Shift.values.length]);
-      case ArcAction.page:
-        setState(() {
-          _page = _page == CharPage.letters ? CharPage.symbols : CharPage.letters;
-          _shift = _Shift.off;
-        });
-      case ArcAction.ctrl:
-        c.toggleMod(ControlMod.ctrl);
-      case ArcAction.alt:
-        c.toggleMod(ControlMod.alt);
-      case ArcAction.windows:
-        _toggle(_Panel.windows);
-      case ArcAction.apps:
-        _toggle(_Panel.apps);
-      case ArcAction.volumeDown:
-        c.changeVolume(-ControlSection.volumeStep);
-      case ArcAction.volumeUp:
-        c.changeVolume(ControlSection.volumeStep);
-      case ArcAction.mute:
-        c.toggleMute();
-      case ArcAction.brightnessDown:
-        c.changeBrightness(-ControlSection.brightnessStep);
-      case ArcAction.brightnessUp:
-        c.changeBrightness(ControlSection.brightnessStep);
-      case ArcAction.focus:
-        c.focusTarget();
-      case ArcAction.minimize:
-        c.minimizeTarget();
-      case ArcAction.maximize:
-        c.placeTarget('max');
-      case ArcAction.placeLeft:
-        c.placeTarget('left');
-      case ArcAction.placeRight:
-        c.placeTarget('right');
-      case ArcAction.close:
-        c.closeTarget();
-      case ArcAction.deskPrev:
-        c.moveTarget(-1);
-      case ArcAction.deskNew:
-        c.moveTarget(null);
-      case ArcAction.deskNext:
-        c.moveTarget(1);
+  void _launched() => _launchedAt = DateTime.now();
+
+  void _go(_Tab tab) {
+    setState(() {
+      _tab = tab;
+      _gridWindow = null;
+    });
+    if (tab == _Tab.windows) _c.refreshWindows();
+    if (tab == _Tab.apps && !_c.appsLoaded) _c.loadApps();
+  }
+
+  void _openLevel(int level) {
+    setState(() => _level = level);
+    _c.openLevel(level, _c.levels.level(level)?.cards.firstOrNull?.key);
+  }
+
+  void _closeLevel() {
+    setState(() => _level = null);
+    _c.closeLevel();
+  }
+
+  bool get _canLeave => _gridWindow == null && _level == null && _tab == _Tab.home;
+
+  void _back() {
+    if (_gridWindow != null) {
+      setState(() => _gridWindow = null);
+    } else if (_level != null) {
+      _closeLevel();
+    } else if (_tab != _Tab.home) {
+      _go(_Tab.home);
     }
   }
-
-  static const _windowKeys = {
-    'cmd-focus',
-    'cmd-min',
-    'cmd-max',
-    'cmd-close',
-    'cmd-place-left',
-    'cmd-place-right',
-    'cmd-desk-prev',
-    'cmd-desk-new',
-    'cmd-desk-next',
-  };
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: _c,
       builder: (context, _) => PopScope(
-        // «atrás» primero cierra la lista abierta; sin lista, vuelve al inicio
-        canPop: _panel == null,
+        // «atrás» primero cierra la cuadrícula, luego el nivel y luego vuelve a INICIO; ahí, a los dispositivos (o, sin ellos, sale)
+        canPop: _canLeave && widget.onExit == null,
         onPopInvokedWithResult: (didPop, _) {
-          if (!didPop && _panel != null) setState(() => _panel = null);
+          if (didPop) return;
+          if (_canLeave) {
+            widget.onExit?.call();
+          } else {
+            _back();
+          }
         },
         child: Padding(padding: const EdgeInsets.fromLTRB(10, 4, 10, 2), child: LayoutBuilder(builder: _body)),
       ),
     );
   }
 
+  Widget _page() {
+    final c = _c;
+    final grid = _gridWindow;
+    switch (_tab) {
+      case _Tab.home:
+        final level = _level;
+        if (level != null) return ControlLevelPage(key: ValueKey('level-page-$level'), control: c, level: level, onBack: _closeLevel);
+        return ControlHomePage(control: c, onLevel: _openLevel, onApps: () => _go(_Tab.apps), onLaunched: _launched);
+      case _Tab.app:
+        return ControlAppPage(control: c, onAsk: () => _typeBar.currentState?.expectKeyboard(), onType: () => _typeBar.currentState?.focus());
+      case _Tab.apps:
+        return ControlAppsPanel(control: c, onLaunched: _launched);
+      case _Tab.windows:
+        if (grid != null) return WindowGrid(key: ValueKey('grid-${grid.hwnd}'), control: c, window: grid, onClose: () => setState(() => _gridWindow = null));
+        return ControlWindowsPanel(control: c, onGrid: (w) => setState(() => _gridWindow = w));
+      case _Tab.keys:
+        return ControlKeysPanel(control: c);
+    }
+  }
+
   Widget _body(BuildContext context, BoxConstraints box) {
     final c = _c;
     final colors = context.colors;
-    final size = box.biggest;
-    final fit = ArcFit(size);
-    final layout = ArcLayout.of(_page);
     final online = c.online;
-    final target = c.target;
-    final panelRect = fit.rectToLocal(layout.panel);
-    // el hueco del abanico: lo que se ve de él dentro del lienzo
-    const hub = ArcLayout.fanCenter;
-    final hubRect = fit.rectToLocal(Rect.fromLTRB(hub.dx - 66, hub.dy - 70, hub.dx + 66, ArcLayout.design.height - 4));
+    final ctx = c.context;
+    // si el programa de delante se fue (o no hay), la pestaña de programa se esconde y se vuelve a INICIO
+    final appTab = online && ctx.app.isNotEmpty;
+    final tab = (_tab == _Tab.app && !appTab) ? _Tab.home : _tab;
+    final dialWidth = (box.maxWidth * 0.27).clamp(150.0, 230.0);
+    final level = switch (c.dialMode) {
+      DialMode.volume => c.volume,
+      DialMode.brightness => c.brightness,
+      DialMode.scroll => null,
+    };
+    final page = tab == _tab ? _page() : ControlHomePage(control: c, onLevel: _openLevel, onApps: () => _go(_Tab.apps), onLaunched: _launched);
     return Stack(
       children: [
-        Positioned.fill(
-          child: HoloMaterialize(
-            child: ArcKeyboard(
-              key: const Key('control-keyboard'),
-              layout: layout,
-              onKey: _onKey,
-              enabled: online,
-              showChars: _panel == null,
-              uppercase: _shift != _Shift.off && _page == CharPage.letters,
-              volume: c.volume,
-              brightness: c.brightness,
-              active: {
-                if (c.mods.contains(ControlMod.ctrl)) 'cmd-ctrl',
-                if (c.mods.contains(ControlMod.alt)) 'cmd-alt',
-                if (_shift != _Shift.off) 'key-shift',
-                if (c.muted) 'cmd-mute',
-                if (_panel == _Panel.windows) 'cmd-windows',
-                if (_panel == _Panel.apps) 'cmd-apps',
-              },
-              disabled: {
-                if (target == null) ..._windowKeys,
-                if (c.brightness == null) ...{'cmd-bright-down', 'cmd-bright-up'},
-              },
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  EdgeSlot(child: _Rail(control: c, tab: tab, appLabel: appTab ? ctx.name : null, onTab: _go, onExit: widget.onExit)),
+                  const SizedBox(height: 6),
+                  Expanded(
+                    child: !online
+                        ? Padding(padding: const EdgeInsets.all(10), child: _Offline(control: c))
+                        : EdgeSlot(child: KeyedSubtree(key: ValueKey('page-$tab-$_level-${_gridWindow?.hwnd}'), child: page)),
+                  ),
+                  const SizedBox(height: 6),
+                  EdgeSlot(child: ControlTypeBar(key: _typeBar, control: c)),
+                ],
+              ),
             ),
-          ),
-        ),
-        Positioned.fromRect(
-          rect: hubRect,
-          child: IgnorePointer(child: _Hub(control: c, target: target)),
-        ),
-        if (!online)
-          Positioned.fromRect(rect: panelRect.deflate(16), child: _Offline(control: c))
-        else if (_panel != null)
-          Positioned.fromRect(
-            rect: panelRect,
-            child: EdgeSlot(
-              child: switch (_panel!) {
-                _Panel.windows => ControlWindowsPanel(control: c),
-                _Panel.apps => ControlAppsPanel(control: c),
-              },
+            const SizedBox(width: 10),
+            SizedBox(
+              width: dialWidth,
+              child: HoloMaterialize(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: ControlDial(mode: c.dialMode, enabled: online, level: level, caption: ctx.app, onTurn: c.turnDial, onCycle: c.cycleDial),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        for (final (id, label, key) in [('esc', 'ESC', 'esc'), ('tab', 'TAB', 'tab'), ('enter', 'ENTER', 'enter')]) ...[
+                          Expanded(child: ControlButton(key: Key('dial-$id'), label: label, enabled: online, onTap: () => c.key(key))),
+                          if (id != 'enter') const SizedBox(width: 6),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
+              ),
             ),
-          ),
+          ],
+        ),
         if (c.notice != null)
           Positioned(
-            left: panelRect.left,
-            right: size.width - panelRect.right,
-            bottom: 0,
+            left: 0,
+            right: dialWidth + 10,
+            bottom: 50,
             child: Center(
               child: Container(
                 key: const Key('control-notice'),
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                 decoration: BoxDecoration(
-                  color: colors.background.withValues(alpha: 0.9),
+                  color: colors.background.withValues(alpha: 0.92),
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(color: colors.accent.withValues(alpha: 0.6)),
                 ),
@@ -235,12 +237,19 @@ class _ControlSectionState extends State<ControlSection> {
   }
 }
 
-/// El centro del abanico: el estado de la conexión y la ventana sobre la que actúan las teclas de ventana.
-class _Hub extends StatelessWidget {
-  const _Hub({required this.control, required this.target});
+/// El riel de pestañas de arriba y, a la derecha, cómo va la conexión (y sobre qué ventana actúan los botones de ventana).
+class _Rail extends StatelessWidget {
+  const _Rail({required this.control, required this.tab, required this.appLabel, required this.onTab, this.onExit});
 
   final ControlController control;
-  final PcWindow? target;
+  final _Tab tab;
+
+  /// El nombre del programa de delante (null: no hay pestaña de programa).
+  final String? appLabel;
+  final void Function(_Tab) onTab;
+
+  /// «‹ PC»: vuelve a los dispositivos.
+  final VoidCallback? onExit;
 
   @override
   Widget build(BuildContext context) {
@@ -252,21 +261,48 @@ class _Hub extends StatelessWidget {
       ControlStatus.unreachable => ('SIN CONEXIÓN', c.warn),
       ControlStatus.refused => ('CLAVE RECHAZADA', c.warn),
     };
-    final detail = !control.online ? '' : (target == null ? 'sin ventana elegida' : target!.label);
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.end,
-      children: [
-        HackText(status, textKey: const Key('control-status'), style: Holo.label(size: 9, color: color, glow: false, spacing: 1.6)),
-        const SizedBox(height: 3),
-        Text(
-          detail,
-          key: const Key('control-target'),
-          maxLines: 2,
-          textAlign: TextAlign.center,
-          overflow: TextOverflow.ellipsis,
-          style: Holo.text(size: 9.5, color: c.dim, height: 1.15),
+    Widget tabButton(_Tab t, String label, String id) {
+      final on = t == tab;
+      return Padding(
+        padding: const EdgeInsets.only(right: 4),
+        child: GestureDetector(
+          key: Key('tab-$id'),
+          behavior: HitTestBehavior.opaque,
+          onTap: () => onTab(t),
+          child: Container(
+            constraints: const BoxConstraints(maxWidth: 120),
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(8),
+              color: c.accent.withValues(alpha: on ? 0.22 : 0.05),
+              border: Border.all(color: c.accent.withValues(alpha: on ? 0.95 : 0.35)),
+            ),
+            child: Text(label.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: Holo.label(size: 9.5, color: on ? c.ink : c.dim, glow: false, spacing: 1.3)),
+          ),
         ),
-      ],
+      );
+    }
+
+    return SizedBox(
+      height: 34,
+      child: Row(
+        children: [
+          if (onExit != null)
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: ControlButton(key: const Key('pc-exit'), label: '‹ PC', onTap: onExit!),
+            ),
+          tabButton(_Tab.home, 'Inicio', 'home'),
+          if (appLabel != null) tabButton(_Tab.app, appLabel!, 'app'),
+          tabButton(_Tab.apps, 'Apps', 'apps'),
+          tabButton(_Tab.windows, 'Ventanas', 'windows'),
+          tabButton(_Tab.keys, 'Teclas', 'keys'),
+          const Spacer(),
+          Container(width: 7, height: 7, decoration: BoxDecoration(shape: BoxShape.circle, color: color)),
+          const SizedBox(width: 5),
+          HackText(status, textKey: const Key('control-status'), style: Holo.label(size: 8.5, color: color, glow: false, spacing: 1.4)),
+        ],
+      ),
     );
   }
 }

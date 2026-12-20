@@ -322,6 +322,30 @@ class WindowManager:
                 self.sys.place(hwnd, rect)
             self.notify()
 
+    def work_rect(self):
+        """El área de trabajo (izquierda, arriba, derecha, abajo) en píxeles físicos: donde caen las cuadrículas."""
+        with self.lock:
+            a = self._area()
+            return a.left, a.top, a.right, a.bottom
+
+    def place_rect(self, hwnd, x, y, w, h):
+        """Coloca una ventana en un rectángulo dado en fracciones (0 a 1) del área de trabajo: la cuadrícula del Control del
+        móvil (`x`, `y` la esquina de arriba a la izquierda; `w`, `h` el ancho y el alto)."""
+        x, y, w, h = (float(v) for v in (x, y, w, h))
+        if not (0.0 <= x < 1.0 and 0.0 <= y < 1.0 and 0.0 < w <= 1.0 and 0.0 < h <= 1.0 and x + w <= 1.0001
+                and y + h <= 1.0001):
+            raise ActionError("bad_place", "Ese sitio no cabe en la pantalla")
+        with self.lock:
+            self._desktop_of(hwnd)
+            area = self._area()
+            left, top = area.left + round(area.width * x), area.top + round(area.height * y)
+            right = area.left + round(area.width * min(x + w, 1.0))
+            bottom = area.top + round(area.height * min(y + h, 1.0))
+            if self.sys.is_maximized(hwnd) or self.sys.is_minimized(hwnd):
+                self.sys.restore(hwnd)
+            self.sys.place(hwnd, Rect(left, top, max(right, left + 1), max(bottom, top + 1)))
+            self.notify()
+
     def desktop_windows(self, timeout=0.5):
         """Las ventanas de cada escritorio para el Control del móvil (visibles, minimizadas y las de los demás
         escritorios). None si el gestor está ocupado más de `timeout` segundos."""

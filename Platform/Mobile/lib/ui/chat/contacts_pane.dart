@@ -306,3 +306,20 @@ class _ContactRow extends StatelessWidget {
     );
   }
 }
+
+/// **Contactos**: la agenda del teléfono como sección propia (antes era una pestaña del Chat).
+class ContactsSection extends StatelessWidget {
+  const ContactsSection({super.key, required this.controller});
+
+  final ContactsController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final sideWidth = (MediaQuery.sizeOf(context).width * 0.25).clamp(170.0, 230.0);
+    return Padding(
+      key: const Key('contacts-section'),
+      padding: const EdgeInsets.fromLTRB(14, 2, 14, 6),
+      child: ContactsPane(controller: controller, sideWidth: sideWidth),
+    );
+  }
+}

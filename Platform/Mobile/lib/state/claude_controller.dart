@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/chat_backend.dart';
+import '../data/data_usage.dart';
 import '../data/local_notifier.dart';
 import '../models/message.dart';
 
@@ -122,8 +123,9 @@ class AndroidListenService implements ListenService {
 /// Los avisos de Claude Code: los carga, escucha Realtime mientras haya sesión (vive toda la sesión, no solo con la pantalla abierta) y
 /// lanza una notificación por cada aviso nuevo. Lo que ya estaba al entrar por primera vez no se notifica.
 class ClaudeController extends ChangeNotifier {
-  ClaudeController(this._backend, this._store, {LocalNotifier? notifier, ListenService? keepAlive, Duration settle = const Duration(milliseconds: 300)})
-      : _notifier = notifier, // ignore: prefer_initializing_formals
+  ClaudeController(this._backend, this._store, {LocalNotifier? notifier, ListenService? keepAlive, Duration settle = const Duration(milliseconds: 300), DataGate gate = DataGate.open})
+      : _gate = gate, // ignore: prefer_initializing_formals
+        _notifier = notifier, // ignore: prefer_initializing_formals
         _keepAlive = keepAlive, // ignore: prefer_initializing_formals
         _settle = settle; // ignore: prefer_initializing_formals
 
@@ -136,6 +138,7 @@ class ClaudeController extends ChangeNotifier {
   /// Como mucho tantas notificaciones de golpe (tras mucho rato sin conexión no se llena la pantalla).
   static const maxBurst = 3;
 
+  final DataGate _gate;
   final ChatBackend _backend;
   final ClaudeStore _store;
   final LocalNotifier? _notifier;
@@ -165,6 +168,12 @@ class ClaudeController extends ChangeNotifier {
       _started = true;
       listening = await _store.listening();
       if (listening) unawaited(_keepAlive?.start());
+    }
+    if (!_gate.allows(DataUse.claude)) {
+      error = DataGate.pausedText;
+      loading = false;
+      _tell();
+      return;
     }
     loading = true;
     error = null;
@@ -221,6 +230,7 @@ class ClaudeController extends ChangeNotifier {
   Future<void> catchUp() async {
     final conversation = _conversation;
     if (conversation == null || _disposed) return;
+    if (!_gate.allows(DataUse.claude)) return;
     try {
       final rows = await _backend.listMessages(conversation, after: _last, limit: pageSize);
       await _announce(_merge(rows));

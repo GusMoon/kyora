@@ -1,13 +1,18 @@
 import 'package:flutter/foundation.dart';
 
 import '../data/chat_backend.dart';
+import '../data/data_usage.dart';
 import '../data/cloud_files.dart';
 
 /// Los archivos que hay en el servidor (ver [CloudBackend]): se leen, se filtran por tipo, se abren y se borran de verdad.
 class CloudController extends ChangeNotifier {
-  CloudController(this._backend);
+  CloudController(this._backend, {DataGate gate = DataGate.open}) : _gate = gate; // ignore: prefer_initializing_formals
 
   final CloudBackend _backend;
+  final DataGate _gate;
+
+  /// ¿Los datos móviles tienen en pausa el servidor?
+  bool get paused => !_gate.allows(DataUse.server);
 
   List<CloudFile> files = const [];
   bool loading = false;
@@ -30,6 +35,11 @@ class CloudController extends ChangeNotifier {
   /// Vuelve a leer el servidor.
   Future<void> load() async {
     if (loading || _disposed) return;
+    if (paused) {
+      error = DataGate.pausedText;
+      _tell();
+      return;
+    }
     loading = true;
     _tell();
     try {
@@ -46,6 +56,7 @@ class CloudController extends ChangeNotifier {
 
   /// Una dirección temporal para abrir el archivo (o bajarlo con su nombre). `null` si no se pudo.
   Future<String?> url(CloudFile file, {bool download = false}) async {
+    if (paused) return null;
     try {
       return await _backend.cloudUrl(file.path, download: download ? file.name : null);
     } on ChatException {
@@ -55,6 +66,7 @@ class CloudController extends ChangeNotifier {
 
   /// La dirección de la miniatura (o del archivo, si es una foto sin miniatura). `null` si no se pudo.
   Future<String?> thumbUrl(CloudFile file) async {
+    if (paused) return null;
     try {
       return await _backend.cloudUrl(file.thumbPath ?? file.path);
     } on ChatException {
@@ -68,6 +80,7 @@ class CloudController extends ChangeNotifier {
 
   /// Como [upload], pero además dice el id del archivo subido en la Nube (el de [CloudFile.id]).
   Future<({String? error, String? id})> uploadFile({required String name, required String mime, required Uint8List bytes}) async {
+    if (paused) return (error: DataGate.pausedText, id: null);
     final String id;
     try {
       id = await _backend.uploadCloudFile(name, mime, bytes);
@@ -90,6 +103,7 @@ class CloudController extends ChangeNotifier {
 
   /// Borra el archivo del servidor. Devuelve el texto del error si no se pudo, o `null` si salió bien.
   Future<String?> delete(CloudFile file) async {
+    if (paused) return DataGate.pausedText;
     try {
       await _backend.deleteCloudFile(file);
     } on ChatException catch (e) {

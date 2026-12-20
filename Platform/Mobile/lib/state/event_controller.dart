@@ -7,7 +7,7 @@ const _unchanged = Object();
 
 /// Los eventos del calendario: se guardan en el teléfono y se sincronizan con Supabase (ver [RowController]).
 class EventController extends RowController<CalendarEvent> {
-  EventController(super.store, super.backend, {super.now, super.retry, String Function()? newId}) : _newId = newId ?? (() => const Uuid().v4());
+  EventController(super.store, super.backend, {super.now, super.retry, super.gate, String Function()? newId}) : _newId = newId ?? (() => const Uuid().v4());
 
   final String Function() _newId;
 

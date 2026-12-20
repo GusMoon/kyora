@@ -7,7 +7,8 @@
 - Al conectarse, la PC manda un reto (`hello {nonce}`) y el móvil contesta `auth {mac}` con HMAC-SHA256(clave, reto):
   la clave nunca viaja por la red. Lo que se escribe sí va sin cifrar dentro de la red local.
 - Un solo móvil a la vez: uno nuevo desplaza al anterior.
-- Mientras hay un móvil conectado, cada segundo se mira si cambiaron las ventanas o el volumen y se le mandan.
+- Mientras hay un móvil conectado, cada poco se mira si cambiaron las ventanas, el volumen o lo que hay en la ventana de
+  delante (el contexto) y se le mandan.
 """
 import hashlib
 import hmac
@@ -23,7 +24,7 @@ log = logging.getLogger("kyora.control")
 
 DEFAULT_PORT = 47821
 AUTH_TIMEOUT = 5.0
-PUSH_EVERY = 1.0
+PUSH_EVERY = 0.7
 VERSION = 1
 KEY_FILE = "control.key"
 
@@ -79,6 +80,8 @@ class ControlServer:
 
     def start(self):
         from websockets.sync.server import serve
+
+        self._stop.clear()  # (se puede volver a encender tras `stop`)
 
         try:
             self._server = serve(self._handle, self.host, self.port, compression=None, max_size=65536,
@@ -166,7 +169,7 @@ class ControlServer:
             log.debug("Control: no se pudo enviar", exc_info=True)
 
     def _remember(self, reply):
-        if reply.get("t") in ("windows", "state"):
+        if reply.get("t") in ("windows", "state", "context"):
             self._sent[reply["t"]] = reply
 
     # ---------- lo que cambia en la PC ----------
@@ -175,7 +178,7 @@ class ControlServer:
         client = self._client
         if client is None:
             return
-        for build in (protocol.state_of, protocol.windows_of):
+        for build in (protocol.state_of, protocol.windows_of, protocol.context_of):
             try:
                 reply = build(self.source)
             except Exception:

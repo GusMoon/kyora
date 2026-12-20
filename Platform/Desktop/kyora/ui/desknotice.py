@@ -83,7 +83,7 @@ class DesktopNotice(QWidget):
         g = self.map.geometry
         width = max(256, self.count * (CHIP + GAP) + 2 * 24)
         height = t.card_head + CHIP + 32
-        y = max(g.height() - t.band_height - t.desk_gap - height, 0)  # justo encima de la banda de abajo
+        y = max(g.height() - t.band_height - t.desk_gap - height, 0)  # abajo, con su margen
         self.setGeometry(QRect(g.x() + g.width() // 2 - width // 2, g.y() + y, width, height))
 
     def _set_at(self, value):

@@ -1,12 +1,12 @@
 """El escritorio de Kyora (ver Docs/DISEÑO.md): está siempre puesto, detrás de las ventanas, en lugar del escritorio de
 Windows. Ctrl+Shift+H lo trae al frente y Esc lo devuelve atrás.
 
-El fondo es el HUD propio (hud_backdrop.py: azul marino con el holograma, quieto) o, con la opción
-`desk.style = "wallpaper"`, el fondo de pantalla con un velo ligero. Encima van (desk_info.py) la hora en grande con la
-fecha debajo, arriba a la izquierda, y abajo, sobre el fondo oscurecido, la ubicación, el clima, la CPU, la RAM y el
-almacenamiento. Las capas del escritorio (los modelos del árbol, la PC y el servidor: desk_scene.py; el panel de
-carpetas y el Server) viven aquí mismo, como parte del fondo: nunca quedan por encima de las ventanas. Un clic en un
-sitio vacío cierra lo emergente y lo elegido en el panel abierto (o el panel).
+El fondo es el HUD propio (hud_backdrop.py: casi negro con un leve brillo azul detrás del modelo, sin marco y quieto) o, con la
+opción `desk.style = "wallpaper"`, el fondo de pantalla con un velo ligero. Las capas del escritorio (el edificio y su
+panel de la derecha: desk_scene.py; el panel de carpetas y el Server) ocupan toda la pantalla, y las ventanitas de los
+lados (la hora, el clima y la energía de la izquierda: desk_side.py; la música y el sistema de la derecha: desk_music.py
+y desk_pc.py) van siempre encima de ellas. Todo vive aquí mismo, como parte del fondo: nunca queda por encima de las
+ventanas. Un clic en un sitio vacío cierra lo emergente y lo elegido en el panel abierto (o el panel).
 """
 import datetime
 
@@ -16,8 +16,7 @@ from PySide6.QtWidgets import QApplication, QWidget
 
 from kyora.system import wallpaper
 from kyora.system.win32 import force_foreground
-from kyora.ui import desk_info
-from kyora.ui.hud_backdrop import paint_hud_backdrop
+from kyora.ui.hud_backdrop import hud_backdrop_image
 from kyora.ui.wallpaper_bg import WallpaperBg
 from kyora.ui.win import desktop_lost, hwnd_of, to_desktop, to_front
 
@@ -30,6 +29,7 @@ WALL_EVERY = 5  # cada cuántos tics se mira si el fondo de pantalla cambió por
 
 class HudScreen(QWidget):
     empty_clicked = Signal()  # clic en un sitio vacío del escritorio: lo emergente se cierra
+    minute_changed = Signal()  # cambió el minuto: la hora se repinta
 
     def __init__(self, theme, screen_map, invoke, guard=None, wallpaper_path=None, clock=datetime.datetime.now):
         """`invoke(acción, **datos)` pide cosas al núcleo; `guard()` esconde la barra de Windows si el cursor la hace
@@ -45,15 +45,14 @@ class HudScreen(QWidget):
         self._clock = clock
         self.front = False  # traído delante de las ventanas (Ctrl+Shift+H)
         self.setGeometry(screen_map.geometry)
-        self.devices = {}
-        self.weather = None
         self._minute = None  # el minuto pintado (la hora se repinta solo al cambiar)
         self._bg = None  # el fondo ya pintado: (clave, pixmap)
         self._wall = WallpaperBg(screen_map)
         self._wall_seen = None
         self._ticks = 0
         self.server = None  # el Server, si está puesto (ver attach_server)
-        self.layers = []  # las capas del escritorio (la escena, las carpetas, el Server): todo menos la banda
+        self.layers = []  # las capas del escritorio (la escena, las carpetas, el Server): toda la pantalla
+        self.sides = []  # las ventanitas de los lados (la hora y la energía, la música y el sistema): encima de las capas
         self._tick = QTimer(self)
         self._tick.setInterval(TICK_MS)
         self._tick.timeout.connect(self._clock_tick)
@@ -64,42 +63,41 @@ class HudScreen(QWidget):
     # ---------- el Server, parte del fondo ----------
 
     def attach_server(self, server):
-        """El Server pasa a ser parte del escritorio: ocupa todo menos la banda de abajo."""
+        """El Server pasa a ser parte del escritorio: ocupa toda la pantalla."""
         self.server = server
         self.attach_layer(server)
 
     def attach_layer(self, layer):
-        """Una capa más del escritorio (la escena, el panel de carpetas o el Server): ocupa todo menos la banda de abajo
-        y se repinta el fondo cuando aparece o se va. Las teclas van a las capas en el orden en que se ponen."""
+        """Una capa más del escritorio (la escena, el panel de carpetas o el Server): ocupa toda la pantalla y se
+        repinta el fondo cuando aparece o se va. Las teclas van a las capas en el orden en que se ponen."""
         if layer not in self.layers:
             self.layers.append(layer)
         self._place_server()
         layer.shown_changed.connect(lambda _: self.update())
 
+    def attach_side(self, side):
+        """Una ventanita de un lado (la columna de la izquierda, la música o el sistema): se coloca sola
+        (`side.place(ancho, alto)`) y queda siempre por encima de las capas, para que responda aunque el Server o
+        Archivos estén abiertos."""
+        if side not in self.sides:
+            self.sides.append(side)
+        self._place_server()
+
+    def raise_sides(self):
+        """Las ventanitas de los lados, otra vez encima (un panel que se abre se pone delante de todo)."""
+        for side in self.sides:
+            side.raise_()
+
     def _place_server(self):
         for layer in self.layers:
-            layer.setGeometry(0, 0, self.width(), max(self.height() - self.theme.band_height, 1))
+            layer.setGeometry(0, 0, self.width(), max(self.height(), 1))
+        for side in self.sides:
+            side.place(self.width(), self.height())
+        self.raise_sides()
 
     def resizeEvent(self, event):
         self._place_server()
         super().resizeEvent(event)
-
-    # ---------- datos del núcleo ----------
-
-    def on_devices(self, data):
-        self.devices = dict(data or {})
-        self._repaint_band()
-
-    def on_weather(self, data):
-        self.weather = data
-        self._repaint_band()
-
-    def band_columns(self):
-        return desk_info.columns(self.weather, self.devices, self.theme.warn_at)
-
-    def _repaint_band(self):
-        if self.isVisible():
-            self.update(desk_info.band_rect(self.width(), self.height(), self.theme).toAlignedRect())
 
     # ---------- tiempo ----------
 
@@ -114,7 +112,12 @@ class HudScreen(QWidget):
                 self.update()  # el fondo cambió desde Windows: se rehace
         now = self._clock()
         if (now.hour, now.minute, now.day) != self._minute:
-            self.update(desk_info.clock_rect(self.width(), self.height(), self.theme).toAlignedRect())
+            self._minute = (now.hour, now.minute, now.day)
+            self.minute_changed.emit()
+
+    def now(self):
+        """La hora de ahora (la pintan las ventanitas del escritorio)."""
+        return self._clock()
 
     def _watch_edge(self):
         g = self.map.geometry
@@ -198,8 +201,8 @@ class HudScreen(QWidget):
     # ---------- pintura ----------
 
     def _background(self):
-        """El fondo: el HUD propio (hud_backdrop.py) o el fondo de pantalla con su velo ligero, y la sombra de abajo; se
-        pinta una vez por fondo, tema y tamaño."""
+        """El fondo: el HUD propio (hud_backdrop.py) o el fondo de pantalla con su velo ligero; se pinta una vez por
+        fondo, tema y tamaño."""
         dpr = self.devicePixelRatioF()
         t = self.theme
         hud_style = t.desk_style == "hud"
@@ -208,14 +211,14 @@ class HudScreen(QWidget):
         key = (path, self.width(), self.height(), dpr, t)
         if self._bg is not None and self._bg[0] == key:
             return self._bg[1]
-        pix = QPixmap(round(self.width() * dpr), round(self.height() * dpr))
-        pix.setDevicePixelRatio(dpr)
-        pix.fill(QColor(t.frame))
-        full = QRectF(0, 0, self.width(), self.height())
-        p = QPainter(pix)
         if hud_style:
-            paint_hud_backdrop(p, self.width(), self.height(), t)
+            pix = QPixmap.fromImage(hud_backdrop_image(self.width(), self.height(), t, dpr))
         else:
+            pix = QPixmap(round(self.width() * dpr), round(self.height() * dpr))
+            pix.setDevicePixelRatio(dpr)
+            pix.fill(QColor(t.frame))
+            full = QRectF(0, 0, self.width(), self.height())
+            p = QPainter(pix)
             wall = self._wall.pixmap(path) if path else None
             if wall is not None:
                 p.setRenderHint(QPainter.SmoothPixmapTransform)
@@ -223,8 +226,7 @@ class HudScreen(QWidget):
             veil = QColor(t.frame)
             veil.setAlphaF(t.desk_veil)
             p.fillRect(full, veil)
-        desk_info.paint_band_shade(p, desk_info.shade_rect(self.width(), self.height(), t), t)
-        p.end()
+            p.end()
         self._bg = (key, pix)
         return pix
 
@@ -236,18 +238,9 @@ class HudScreen(QWidget):
         self.theme = theme
         self._bg = None
 
-    def paintEvent(self, event):
-        t = self.theme
+    def paintEvent(self, _event):
         p = QPainter(self)
         p.drawPixmap(0, 0, self._background())
-        for layer in self.layers:  # lo que oscurece detrás del Server, bajo la hora y la banda
+        for layer in self.layers:  # lo que oscurece detrás del Server
             if layer.shown:
                 layer.paint_shade(p, QRectF(0, 0, self.width(), self.height()))
-        clock = desk_info.clock_rect(self.width(), self.height(), t)
-        if event.rect().intersects(clock.toAlignedRect()):
-            now = self._clock()
-            self._minute = (now.hour, now.minute, now.day)
-            desk_info.paint_clock(p, clock, t, now)
-        band = desk_info.band_rect(self.width(), self.height(), t)
-        if event.rect().intersects(band.toAlignedRect()):
-            desk_info.paint_columns(p, band, t, self.band_columns())

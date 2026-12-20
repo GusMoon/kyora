@@ -1,11 +1,11 @@
-"""El Server en el escritorio: parte del fondo (no es una ventana), el modelo quieto, la lista al elegir un módulo, el
-contenido al elegir un archivo, sus acciones, Limpiar, soltar y pegar para enviar, y mostrarlo u ocultarlo (Qt fuera de
+"""El Server en el escritorio: parte del fondo (no es una ventana) y vive en el panel de detalle del nivel de
+almacenamiento, la lista al elegir una categoría, el contenido al elegir un archivo, sus acciones, Limpiar, soltar y pegar para enviar, y mostrarlo u ocultarlo (Qt fuera de
 pantalla)."""
 from datetime import date
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QEvent, QMimeData, QPointF, QRect, QRectF, Qt, QTimer, QUrl
+from PySide6.QtCore import QEvent, QMimeData, QPointF, QRect, QRectF, Qt, QUrl
 from PySide6.QtGui import (
     QDragEnterEvent,
     QDragMoveEvent,
@@ -19,12 +19,14 @@ from PySide6.QtWidgets import QApplication
 from kyora import app as core_app
 from kyora import config
 from kyora.chat import categories
-from kyora.ui import desk_info, desk_models, hudscreen, server_model, server_view
+from kyora.ui import hudscreen, server_view
 from kyora.ui.explorer import preview
 from kyora.ui.theme import HOLO_GRAY, THEME, contrast, hologram_tone
 
 app = QApplication.instance() or QApplication([])
 SIZE = (1536, 864)
+DETAIL = QRectF(880, 120, 600, 680)  # el panel de detalle del nivel de almacenamiento
+LIST = QRectF(40, 480, 440, 320)  # y el sitio de la lista, debajo del panel grande
 
 
 class Screen:
@@ -76,8 +78,8 @@ def view(messages=(), state="online", shown=True, detail="", front=False):
     server._run = lambda job: job()  # sin hilos
     desk.attach_server(server)
     desk.resize(*SIZE)
-    server.resize(SIZE[0], SIZE[1] - THEME.band_height)
-    server._arrange()
+    if shown:
+        server.set_embedded(DETAIL, LIST)  # lo pone la escena: el detalle y la lista
     app.processEvents()
     return server, core, desk, sight
 
@@ -97,8 +99,14 @@ def click(widget, point):
 
 
 def module(server, name):
-    """Un clic en el rótulo de un módulo."""
-    click(server.model, server.model.plan().labels[name].center())
+    """La escena elige la categoría (la tarjeta del nivel)."""
+    server.choose_category(name)
+
+
+def finish(server):
+    """Termina de recoger el Server (su trazado de salida) sin esperar a la animación."""
+    server.trace._tween.stop()
+    server.trace._finished()
 
 
 def urls(*paths):
@@ -175,76 +183,44 @@ def test_the_hologram_takes_the_wallpaper_hue_and_always_shows_on_the_dark_backg
 
 # ---------- parte del fondo ----------
 
-def test_it_is_part_of_the_desktop_never_a_window_and_starts_with_only_the_model():
+def test_it_is_part_of_the_desktop_never_a_window_and_lives_in_the_detail_panel():
     server, core, desk, _ = view([msg(1, att(1, "a.zip", "application/zip")), msg(2, att(2, "b.png"))])
     assert server.parentWidget() is desk and not server.isWindow() and server.shown
-    assert server.geometry().bottom() < desk.height() - THEME.band_height + 1  # la banda de abajo queda libre
+    assert server.geometry() == DETAIL.united(LIST).toAlignedRect()  # una capa más del fondo, sobre el detalle y la lista
+    assert server.mask().contains(server.mapFromParent(DETAIL.center().toPoint()))  # y el resto es de la escena
+    assert server.mask().contains(server.mapFromParent(LIST.center().toPoint()))
+    assert not server.mask().contains(server.mapFromParent(QPointF(400, 300).toPoint()))  # sobre el panel grande
     assert server.category == "" and server.selected == ""
     assert server.list.isHidden() and server.preview.isHidden() and core.sent("chat.fetch_attachment") == []
-    assert server.model.stats["docs"]["count"] == 1 and server.usage == 120_000_000
+    assert categories.summary(server.mine())["docs"]["count"] == 1 and server.usage == 120_000_000
     assert not desk.grab().isNull()
 
 
-def test_the_zones_leave_the_clock_and_the_band_alone_and_do_not_overlap():
-    for width, height in ((1366, 768), (1536, 864), (1920, 1080), (2560, 1440)):
-        r = server_view.zones(width, height, THEME)
-        floor = desk_info.band_rect(width, height, THEME).top()
-        screen = QRect(0, 0, width, height)
+def test_the_zones_fit_inside_their_panels_at_every_size():
+    for width, height in ((380, 480), (520, 700), (640, 900)):
+        detail, files = QRectF(300, 0, width, height), QRectF(0, 200, 280, height - 200)
+        r = server_view.zones(detail, files)
         for name, rect in r.items():
-            assert screen.contains(rect.toAlignedRect()) and rect.bottom() <= floor, (width, name)
-        clock = desk_info.clock_rect(width, height, THEME)
-        desk = desk_models.desk_layout(width, height - THEME.band_height, THEME)
-        assert r["model"].left() == THEME.desk_margin and r["model"].top() > clock.bottom()  # bajo la hora
-        assert r["model"].right() < r["frame"].left() and r["model"].right() < r["title"].left()  # a la izquierda
-        assert r["head"].bottom() < r["files"].top() and r["files"].right() < r["preview"].left()
-        assert r["head"].bottom() < r["preview"].top() and r["preview"].bottom() < r["actions"].top()
-        right = max(rect.right() for rect in r.values())
-        assert right < desk.pc.left() and right < desk.server.left()  # la PC y el servidor quedan libres
-        assert all(rect.bottom() < desk.status.top() for rect in r.values() if rect.right() > desk.status.left())
+            panel = files if name in ("title", "files", "list_frame") else detail
+            assert rect.isEmpty() or panel.adjusted(-1, -1, 1, 1).contains(rect), (width, name)
+        assert r["title"].bottom() <= r["files"].top()  # el rótulo de la lista sobre sus nombres
+        assert r["head"].bottom() < r["preview"].top() and r["preview"].bottom() < r["actions"].top()  # el contenido, entre medias
 
 
 # ---------- el modelo ----------
 
-def test_the_model_has_a_labelled_module_per_category_top_to_bottom():
-    plan = server_model.layout(824, 610)
-    keys = [k for k, _ in categories.CATEGORIES]
-    assert list(plan.shapes) == keys
-    centers = [plan.shapes[k].boundingRect().center() for k in keys]
-    assert [c.y() for c in centers] == sorted(c.y() for c in centers)
-    for name, center in zip(keys, centers):
-        assert server_model.pick(plan, center) == name
-        assert server_model.pick(plan, plan.labels[name].center()) == name
-        assert QRect(0, 0, 824, 610).contains(plan.labels[name].toAlignedRect())
-    assert set(plan.right.values()) == {True, False}  # rótulos a los dos lados
-    assert server_model.pick(plan, QPointF(-50, -50)) == ""
-
-
-def test_the_model_never_moves():
-    server, _core, _desk, _ = view([msg(1, att(1, "a.png"))])
-    model = server.model
-    before = (model.geometry(), model.plan().origin, model.plan().scale)
-    assert model.findChildren(QTimer) == []  # sin animaciones
-    mouse(model, model.plan().shapes["audio"].boundingRect().center(), QEvent.MouseButtonPress)
-    mouse(model, QPointF(5, 5), QEvent.MouseMove)  # arrastrarlo no lo gira
-    mouse(model, QPointF(5, 5))
-    assert server.category == ""
-    module(server, "images")
-    assert (model.geometry(), model.plan().origin, model.plan().scale) == before
-    assert not model.grab().isNull()
-
-
 # ---------- elegir ----------
 
-def test_choosing_a_module_lists_its_names_below_and_a_second_click_hides_them():
+def test_choosing_a_category_lists_its_names_and_choosing_it_again_changes_nothing():
     server, _core, _desk, _ = view([msg(1, att(1, "a.zip", "application/zip")), msg(2, att(2, "b.zip", "application/zip")),
                                     msg(3, att(3, "c.png"))])
     module(server, "docs")
     assert server.category == "docs" and not server.list.isHidden()
     assert [a["file_name"] for _m, a in server.list.rows] == ["b.zip", "a.zip"]
-    assert server.list.geometry().left() > server.model.geometry().right()  # a la derecha del modelo
+    assert LIST.toAlignedRect().contains(server.mapToParent(server.list.geometry().topLeft()))  # debajo del panel grande
     assert server.selected == "" and server.preview.isHidden()  # el contenido, solo al elegir un archivo
     module(server, "docs")
-    assert server.category == "" and server.list.isHidden()
+    assert server.category == "docs" and not server.list.isHidden()
 
 
 def test_choosing_a_name_shows_its_content_on_the_right(tmp_path):
@@ -254,42 +230,31 @@ def test_choosing_a_name_shows_its_content_on_the_right(tmp_path):
     module(server, "docs")
     click(server.list, QPointF(40, 10))
     assert server.selected == "a1" and not server.preview.isHidden() and server.preview.path == str(path)
-    assert server.preview.geometry().left() > server.list.geometry().right()
+    assert server.preview.geometry().left() > server.list.geometry().right()  # el contenido, a la derecha de la lista
 
 
-def test_a_click_on_nothing_belongs_to_the_desktop():
+def test_a_click_on_the_server_is_not_the_desktops_and_escape_only_lets_go_of_the_file():
     server, _core, desk, _ = view([msg(1)])
     cleared = []
     desk.empty_clicked.connect(lambda: cleared.append(True))
     module(server, "docs")
     click(server, server.rects()["head"].center())  # sobre el Server: no es el escritorio
     assert cleared == []
-    click(server, QPointF(10, 400))
-    assert cleared == [True]
-    click(server.model, QPointF(2, 2))
-    assert cleared == [True, True]
-    assert server.clear_selection() and server.category == "" and not server.clear_selection()
+    assert not server.clear_selection()  # sin archivo elegido no hay nada que soltar: la escena vuelve a la torre
+    server.choose("a1")
+    assert server.selected == "a1" and server.clear_selection() and server.category == "docs"
 
 
-def test_the_keys_work_with_the_desktop_in_front_and_escape_first_lets_go_of_the_choice():
-    server, _core, desk, _ = view([msg(1, att(1, "a.png")), msg(2, att(2, "b.mp3", "audio/mpeg"))])
+def test_the_keys_work_with_the_desktop_in_front_and_escape_first_lets_go_of_the_file():
+    server, _core, desk, _ = view([msg(1, att(1, "a.png")), msg(2, att(2, "b.png"))])
     desk.bring_front()
-    key(desk, Qt.Key_Right)
-    assert server.category == "images"
-    key(desk, Qt.Key_Right)
-    assert server.category == "audio"
+    module(server, "images")
     key(desk, Qt.Key_Down)
-    assert server.selected == "a2"
-    key(desk, Qt.Key_4)
-    assert server.category == "docs" and server.list.rows == []
-    key(desk, Qt.Key_Left)
-    assert server.category == "video"
-    closed = []
-    server.back.connect(lambda: closed.append(True))
+    assert server.selected == "a2"  # (el más nuevo primero)
     key(desk, Qt.Key_Escape)
-    assert server.category == "" and desk.front and closed == []
-    key(desk, Qt.Key_Escape)  # sin nada elegido, Esc lo cierra (lo cierra quien lo abrió: el escritorio)
-    assert closed == [True] and desk.front
+    assert server.selected == "" and server.category == "images" and desk.front
+    key(desk, Qt.Key_Right)  # las flechas de lado y los números son de la escena (cambian de tarjeta)
+    assert server.category == "images"
     desk.hide()
 
 
@@ -364,7 +329,9 @@ def test_actions_open_reveal_copy_and_the_dangerous_ones_need_a_second_press(tmp
 
 
 def test_the_buttons_under_the_content_fit_their_zone():
-    server, _core, _desk, _ = view()
+    server, _core, _desk, _ = view([msg(1)])
+    module(server, "docs")
+    server.choose("a1")
     area = server.rects()["actions"]
     rects = server.action_rects()
     assert list(rects) == [k for k, _ in server_view.ACTIONS]
@@ -390,15 +357,14 @@ def test_clean_says_how_much_first_and_frees_it_on_the_second_press(tmp_path):
     assert core.sent("chat.clean") == [{"category": None}] and "nada que limpiar" in server._note
 
 
-def test_dropping_on_the_model_sends_at_once_and_dropping_elsewhere_does_not(tmp_path):
+def test_dropping_on_the_panel_sends_at_once(tmp_path):
     server, core, _desk, _ = view()
     video = tmp_path / "clip.mp4"
     video.write_bytes(b"v")
     folder = tmp_path / "fotos"
     folder.mkdir()
     mime = urls(video, folder, tmp_path / "no-existe")
-    assert not drag(server, QPointF(20, 500), mime) and core.sent("chat.send") == []  # en cualquier otra parte, no
-    assert drag(server, server.rects()["model"].center(), mime) and not server._dragging
+    assert drag(server, QPointF(40, 300), mime) and not server._dragging
     assert [Path(p) for p in core.sent("chat.send")[-1]["paths"]] == [video, folder]
 
 
@@ -449,28 +415,22 @@ def test_it_hides_and_shows_without_remembering_it():
     server.shown_changed.connect(changes.append)
     module(server, "docs")
     server.toggle()
-    assert not server.shown and server.isHidden() and server.category == ""
+    finish(server)
+    assert not server.shown and server.isHidden() and server.selected == ""
     assert core.sent("config.set_option") == []  # el escritorio arranca siempre con sus modelos
     assert not desk.grab().isNull()
     server.toggle()
     assert server.shown and not server.isHidden() and changes == [False, True]
 
 
-def test_it_unfolds_out_of_the_small_server_and_folds_back_into_it():
+def test_it_is_placed_by_the_scene_and_goes_away_with_it():
     server, _core, _desk, _ = view([msg(1)], shown=False)
-    source = QRectF(1300, 560, 160, 150)
-    server.set_source(source)
-    server.set_shown(True)
-    assert server.unfold == 0.0 and server.model.spread == 0.0  # sale del servidor pequeño...
-    assert QRectF(server.model.geometry()).intersects(source)
-    server._unfolding.stop()
-    server._set_unfold(1.0)  # ...y acaba desplegado a la izquierda
-    assert server.model.spread == 1.0 and QRectF(server.model.geometry()) == server.rects()["model"].toAlignedRect()
-    server.set_shown(False)
-    assert not server.isHidden() and server._unfolding.running()  # se recoge antes de irse
-    server._unfolding.stop()
-    server._set_unfold(0.0)
-    server._unfolded()
+    assert server.isHidden() and not server.shown
+    server.set_embedded(DETAIL)
+    assert server.shown and not server.isHidden() and server.geometry() == DETAIL.toAlignedRect()
+    server.set_embedded(None)
+    assert not server.shown and server.trace.leaving and not server.isHidden()  # se recoge antes de irse
+    finish(server)
     assert server.isHidden()
 
 
@@ -513,7 +473,6 @@ def test_it_paints_in_every_state(tmp_path):
         server, _core, desk, _ = view(messages, state)
         module(server, "images")
         server.choose("a1")
-        server.model.hover = "video"
         server._dragging = state == "offline"
         assert not desk.grab().isNull()
         module(server, "video")  # una categoría vacía

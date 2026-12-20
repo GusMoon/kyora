@@ -109,6 +109,40 @@ void main() {
     expect(find.descendant(of: telemetry, matching: find.textContaining('5 GHz')), findsOneWidget);
   });
 
+  testWidgets('la telemetría es solo texto pegado: sin rayas, cajas ni fondos', (tester) async {
+    await open(tester);
+    await holdEdge(tester);
+    final telemetry = find.byKey(const Key('reactor-telemetry'));
+    expect(telemetry, findsOneWidget);
+    expect(find.descendant(of: telemetry, matching: find.byType(Divider)), findsNothing);
+    expect(find.descendant(of: telemetry, matching: find.byType(DecoratedBox)), findsNothing);
+    expect(find.descendant(of: telemetry, matching: find.byType(Container)), findsNothing);
+  });
+
+  testWidgets('un Wi-Fi conectado cuyo nombre Android no da sale como «Red conectada», con su IP y un botón para el permiso', (tester) async {
+    info.current = const SystemStats(wifi: true, wifiLinked: true, wifiOnline: true, transport: 'wifi', ip: '192.168.1.44', battery: 50);
+    await open(tester);
+    await holdEdge(tester);
+    final telemetry = find.byKey(const Key('reactor-telemetry'));
+    expect(find.descendant(of: telemetry, matching: find.textContaining('Red conectada')), findsOneWidget);
+    expect(find.descendant(of: telemetry, matching: find.textContaining('192.168.1.44')), findsOneWidget);
+    expect(find.descendant(of: telemetry, matching: find.textContaining('permiso de ubicación')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('reactor-allow-location')));
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(info.opened, contains('location'));
+  });
+
+  testWidgets('con datos móviles lo dice, y con el Wi-Fi sin salida a internet también', (tester) async {
+    info.current = const SystemStats(wifi: true, wifiLinked: true, wifiOnline: false, transport: 'cellular', mobileData: true, carrier: 'Telcel', ssid: 'Casa');
+    info.location = true;
+    await open(tester);
+    await holdEdge(tester);
+    final telemetry = find.byKey(const Key('reactor-telemetry'));
+    expect(find.descendant(of: telemetry, matching: find.textContaining('Saliendo por datos móviles')), findsOneWidget);
+    expect(find.descendant(of: telemetry, matching: find.textContaining('Sin salida a internet')), findsOneWidget);
+    expect(find.byKey(const Key('reactor-allow-location')), findsNothing);
+  });
+
   testWidgets('arrastrar el arco de arriba cambia el brillo y el de abajo el volumen', (tester) async {
     await open(tester);
     await holdEdge(tester);

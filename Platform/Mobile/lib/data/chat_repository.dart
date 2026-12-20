@@ -412,7 +412,7 @@ class ChatRepository implements BridgeBackend, ChatBackend, MusicBackend, Accoun
   Future<void> setRemoteControl(bool on) => _guard(() => _client.rpc('remote_control_set', params: {'p_on': on}));
 
   @override
-  Future<String> sendPrompt({required String text, String? sessionId, String project = ''}) async {
+  Future<String> sendPrompt({required String text, String? sessionId, String project = '', String cwd = '', String model = '', bool newChat = false}) async {
     final id = await _guard(
       () => _client.rpc('claude_request_create', params: {
         'p_kind': 'prompt',
@@ -422,9 +422,41 @@ class ChatRepository implements BridgeBackend, ChatBackend, MusicBackend, Accoun
         'p_summary': text,
         // un prompt viejo no debe «despertar» a Claude horas después (gastaría tokens sin que lo esperes): si nadie lo toma, caduca
         'p_ttl_seconds': BridgeBackend.promptLifetime.inSeconds,
+        // solo con algo que decir: así un `puente.sql` viejo (sin estos parámetros) sigue sirviendo para lo de siempre
+        if (cwd.isNotEmpty) 'p_cwd': cwd,
+        if (model.isNotEmpty) 'p_model': model,
+        if (newChat) 'p_new': true,
       }),
     );
     return '$id';
+  }
+
+  @override
+  Future<void> clearRequests() => _guard(() => _client.rpc('claude_requests_clear'));
+
+  @override
+  Future<ClaudeCatalog?> catalog() async {
+    final row = await _guard(() => _client.from('claude_catalog').select().maybeSingle());
+    return row == null ? null : ClaudeCatalog.fromJson(Map<String, Object?>.from(row));
+  }
+
+  @override
+  Future<List<String>> openProjects() async {
+    final data = await _guard(() => _client.rpc('claude_projects_get'));
+    return data is List ? [for (final p in data) if (p is String && p.isNotEmpty) p] : const [];
+  }
+
+  @override
+  Future<void> setOpenProjects(List<String> paths) => _guard(() => _client.rpc('claude_projects_set', params: {'p_projects': paths}));
+
+  @override
+  Future<String> command(String kind, [Map<String, Object?> payload = const {}]) async =>
+      '${await _guard(() => _client.rpc('claude_command_create', params: {'p_kind': kind, 'p_payload': payload}))}';
+
+  @override
+  Future<ClaudeCommand?> commandState(String id) async {
+    final row = await _guard(() => _client.from('claude_commands').select().eq('id', id).maybeSingle());
+    return row == null ? null : ClaudeCommand.fromJson(Map<String, Object?>.from(row));
   }
 
   @override
@@ -438,7 +470,7 @@ class ChatRepository implements BridgeBackend, ChatBackend, MusicBackend, Accoun
     controller = StreamController<void>(
       onListen: () {
         final created = _client.channel('kyora-puente-${DateTime.now().microsecondsSinceEpoch}');
-        for (final table in const ['device_presence', 'claude_sessions', 'claude_requests', 'bridge_settings']) {
+        for (final table in const ['device_presence', 'claude_sessions', 'claude_requests', 'bridge_settings', 'claude_catalog']) {
           created.onPostgresChanges(event: PostgresChangeEvent.all, schema: 'public', table: table, callback: (_) => controller.add(null));
         }
         created.subscribe();
@@ -559,7 +591,7 @@ ChatException explainAuth(AuthException e) {
 ChatException explainPostgrest(PostgrestException e) {
   final code = e.code ?? '';
   final text = e.message.toLowerCase();
-  final bridgeObject = text.contains('device_status') || text.contains('device_presence') || text.contains('claude_session') || text.contains('claude_request') || text.contains('claude_prompt') || text.contains('remote_control') || text.contains('bridge_settings') || text.contains('touch_device');
+  final bridgeObject = text.contains('device_status') || text.contains('device_presence') || text.contains('claude_session') || text.contains('claude_request') || text.contains('claude_prompt') || text.contains('remote_control') || text.contains('bridge_settings') || text.contains('touch_device') || text.contains('claude_catalog') || text.contains('claude_command') || text.contains('claude_projects');
   if (bridgeObject && (code == 'PGRST202' || code == 'PGRST205' || code == '42883' || code == '42P01')) {
     return ChatException('Falta crear el puente con la PC: ejecuta Server/supabase/puente.sql en Supabase.', code: 'no_bridge');
   }

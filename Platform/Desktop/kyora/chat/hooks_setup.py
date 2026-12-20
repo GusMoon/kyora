@@ -111,7 +111,7 @@ def run(path, tools_dir, python, mode="poner", bridge=True, out=print, now=datet
         out(f"Copia de seguridad: {backup}")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(settings, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    events = ", ".join(sorted((settings.get("hooks") or {}))) or "ninguno"
+    events = ", ".join(sorted(settings.get("hooks") or {})) or "ninguno"
     out(f"Listo. Eventos con hooks en {path.name}: {events}. Reinicia las sesiones de Claude Code abiertas para que los lean.")
     return 0
 

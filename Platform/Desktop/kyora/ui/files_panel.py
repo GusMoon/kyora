@@ -1,27 +1,25 @@
-"""El panel de carpetas del escritorio (ver Docs/DISEÑO.md, «El escritorio»): sale al tocar la PC, entra por la
-izquierda (donde está el árbol, que se apaga mientras tanto) y es una capa del propio fondo, como el Server.
+"""El panel de carpetas del escritorio (ver Docs/DISEÑO.md, «La torre»): la tarjeta «Carpetas» del nivel de almacenamiento. Es
+una capa del propio fondo, como el Server, que ocupa justo el panel de detalle (su `geometry`, que le pone la escena con
+`set_embedded`).
 
 Dentro va el mismo árbol que el `/` del buscador (search_tree.py): tus carpetas de siempre y las unidades. ↑/↓ se
 mueven, → (o Enter en una carpeta) despliega, ← pliega, Enter en un archivo lo abre y Ctrl+Enter abre la carpeta en el
-Explorador. Esc o la ✕ lo cierran. Abajo, la ruta de lo elegido y cuántas cosas hay a la vista.
+Explorador. Abajo, la ruta de lo elegido y cuántas cosas hay a la vista.
 """
 from PySide6.QtCore import QEvent, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFontMetrics, QPainter
 from PySide6.QtWidgets import QWidget
 
-from kyora.ui import desk_models, fonts, glyphs, hud
+from kyora.ui import fonts, glass, hud
 from kyora.ui.search_tree import TreeList
 from kyora.ui.trace import LayerTrace
 
-SLIDE = 48  # lo que se desliza al entrar
 FOOT = 34  # la línea de la ruta, abajo
-CLOSE_SIDE = 26
-TITLE, SUBTITLE, CODE = "Archivos", "Tus carpetas y unidades", "DIR-01"
+TITLE, SUBTITLE, CODE = "Archivos", "Tus carpetas y unidades", "DIR-02"
 
 
 class FilesPanel(QWidget):
     shown_changed = Signal(bool)
-    back = Signal()  # su ✕ o Esc: que lo cierre quien lo abrió
 
     def __init__(self, theme, parent, roots, children, launch):
         """`roots()`: {roots, expanded} (la acción `files.roots`); `children(ruta)`: las filas de una carpeta;
@@ -30,9 +28,9 @@ class FilesPanel(QWidget):
         self.setMouseTracking(True)
         self.theme, self._roots, self._launch = theme, roots, launch
         self.shown = False
-        self._hover_close = False
         self.trace = LayerTrace(self, on_drawn=self._drawn)
         self.tree = TreeList(theme, children, self._open)
+        self.tree.flat = True
         self.tree.setParent(self)
         self.tree.installEventFilter(self)  # lo elegido con el ratón cambia la ruta de abajo
         self.tree.hide()
@@ -46,19 +44,11 @@ class FilesPanel(QWidget):
     # ---------- sitio ----------
 
     def panel_rect(self):
-        """El panel, en la columna de la izquierda (bajo la hora), ya quieto."""
-        return QRectF(desk_models.desk_layout(self.width(), self.height(), self.theme).left)
-
-    def _moved(self):
-        return self.panel_rect().translated(self.trace.offset(SLIDE), 0)
+        """El panel: toda la capa (la escena la pone justo donde va el detalle)."""
+        return QRectF(self.rect())
 
     def tree_rect(self):
-        rect = self._moved()
-        return rect.adjusted(10, self.theme.card_head + 6, -10, -FOOT - 4)
-
-    def close_rect(self):
-        rect = self._moved()
-        return QRectF(rect.right() - CLOSE_SIDE - 12, rect.top() + 9, CLOSE_SIDE, CLOSE_SIDE)
+        return self.panel_rect().adjusted(10, self.theme.card_head + 6, -10, -FOOT - 4)
 
     def resizeEvent(self, event):
         self.tree.setGeometry(self.tree_rect().toAlignedRect())
@@ -66,7 +56,19 @@ class FilesPanel(QWidget):
 
     # ---------- abrir y cerrar ----------
 
+    def set_embedded(self, rect):
+        """La escena lo pone en `rect` (el panel de detalle, en la pantalla) o, con None, lo quita."""
+        if rect is None:
+            self.close()
+            return
+        box = QRectF(rect).toAlignedRect()
+        if box != self.geometry():
+            self.setGeometry(box)
+        self.open()
+
     def open(self):
+        if self.shown:
+            return
         result = self._roots() or {}
         self.tree.set_roots(result.get("roots") or [], expanded=result.get("expanded") or ())
         self.shown = True
@@ -99,9 +101,7 @@ class FilesPanel(QWidget):
 
     def handle_key(self, event):
         key, ctrl = event.key(), bool(event.modifiers() & Qt.ControlModifier)
-        if key == Qt.Key_Escape:
-            self.back.emit()
-        elif key == Qt.Key_Up:
+        if key == Qt.Key_Up:
             self.tree.move(-1)
         elif key == Qt.Key_Down:
             self.tree.move(1)
@@ -129,23 +129,12 @@ class FilesPanel(QWidget):
 
     # ---------- ratón ----------
 
-    def mouseMoveEvent(self, event):
-        over = self.close_rect().contains(event.position())
-        if over != self._hover_close:
-            self._hover_close = over
-            self.setCursor(Qt.PointingHandCursor if over else Qt.ArrowCursor)
-            self.update(self.close_rect().toAlignedRect().adjusted(-2, -2, 2, 2))
-        if not self._moved().contains(event.position()):
-            event.ignore()
-
     def mousePressEvent(self, event):
-        if not self._moved().contains(event.position()):
+        if not self.panel_rect().contains(event.position()):
             event.ignore()  # fuera del panel, el clic es del escritorio
 
     def mouseReleaseEvent(self, event):
-        if self.close_rect().contains(event.position()) and event.button() == Qt.LeftButton:
-            self.back.emit()
-        elif not self._moved().contains(event.position()):
+        if not self.panel_rect().contains(event.position()):
             event.ignore()
 
     # ---------- pintura ----------
@@ -156,13 +145,8 @@ class FilesPanel(QWidget):
         p.setRenderHint(QPainter.Antialiasing)
         p.setRenderHint(QPainter.TextAntialiasing)
         p.setOpacity(self.trace.opacity())
-        rect = self._moved()
-        hud.paint_panel(p, rect, t, TITLE, SUBTITLE, CODE, drawn=self.trace.drawn)
-        close = self.close_rect()
-        if self._hover_close:
-            hud.paint_frame(p, close, t, hover=True)
-        p.setPen(glyphs.pen(QColor(t.ink if self._hover_close else t.dim), 1.4))
-        glyphs.cross(p, close.adjusted(8, 8, -8, -8))
+        rect = self.panel_rect()
+        glass.paint_glass(p, rect, t, TITLE, code=CODE, subtitle=SUBTITLE, drawn=self.trace.drawn)
         self._paint_foot(p, QRectF(rect.left() + 16, rect.bottom() - FOOT - 2, rect.width() - 32, FOOT - 6))
         p.end()
 

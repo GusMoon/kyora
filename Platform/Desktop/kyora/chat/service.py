@@ -32,7 +32,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from kyora.chat import env as chat_env
-from kyora.chat import puente
+from kyora.chat import projects, puente
 from kyora.chat.categories import clean_plan
 from kyora.chat.client import ChatError, SupabaseClient
 from kyora.chat.realtime import RealtimeClient
@@ -143,6 +143,8 @@ class ChatService:
         self.usage = None  # bytes que ocupan los archivos en la nube, si se sabe
         self._conversation = self.store.meta("conversation_id") or ""
         self._stop = threading.Event()
+        self.claude_count = None  # los proyectos de Claude Code que se publicaron al móvil la última vez
+        self._paused = threading.Event()  # apagado desde Configuración: sin sesión, sin latidos, sin repasos
         self._reload = threading.Event()
         self._session_stop = threading.Event()
         self._wake_send = threading.Event()
@@ -172,6 +174,7 @@ class ChatService:
         r.register("chat.reload", self.reload)
         r.register("chat.refresh", self.refresh)
         r.register("chat.devices", self.devices)
+        r.register("claude.projects", self.claude_info)
 
     # ---------- para otros servicios (la música sube sus canciones con esta misma sesión) ----------
 
@@ -211,6 +214,22 @@ class ChatService:
             thread = threading.Thread(target=target, daemon=True, name=name)
             thread.start()
             self._threads.append(thread)
+
+    def claude_info(self):
+        """Lo que sabe el servicio de la sección CLAUDE del móvil (para la tarjeta del nivel de chat del escritorio)."""
+        return {"projects": self.claude_count}
+
+    def pause(self):
+        """Lo apaga sin cerrar Kyora (la sección está apagada en Configuración): se cierra la sesión y no se vuelve a abrir
+        hasta `resume`. Sin sesión tampoco hay latidos: el móvil verá esta PC apagada."""
+        self._paused.set()
+        self._session_stop.set()
+        self._reload.set()
+
+    def resume(self):
+        """Lo vuelve a encender: se abre la sesión otra vez."""
+        self._paused.clear()
+        self._reload.set()
 
     def stop(self):
         self._stop.set()
@@ -265,13 +284,16 @@ class ChatService:
 
     def _resume_loop(self):
         """Cada pocos segundos, mira si el móvil mandó un prompt a una sesión de Claude Code que nadie espera y la reanuda (ver `puente.Resumer`)."""
-        resumer = None
+        resumer = mine = None
+        catalog = projects.Catalog(phone_prefix=puente.FROM_PHONE)
+        mine_missing = 0.0  # hasta cuándo no se insiste con los proyectos (falta el apartado 5 de puente.sql)
         while not self._stop.wait(puente.RESUME_POLL if not self._beat_missing else BEAT_RETRY_MISSING):
             client = self.client_ready()
             if client is None:
                 continue
             if resumer is None or resumer.client is not client:
                 resumer = puente.Resumer(client)
+                mine = projects.Projects(client, catalog=catalog)
             try:
                 resumer.tick()
             except ChatError as err:
@@ -282,6 +304,21 @@ class ChatService:
                     log.debug("Reanudar: %s", err.message)
             except Exception:
                 log.debug("Reanudar: fallo inesperado", exc_info=True)
+            if time.monotonic() < mine_missing:
+                continue
+            # CLAUDE en el móvil: chats nuevos con el modelo elegido, proyectos de la PC y órdenes (elegir carpeta, crear proyecto)
+            try:
+                resumer.launch()
+                mine.tick()
+                self.claude_count = mine.count
+            except ChatError as err:
+                if err.code in ("PGRST202", "42883", "404"):
+                    log.warning("Proyectos: faltan funciones de puente.sql en Supabase (vuelve a ejecutarlo)")
+                    mine_missing = time.monotonic() + BEAT_RETRY_MISSING
+                else:
+                    log.debug("Proyectos: %s", err.message)
+            except Exception:
+                log.debug("Proyectos: fallo inesperado", exc_info=True)
 
     def _say_goodbye(self):
         """Al cerrar Kyora, un último latido «me apago» para que el móvil lo sepa al momento y no a los 90 s. Si no hay red, no se espera."""
@@ -326,6 +363,12 @@ class ChatService:
     def _sync_loop(self):
         backoff = 2
         while not self._stop.is_set():
+            if self._paused.is_set():
+                self._ready.clear()
+                self._set_state("paused", "apagado en Configuración")
+                self._reload.wait()
+                self._reload.clear()
+                continue
             self._reload.clear()
             self._session_stop = threading.Event()
             self.env = self._env_loader()
