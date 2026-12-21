@@ -24,3 +24,5 @@ platform/mobile/android/captures/
 
 # Capturas y registros de las pruebas en el navegador (Playwright)
 .playwright-mcp/
+
+supabase/.temp/
