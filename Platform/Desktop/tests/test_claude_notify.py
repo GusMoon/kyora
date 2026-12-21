@@ -3,7 +3,7 @@ verdad)."""
 import io
 import json
 
-from kyora.chat import claude_notify as cn
+from kyora.chat import claudeNotify as cn
 from kyora.chat.client import ChatError
 from kyora.chat.env import ChatEnv
 

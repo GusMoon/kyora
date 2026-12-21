@@ -2,10 +2,10 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/KYORA/theme.dart';
-import 'package:kyora_mobile/KYORA/util/pixel_art.dart';
-import 'package:kyora_mobile/KYORA/ui/widgets/lcd_image.dart';
-import 'package:kyora_mobile/KYORA/ui/widgets/pixel_glyph.dart';
+import 'package:kyora_mobile/kyora/theme.dart';
+import 'package:kyora_mobile/kyora/util/pixelArt.dart';
+import 'package:kyora_mobile/kyora/ui/widgets/lcdImage.dart';
+import 'package:kyora_mobile/kyora/ui/widgets/pixelGlyph.dart';
 
 
 void main() {

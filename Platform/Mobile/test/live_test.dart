@@ -1,21 +1,21 @@
 // Prueba en vivo contra TU Supabase, con el mismo `ChatRepository` que usa la app del móvil. No corre sola: hace falta
 //   set KYORA_LIVE=1 && flutter test test/live_test.dart       (en PowerShell: $env:KYORA_LIVE='1')
-// Lee la URL, la clave pública, el correo y la contraseña de ../../Server/supabase/.env en el momento (no los guarda en ningún sitio).
+// Lee la URL, la clave pública, el correo y la contraseña de ../../server/supabase/.env en el momento (no los guarda en ningún sitio).
 // Escribe un mensaje propio con un archivo de prueba y lo borra al final (borrado suave).
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/KYORA/data/chat_backend.dart';
-import 'package:kyora_mobile/KYORA/data/chat_repository.dart';
-import 'package:kyora_mobile/KYORA/models/message.dart';
-import 'package:kyora_mobile/KYORA/util/format.dart';
+import 'package:kyora_mobile/kyora/data/chatBackend.dart';
+import 'package:kyora_mobile/kyora/data/chatRepository.dart';
+import 'package:kyora_mobile/kyora/models/message.dart';
+import 'package:kyora_mobile/kyora/util/format.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 Map<String, String> readEnv() {
-  final file = File('../../Server/supabase/.env');
+  final file = File('../../server/supabase/.env');
   final values = <String, String>{};
   for (final raw in file.readAsLinesSync()) {
     final line = raw.trim();
@@ -53,7 +53,7 @@ void main() {
     expect(conversation, hasLength(36));
     final history = await repo.listMessages(conversation, limit: 50);
     final fromPc = history.where((m) => m.device == (env['CHAT_DEVICE'] ?? 'pc') && m.attachments.isNotEmpty).toList();
-    expect(fromPc, isNotEmpty, reason: 'la PC no ha mandado ningún archivo: ejecuta Scripts\\Kyora\\probar_server.bat --send');
+    expect(fromPc, isNotEmpty, reason: 'la PC no ha mandado ningún archivo: ejecuta python -m kyora.chat.check --send');
     // ignore: avoid_print
     print('Archivo de la PC visto por el móvil: «${fromPc.last.attachments.first.fileName}» (${fromPc.last.sentAt.toIso8601String()})');
     expect(fromPc.last.state, SendState.sent);

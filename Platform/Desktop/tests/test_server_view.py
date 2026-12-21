@@ -1,11 +1,10 @@
-"""El Server en el escritorio: parte del fondo (no es una ventana) y vive en el panel de detalle del nivel de
-almacenamiento, la lista al elegir una categoría, el contenido al elegir un archivo, sus acciones, Limpiar, soltar y pegar para enviar, y mostrarlo u ocultarlo (Qt fuera de
-pantalla)."""
+"""El panel del Server en el escritorio: una categoría siempre abierta, elegir un archivo (el holograma del reactor pasa a ser él),
+sus acciones, Limpiar, soltar y pegar para enviar, y apagarlo con su sección (Qt fuera de pantalla)."""
 from datetime import date
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QEvent, QMimeData, QPointF, QRect, QRectF, Qt, QUrl
+from PySide6.QtCore import QEvent, QMimeData, QPointF, QRect, Qt, QUrl
 from PySide6.QtGui import (
     QDragEnterEvent,
     QDragMoveEvent,
@@ -19,14 +18,12 @@ from PySide6.QtWidgets import QApplication
 from kyora import app as core_app
 from kyora import config
 from kyora.chat import categories
-from kyora.ui import hudscreen, server_view
+from kyora.ui import deskGrid, hudscreen, serverView
 from kyora.ui.explorer import preview
 from kyora.ui.theme import HOLO_GRAY, THEME, contrast, hologram_tone
 
 app = QApplication.instance() or QApplication([])
 SIZE = (1536, 864)
-DETAIL = QRectF(880, 120, 600, 680)  # el panel de detalle del nivel de almacenamiento
-LIST = QRectF(40, 480, 440, 320)  # y el sitio de la lista, debajo del panel grande
 
 
 class Screen:
@@ -67,19 +64,20 @@ class Core:
         return [p for a, p in self.calls if a == action]
 
 
-def view(messages=(), state="online", shown=True, detail="", front=False):
-    """Un escritorio con su Server, como lo arma la interfaz."""
+def view(messages=(), state="online", detail="", front=False):
+    """Un escritorio con su panel del Server, como lo arma la interfaz."""
     core = Core(messages, state, detail)
     desk = hudscreen.HudScreen(THEME, Screen(), lambda action, **k: core.calls.append((action, k)),
                                wallpaper_path=lambda: "")
-    sight = {"front": front}
-    server = server_view.ServerView(THEME, desk, core, shown=shown, in_sight=lambda: sight["front"],
-                                    step_back=lambda: core.calls.append(("step_back", {})))
+    sight = {"front": front, "looks": []}
+    server = serverView.ServerView(THEME, desk, core, in_sight=lambda: sight["front"],
+                                   step_back=lambda: core.calls.append(("step_back", {})))
     server._run = lambda job: job()  # sin hilos
-    desk.attach_server(server)
+    server.looked.connect(lambda focus, pinned: sight["looks"].append((focus, pinned)))
+    desk.attach_side(server)
     desk.resize(*SIZE)
-    if shown:
-        server.set_embedded(DETAIL, LIST)  # lo pone la escena: el detalle y la lista
+    server.refresh_data()
+    server.pixmap()
     app.processEvents()
     return server, core, desk, sight
 
@@ -98,15 +96,14 @@ def click(widget, point):
     mouse(widget, point)
 
 
-def module(server, name):
-    """La escena elige la categoría (la tarjeta del nivel)."""
-    server.choose_category(name)
+def names(server):
+    return [a["file_name"] for _m, a in server.rows()]
 
 
-def finish(server):
-    """Termina de recoger el Server (su trazado de salida) sin esperar a la animación."""
-    server.trace._tween.stop()
-    server.trace._finished()
+def press(server, name):
+    """Un clic en lo que el panel apuntó como `name`."""
+    server.pixmap()
+    click(server, next(rect for rect, key in server.hits if key == name).center())
 
 
 def urls(*paths):
@@ -151,24 +148,15 @@ def test_only_what_is_saved_here_can_leave_the_cloud(tmp_path):
 
 
 def test_texts_of_place_time_usage_and_device():
-    assert server_view.when_text("2026-10-30T10:00:00Z", today=date(2027, 1, 2)).endswith("2026")
-    assert server_view.usage_text(None, 1) == "" and "/" in server_view.usage_text(312_000_000, 1_000_000_000)
-    assert server_view.device_name("movil") == "Móvil" and server_view.device_name("pc") == "PC"
+    assert serverView.when_text("2026-10-30T10:00:00Z", today=date(2027, 1, 2)).endswith("2026")
+    assert serverView.usage_text(None, 1) == "" and "/" in serverView.usage_text(312_000_000, 1_000_000_000)
+    assert serverView.device_name("movil") == "Móvil" and serverView.device_name("pc") == "PC"
     sent = msg(1)
-    assert server_view.place_text(sent, sent["attachments"][0], None) == "SOLO NUBE"
-    assert server_view.place_text(sent, sent["attachments"][0], "C:/x") == "NUBE + PC"
-    assert server_view.place_text(msg(2, cloud=0), msg(2)["attachments"][0], "C:/x") == "SOLO PC"
-    assert server_view.place_text(msg(3, status="pending"), msg(3)["attachments"][0], None) == "EN ESPERA"
-    assert server_view.place_text(msg(4, status="pending", error="x"), msg(4)["attachments"][0], None) == "ERROR"
-
-
-def test_the_tag_says_where_a_file_came_from_when_another_device_sent_it():
-    mine, phone = msg(1), msg(2, device="movil")
-    assert server_view.place_tag(mine, mine["attachments"][0], "C:/x") == "NUBE + PC"
-    assert server_view.place_tag(phone, phone["attachments"][0], "C:/x") == "NUBE + PC · DESDE MÓVIL"
-    assert server_view.place_tag(phone, phone["attachments"][0], None) == "SOLO NUBE · DESDE MÓVIL"
-    waiting = msg(3, device="movil", status="pending")
-    assert server_view.place_tag(waiting, waiting["attachments"][0], None) == "EN ESPERA"
+    assert serverView.place_text(sent, sent["attachments"][0], None) == "SOLO NUBE"
+    assert serverView.place_text(sent, sent["attachments"][0], "C:/x") == "NUBE + PC"
+    assert serverView.place_text(msg(2, cloud=0), msg(2)["attachments"][0], "C:/x") == "SOLO PC"
+    assert serverView.place_text(msg(3, status="pending"), msg(3)["attachments"][0], None) == "EN ESPERA"
+    assert serverView.place_text(msg(4, status="pending", error="x"), msg(4)["attachments"][0], None) == "ERROR"
 
 
 def test_the_hologram_takes_the_wallpaper_hue_and_always_shows_on_the_dark_background():
@@ -183,78 +171,87 @@ def test_the_hologram_takes_the_wallpaper_hue_and_always_shows_on_the_dark_backg
 
 # ---------- parte del fondo ----------
 
-def test_it_is_part_of_the_desktop_never_a_window_and_lives_in_the_detail_panel():
+def test_it_is_a_panel_of_the_left_column_never_a_window():
     server, core, desk, _ = view([msg(1, att(1, "a.zip", "application/zip")), msg(2, att(2, "b.png"))])
-    assert server.parentWidget() is desk and not server.isWindow() and server.shown
-    assert server.geometry() == DETAIL.united(LIST).toAlignedRect()  # una capa más del fondo, sobre el detalle y la lista
-    assert server.mask().contains(server.mapFromParent(DETAIL.center().toPoint()))  # y el resto es de la escena
-    assert server.mask().contains(server.mapFromParent(LIST.center().toPoint()))
-    assert not server.mask().contains(server.mapFromParent(QPointF(400, 300).toPoint()))  # sobre el panel grande
-    assert server.category == "" and server.selected == ""
-    assert server.list.isHidden() and server.preview.isHidden() and core.sent("chat.fetch_attachment") == []
-    assert categories.summary(server.mine())["docs"]["count"] == 1 and server.usage == 120_000_000
-    assert not desk.grab().isNull()
+    assert server.parentWidget() is desk and not server.isWindow()
+    assert server.geometry() == deskGrid.grid(*SIZE).server.toAlignedRect()
+    assert server.category == "images" and names(server) == ["b.png"] and server.usage == 120_000_000
+    assert core.sent("chat.fetch_attachment") == [] and not desk.grab().isNull()
 
 
-def test_the_zones_fit_inside_their_panels_at_every_size():
-    for width, height in ((380, 480), (520, 700), (640, 900)):
-        detail, files = QRectF(300, 0, width, height), QRectF(0, 200, 280, height - 200)
-        r = server_view.zones(detail, files)
-        for name, rect in r.items():
-            panel = files if name in ("title", "files", "list_frame") else detail
-            assert rect.isEmpty() or panel.adjusted(-1, -1, 1, 1).contains(rect), (width, name)
-        assert r["title"].bottom() <= r["files"].top()  # el rótulo de la lista sobre sus nombres
-        assert r["head"].bottom() < r["preview"].top() and r["preview"].bottom() < r["actions"].top()  # el contenido, entre medias
+def test_everything_it_draws_fits_inside_at_every_size():
+    long = [msg(i, att(i, f"foto {i}.png")) for i in range(1, 30)]
+    server, _core, desk, _ = view(long)
+    for size in ((1366, 768), (1536, 864), (1920, 1080), (2560, 1440)):
+        desk.resize(*size)
+        for chosen in ("", "a29"):
+            server.selected = chosen
+            server.refresh()
+            server.pixmap()
+            full = server.rect().adjusted(-1, -1, 1, 1)
+            assert all(full.contains(rect.toAlignedRect()) for rect, _key in server.hits), size
+            buttons = [rect for rect, key in server.hits if key.startswith(("do:", "tool:"))]
+            assert len(buttons) == (5 if chosen else 4)
+            assert all(a.intersected(b).isEmpty() for i, a in enumerate(buttons) for b in buttons[i + 1:])
 
-
-# ---------- el modelo ----------
 
 # ---------- elegir ----------
 
-def test_choosing_a_category_lists_its_names_and_choosing_it_again_changes_nothing():
-    server, _core, _desk, _ = view([msg(1, att(1, "a.zip", "application/zip")), msg(2, att(2, "b.zip", "application/zip")),
-                                    msg(3, att(3, "c.png"))])
-    module(server, "docs")
-    assert server.category == "docs" and not server.list.isHidden()
-    assert [a["file_name"] for _m, a in server.list.rows] == ["b.zip", "a.zip"]
-    assert LIST.toAlignedRect().contains(server.mapToParent(server.list.geometry().topLeft()))  # debajo del panel grande
-    assert server.selected == "" and server.preview.isHidden()  # el contenido, solo al elegir un archivo
-    module(server, "docs")
-    assert server.category == "docs" and not server.list.isHidden()
+def test_a_category_lists_its_files_and_puts_its_hologram():
+    server, _core, _desk, sight = view([msg(1, att(1, "a.zip", "application/zip")), msg(2, att(2, "b.zip", "application/zip")),
+                                        msg(3, att(3, "c.png"))])
+    press(server, "tab:docs")
+    assert server.category == "docs" and names(server) == ["b.zip", "a.zip"] and server.selected == ""
+    focus, pinned = sight["looks"][-1]
+    assert focus.kind == "docs" and "2 archivos" in focus.lines[0] and not pinned
+    press(server, "tab:docs")
+    assert server.category == "docs"
+    server.choose_category("nada")
+    assert server.category == "docs"
 
 
-def test_choosing_a_name_shows_its_content_on_the_right(tmp_path):
-    path = tmp_path / "nota.txt"
-    path.write_text("hola", encoding="utf-8")
-    server, _core, _desk, _ = view([msg(1, att(1, "nota.txt", "text/plain", local_path=str(path), kept=1))])
-    module(server, "docs")
-    click(server.list, QPointF(40, 10))
-    assert server.selected == "a1" and not server.preview.isHidden() and server.preview.path == str(path)
-    assert server.preview.geometry().left() > server.list.geometry().right()  # el contenido, a la derecha de la lista
+def test_a_photo_that_is_here_becomes_the_hologram_and_a_double_click_opens_it(tmp_path):
+    path = tmp_path / "a.png"
+    QImage(4, 4, QImage.Format_RGB32).save(str(path))
+    server, core, _desk, sight = view([msg(1, att(1, "a.png", local_path=str(path), kept=1))])
+    press(server, "row:0")
+    focus, pinned = sight["looks"][-1]
+    assert server.selected == "a1" and pinned and focus.photo == str(path) and focus.title == "a.png"
+    server.pixmap()
+    spot = next(rect for rect, key in server.hits if key == "row:0").center()
+    mouse(server, spot, QEvent.MouseButtonDblClick)
+    assert core.sent("chat.fetch_attachment")[-1]["open"] is True
 
 
-def test_a_click_on_the_server_is_not_the_desktops_and_escape_only_lets_go_of_the_file():
-    server, _core, desk, _ = view([msg(1)])
+def test_a_click_on_a_file_is_not_the_desktops_and_one_in_the_void_lets_go_of_it():
+    server, _core, desk, sight = view([msg(1, att(1, "a.png"))])
     cleared = []
     desk.empty_clicked.connect(lambda: cleared.append(True))
-    module(server, "docs")
-    click(server, server.rects()["head"].center())  # sobre el Server: no es el escritorio
-    assert cleared == []
-    assert not server.clear_selection()  # sin archivo elegido no hay nada que soltar: la escena vuelve a la torre
-    server.choose("a1")
-    assert server.selected == "a1" and server.clear_selection() and server.category == "docs"
+    press(server, "row:0")
+    assert cleared == [] and server.selected == "a1"
+    assert server.clear_selection() and server.selected == "" and sight["looks"][-1] == (None, False)
+    assert not server.clear_selection()
 
 
 def test_the_keys_work_with_the_desktop_in_front_and_escape_first_lets_go_of_the_file():
-    server, _core, desk, _ = view([msg(1, att(1, "a.png")), msg(2, att(2, "b.png"))])
+    server, core, desk, _ = view([msg(1, att(1, "a.png")), msg(2, att(2, "b.png"))])
+    desk.show_desktop()
     desk.bring_front()
-    module(server, "images")
     key(desk, Qt.Key_Down)
     assert server.selected == "a2"  # (el más nuevo primero)
+    key(desk, Qt.Key_Down)
+    key(desk, Qt.Key_Up)
+    assert server.selected == "a2"
     key(desk, Qt.Key_Escape)
-    assert server.selected == "" and server.category == "images" and desk.front
-    key(desk, Qt.Key_Right)  # las flechas de lado y los números son de la escena (cambian de tarjeta)
-    assert server.category == "images"
+    assert server.selected == "" and desk.front
+    key(desk, Qt.Key_Tab)
+    assert server.category == "audio"
+    key(desk, Qt.Key_Escape)
+    assert not desk.front
+    server.set_on(False)  # apagado con su sección: sus teclas no hacen nada
+    asked = len(core.calls)
+    assert not server.handle_key(QKeyEvent(QEvent.KeyPress, Qt.Key_Tab, Qt.NoModifier)) and len(core.calls) == asked
+    assert not server.acceptDrops() and not server.grab().isNull()
     desk.hide()
 
 
@@ -262,16 +259,15 @@ def test_the_keys_work_with_the_desktop_in_front_and_escape_first_lets_go_of_the
 
 def test_events_add_replace_and_remove_files_and_update_usage_and_connection():
     server, core, _desk, _ = view([msg(1, att(1, "a.png"))])
-    module(server, "images")
     server.on_event({"kind": "message", "message": msg(2, att(2, "b.png")), "incoming": True})
-    assert [a["id"] for _m, a in server.list.rows] == ["a2", "a1"]
+    assert names(server) == ["b.png", "a.png"]
     server.on_event({"kind": "status", "id": "m2", "message": msg(2, att(2, "c.png"))})
-    assert server.list.rows[0][1]["file_name"] == "c.png"
+    assert names(server)[0] == "c.png"
     server.on_event({"kind": "deleted", "id": "m1"})
-    assert [a["id"] for _m, a in server.list.rows] == ["a2"]
+    assert names(server) == ["c.png"]
     server.on_event({"kind": "usage", "bytes": 5, "limit": 10})
     server.on_event({"kind": "connection", "state": "offline"})
-    assert server.usage == 5 and server.status()[0].startswith("Sin conexión")
+    assert server.usage == 5 and "al volver" in server.status()[0]
     asked = len(core.sent("chat.history"))
     server.on_event({"kind": "connection", "state": "online"})  # al conectar se lee todo lo guardado
     assert len(core.sent("chat.history")) == asked + 1
@@ -288,16 +284,15 @@ def test_incoming_files_notify_unless_the_desktop_is_in_front():
     assert said and "Móvil" in said[0]
 
 
-def test_a_file_in_the_cloud_is_fetched_when_chosen_and_previewed_when_it_arrives(tmp_path):
-    server, core, _desk, _ = view([msg(1, att(1, "a.txt", "text/plain"))])
-    module(server, "docs")
+def test_a_photo_in_the_cloud_is_fetched_when_chosen_and_becomes_the_hologram_when_it_arrives(tmp_path):
+    server, core, _desk, sight = view([msg(1, att(1, "a.png"))])
     assert core.sent("chat.fetch_attachment") == []
     server.choose("a1")
     assert core.sent("chat.fetch_attachment")[-1] == {"message_id": "m1", "attachment_id": "a1"}
-    path = tmp_path / "a.txt"
-    path.write_text("hola", encoding="utf-8")
+    path = tmp_path / "a.png"
+    QImage(4, 4, QImage.Format_RGB32).save(str(path))
     server.on_event({"kind": "attachment", "message_id": "m1", "attachment_id": "a1", "path": str(path), "open": False})
-    assert server.preview.path == str(path)
+    assert sight["looks"][-1][0].photo == str(path)
 
 
 # ---------- acciones ----------
@@ -305,39 +300,28 @@ def test_a_file_in_the_cloud_is_fetched_when_chosen_and_previewed_when_it_arrive
 def test_actions_open_reveal_copy_and_the_dangerous_ones_need_a_second_press(tmp_path):
     path = tmp_path / "a.png"
     QImage(4, 4, QImage.Format_RGB32).save(str(path))
-    server, core, _desk, _ = view([msg(1, att(1, "a.png", local_path=str(path), kept=1))])
-    module(server, "images")
+    server, core, desk, _ = view([msg(1, att(1, "a.png", local_path=str(path), kept=1))])
     server.choose("a1")
+    desk.show_desktop()
 
-    def press(name):
-        click(server, server.action_rects()[name].center())
-
-    press("open")
+    press(server, "do:open")
     assert core.sent("chat.fetch_attachment")[-1]["open"] is True
-    press("reveal")
+    press(server, "do:reveal")
     assert core.sent("chat.reveal") == [{"message_id": "m1", "attachment_id": "a1"}]
-    press("copy")
+    press(server, "do:copy")
     assert QApplication.clipboard().mimeData().urls()[0].toLocalFile() == str(path).replace("\\", "/")
-    press("cloud")
+    press(server, "do:cloud")
     assert core.sent("chat.remove_cloud") == [] and server._armed == ("cloud", "a1")
-    press("cloud")
+    press(server, "do:cloud")
     assert core.sent("chat.remove_cloud") == [{"id": "m1"}]
-    key(server, Qt.Key_Delete)
+    key(desk, Qt.Key_Delete)
     assert core.sent("chat.delete") == []
-    key(server, Qt.Key_Delete)
+    key(desk, Qt.Key_Delete)
     assert core.sent("chat.delete") == [{"id": "m1"}]
-
-
-def test_the_buttons_under_the_content_fit_their_zone():
-    server, _core, _desk, _ = view([msg(1)])
-    module(server, "docs")
-    server.choose("a1")
-    area = server.rects()["actions"]
-    rects = server.action_rects()
-    assert list(rects) == [k for k, _ in server_view.ACTIONS]
-    assert all(area.adjusted(-1, -1, 1, 1).contains(r) for r in rects.values())
-    head = server.rects()["head"]
-    assert all(head.adjusted(-1, -1, 1, 1).contains(r) for r in server.tool_rects().values())
+    server.act("delete")
+    press(server, "do:cancel")
+    assert server._armed is None and len(core.sent("chat.delete")) == 1
+    desk.hide()
 
 
 def test_clean_says_how_much_first_and_frees_it_on_the_second_press(tmp_path):
@@ -345,16 +329,13 @@ def test_clean_says_how_much_first_and_frees_it_on_the_second_press(tmp_path):
     path.write_bytes(b"x")
     server, core, _desk, _ = view([msg(1, att(1, "a.png", size=10, local_path=str(path), kept=1)), msg(2)])
 
-    def press():
-        click(server, server.tool_rects()["clean"].center())
-
-    press()
+    press(server, "tool:clean")
     assert core.sent("chat.clean") == [] and "1 archivo " in server._note and server._warn
-    press()
-    assert core.sent("chat.clean") == [{"category": None}] and "2 archivos" in server._note
-    module(server, "docs")
-    press()
-    assert core.sent("chat.clean") == [{"category": None}] and "nada que limpiar" in server._note
+    press(server, "tool:clean")
+    assert core.sent("chat.clean") == [{"category": "images"}] and "2 archivos" in server._note
+    server.choose_category("docs")
+    press(server, "tool:clean")
+    assert len(core.sent("chat.clean")) == 1 and "nada que limpiar" in server._note
 
 
 def test_dropping_on_the_panel_sends_at_once(tmp_path):
@@ -373,15 +354,15 @@ def test_paste_sends_copied_files_and_screenshots_but_never_text(tmp_path):
     doc = tmp_path / "a.pdf"
     doc.write_bytes(b"%PDF")
     QApplication.clipboard().setText("un texto")
-    click(server, server.tool_rects()["paste"].center())
+    press(server, "tool:paste")
     assert core.sent("chat.send") == [] and "solo se envían archivos" in server._note
     QApplication.clipboard().setMimeData(urls(doc))
-    key(server, Qt.Key_V, Qt.ControlModifier)
+    server.handle_key(QKeyEvent(QEvent.KeyPress, Qt.Key_V, Qt.ControlModifier))
     assert [Path(p) for p in core.sent("chat.send")[-1]["paths"]] == [doc]
     image = QImage(8, 8, QImage.Format_RGB32)
     image.fill(Qt.red)
     QApplication.clipboard().setImage(image)
-    click(server, server.tool_rects()["paste"].center())
+    press(server, "tool:paste")
     shot = Path(core.sent("chat.send")[-1]["paths"][0])
     assert shot.suffix == ".png" and shot.is_file()
 
@@ -395,8 +376,8 @@ def test_the_file_dialog_opens_after_the_desktop_steps_back(monkeypatch, tmp_pat
         assert parent is None and core.calls[-1][0] == "step_back"
         return [str(chosen)], ""
 
-    monkeypatch.setattr(server_view.QFileDialog, "getOpenFileNames", dialog)
-    click(server, server.tool_rects()["send"].center())
+    monkeypatch.setattr(serverView.QFileDialog, "getOpenFileNames", dialog)
+    press(server, "tool:send")
     assert core.sent("chat.send") == [{"paths": [str(chosen)]}]
 
 
@@ -409,59 +390,27 @@ def test_a_refused_file_says_why():
 
 # ---------- mostrar y ocultar ----------
 
-def test_it_hides_and_shows_without_remembering_it():
-    server, core, desk, _sight = view([msg(1)])
-    changes = []
-    server.shown_changed.connect(changes.append)
-    module(server, "docs")
-    server.toggle()
-    finish(server)
-    assert not server.shown and server.isHidden() and server.selected == ""
-    assert core.sent("config.set_option") == []  # el escritorio arranca siempre con sus modelos
-    assert not desk.grab().isNull()
-    server.toggle()
-    assert server.shown and not server.isHidden() and changes == [False, True]
-
-
-def test_it_is_placed_by_the_scene_and_goes_away_with_it():
-    server, _core, _desk, _ = view([msg(1)], shown=False)
-    assert server.isHidden() and not server.shown
-    server.set_embedded(DETAIL)
-    assert server.shown and not server.isHidden() and server.geometry() == DETAIL.toAlignedRect()
-    server.set_embedded(None)
-    assert not server.shown and server.trace.leaving and not server.isHidden()  # se recoge antes de irse
-    finish(server)
-    assert server.isHidden()
-
-
-def test_hidden_from_the_start_it_asks_for_nothing_and_still_notifies():
-    server, core, _desk, _ = view(shown=False, front=True)
-    said = []
-    server.notify.connect(said.append)
-    assert not server.shown and core.sent("chat.history") == []
-    server.on_event({"kind": "message", "message": msg(1, device="movil"), "incoming": True})
-    assert said
-
-
 def test_there_is_no_setting_to_keep_it_open():
     assert "server_desktop" not in config.DEFAULTS and "server_desktop" not in core_app.OPTIONS
 
 
 def test_the_status_says_why_and_showing_it_again_retries_a_wrong_password():
     server, core, _desk, _ = view(state="auth_error")
-    assert ("chat.reload", {}) in core.calls
+    server.wake()  # Ctrl+Shift+C: quizá ya se corrigió la contraseña
+    assert ("chat.reload", {}) in core.calls and core.sent("chat.refresh")
     text, tone = server.status()
-    assert text.startswith("No se pudo entrar") and "contraseña" in text and tone == "warn"
+    assert "CHAT_PASSWORD" in text and "Ctrl+Shift+C" in text and tone == "warn"
     server.on_event({"kind": "connection", "state": "offline", "detail": "Falta crear la base de datos"})
-    assert server.status()[0] == "Sin conexión · Falta crear la base de datos"
-    server.on_event({"kind": "connection", "state": "offline", "detail": server_view.NO_NETWORK})
-    assert server.status()[0] == "Sin conexión · los archivos saldrán al volver"
-    _online, calls, _d, _s = view()
+    assert server.status()[0] == "Falta crear la base de datos"
+    server.on_event({"kind": "connection", "state": "offline", "detail": serverView.NO_NETWORK})
+    assert server.status()[0] == "Los archivos saldrán al volver"
+    online, calls, _d, _s = view()
+    online.wake()
     assert ("chat.reload", {}) not in calls.calls
-    starting, calls, _d, _s = view(state="unconfigured")  # el servicio aún no leyó el .env
-    assert starting.state == "connecting" and ("chat.reload", {}) not in calls.calls
-    missing, calls, _d, _s = view(state="unconfigured", detail="Faltan: CHAT_EMAIL")
-    assert "CHAT_EMAIL" in missing.status()[0] and ("chat.reload", {}) in calls.calls
+    starting, _calls, _d, _s = view(state="unconfigured")  # el servicio aún no leyó el .env
+    assert starting.state == "connecting"
+    missing, _calls, _d, _s = view(state="unconfigured", detail="Faltan: CHAT_EMAIL")
+    assert "CHAT_EMAIL" in missing.status()[0]
 
 
 def test_it_paints_in_every_state(tmp_path):
@@ -471,11 +420,10 @@ def test_it_paints_in_every_state(tmp_path):
                 msg(3, att(3, "c.png", kept=2), cloud=0)]
     for state in ("online", "offline", "unconfigured", "auth_error", "connecting"):
         server, _core, desk, _ = view(messages, state)
-        module(server, "images")
         server.choose("a1")
-        server._dragging = state == "offline"
+        server._set_dragging(state == "offline")
         assert not desk.grab().isNull()
-        module(server, "video")  # una categoría vacía
+        server.choose_category("video")  # una categoría vacía
         assert not desk.grab().isNull()
 
 

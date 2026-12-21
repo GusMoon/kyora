@@ -30,7 +30,7 @@ KEY_FILE = "control.key"
 
 
 def load_key(folder):
-    """La clave del Control (se crea la primera vez y se guarda en %APPDATA%\\Kyora\\control.key)."""
+    """La clave del Control (se crea la primera vez y se guarda en %APPDATA%\\kyora\\control.key)."""
     path = folder / KEY_FILE
     try:
         key = path.read_text(encoding="utf-8").strip()

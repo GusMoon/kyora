@@ -2,10 +2,10 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/KYORA/data/dock_store.dart';
-import 'package:kyora_mobile/KYORA/data/installed_apps.dart';
-import 'package:kyora_mobile/KYORA/state/dock_controller.dart';
-import 'package:kyora_mobile/KYORA/util/format.dart';
+import 'package:kyora_mobile/kyora/data/dockStore.dart';
+import 'package:kyora_mobile/kyora/data/installedApps.dart';
+import 'package:kyora_mobile/kyora/state/dockController.dart';
+import 'package:kyora_mobile/kyora/util/format.dart';
 
 final _png = base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==');
 

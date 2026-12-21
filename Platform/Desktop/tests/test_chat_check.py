@@ -72,7 +72,7 @@ def test_check_explains_the_common_failures_in_spanish_without_leaking_secrets()
     code, text, _ = run(fail="login")
     assert code == 1 and "correo o la contraseña" in text and "secreta" not in text
     code, text, _ = run(fail="ensure_default_conversation")
-    assert code == 1 and "Server/supabase/schema.sql" in text
+    assert code == 1 and "docs/data/schema.sql" in text
     code, text, _ = run(["--send"], fail="send_message")
     assert code == 1 and "schema.sql" in text
 

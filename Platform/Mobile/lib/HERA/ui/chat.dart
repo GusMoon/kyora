@@ -7,14 +7,15 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../KYORA/data/chat_backend.dart';
-import '../../KYORA/data/fs_vault.dart';
-import '../../KYORA/data/hera_chat.dart';
-import '../../KYORA/util/format.dart';
-import '../../KYORA/util/picker.dart';
-import '../data/phone_library.dart';
+import '../../kyora/data/chatBackend.dart';
+import '../../kyora/data/fsVault.dart';
+import '../../kyora/data/heraChat.dart';
+import '../../kyora/util/format.dart';
+import '../../kyora/util/picker.dart';
+import '../data/phoneLibrary.dart';
 import '../state/chat.dart';
-import '../state/hera_state.dart';
+import '../app.dart' show HeraSession;
+import '../state/heraState.dart';
 import '../theme/widgets.dart';
 import 'actions.dart';
 import 'common.dart';
@@ -28,18 +29,37 @@ class ChatTab extends StatefulWidget {
 
 class _ChatTabState extends State<ChatTab> {
   final _text = TextEditingController();
+  HeraState? _state;
   HeraChat? _chat;
+  bool _visible = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_chat != null) return;
-    final chat = _chat = HeraScope.of(context).chat;
-    WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(chat.setVisible(true)));
+    final state = _state = HeraScope.of(context);
+    _chat = state.chat;
+    state.addListener(_seen);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _seen());
+  }
+
+  /// Solo cuenta como vista con la sección puesta: al deslizar, la página se asoma antes de llegar.
+  void _seen() {
+    final visible = mounted && _state!.tab == HeraTab.chat;
+    if (visible == _visible) return;
+    _visible = visible;
+    unawaited(_chat!.setVisible(visible));
+  }
+
+  Future<void> _rename() async {
+    final settings = _state!.settings;
+    final name = await heraAskText(context, title: '¿Cómo quieres llamarlo?', initial: settings.adminName);
+    if (name != null) await settings.setAdminName(name);
   }
 
   @override
   void dispose() {
+    _state?.removeListener(_seen);
     unawaited(_chat?.setVisible(false));
     _text.dispose();
     super.dispose();
@@ -94,8 +114,22 @@ class _ChatTabState extends State<ChatTab> {
     final state = HeraScope.of(context);
     final chat = state.chat;
     return ListenableBuilder(
-      listenable: Listenable.merge([chat, state.network]),
+      listenable: Listenable.merge([chat, state.network, state.settings]),
       builder: (context, _) {
+        if (state.guest) {
+          return Padding(
+            padding: const EdgeInsets.all(12),
+            child: Center(
+              child: HeraEmpty(
+                key: const Key('chat-locked'),
+                icon: Icons.lock_rounded,
+                text: 'Para escribirle al administrador entra con tu correo y tu contraseña. Mientras tanto puedes usar todo lo que no necesita internet.',
+                action: 'Entrar con mi correo',
+                onAction: HeraSession.of(context).signIn,
+              ),
+            ),
+          );
+        }
         // lo de abajo primero: la lista va al revés para quedar siempre en lo último
         final items = <Object>[...chat.messages, ...chat.pending].reversed.toList();
         return Column(
@@ -104,9 +138,10 @@ class _ChatTabState extends State<ChatTab> {
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
               child: Row(
                 children: [
-                  const HeraAvatar(name: 'Administrador', size: 38),
+                  HeraAvatar(name: state.settings.adminName, size: 38),
                   const SizedBox(width: 10),
-                  Expanded(child: Text('Administrador', style: hTitle(16))),
+                  Expanded(child: Text(state.settings.adminName, key: const Key('chat-name'), maxLines: 1, overflow: TextOverflow.ellipsis, style: hTitle(16))),
+                  IconButton(key: const Key('chat-rename'), tooltip: 'Cambiar nombre', onPressed: () => unawaited(_rename()), icon: Icon(Icons.edit_rounded, size: 18, color: Hc.muted)),
                 ],
               ),
             ),
@@ -143,7 +178,7 @@ class _ChatTabState extends State<ChatTab> {
                   padding: const EdgeInsets.all(10),
                   child: Row(
                     children: [
-                      const Icon(Icons.schedule_send_rounded, size: 18, color: Hc.wine),
+                      Icon(Icons.schedule_send_rounded, size: 18, color: Hc.wine),
                       const SizedBox(width: 8),
                       Expanded(child: Text('Mensajes guardados en el teléfono. Se enviarán en cuanto haya Wi-Fi.', style: hBody(12, color: Hc.ink))),
                     ],
@@ -323,7 +358,7 @@ class _PendingBubble extends StatelessWidget {
           if (path != null && kindOfFile(message.fileName!) == FileKind.image)
             ClipRRect(
               borderRadius: BorderRadius.circular(10),
-              child: Image.file(File(path), width: 160, fit: BoxFit.cover, cacheWidth: 320, errorBuilder: (_, _, _) => const Icon(Icons.image_rounded, color: Hc.onWine)),
+              child: Image.file(File(path), width: 160, fit: BoxFit.cover, cacheWidth: 320, errorBuilder: (_, _, _) => Icon(Icons.image_rounded, color: Hc.onWine)),
             ),
           if (path != null) Text(message.fileName!, maxLines: 1, overflow: TextOverflow.ellipsis, style: hBody(13, color: Hc.onWine, weight: 700)),
           if (message.body.isNotEmpty) Text(message.body, style: hBody(14, color: Hc.onWine)),
@@ -332,7 +367,7 @@ class _PendingBubble extends StatelessWidget {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.schedule_rounded, size: 12, color: Hc.sand),
+                Icon(Icons.schedule_rounded, size: 12, color: Hc.sand),
                 const SizedBox(width: 4),
                 Text('En espera', style: hMono(10, color: Hc.sand)),
               ],

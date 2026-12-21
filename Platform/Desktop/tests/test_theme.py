@@ -5,7 +5,7 @@ from kyora.ui.theme import THEME
 def test_theme_is_consistent():
     assert THEME.panel_radius == THEME.card_radius == THEME.radius == 0  # esquinas rectas
     assert THEME.insets() == (0, 0, 0, 0)  # sin marco: las ventanas usan toda la pantalla
-    assert (THEME.text_px, THEME.label_px) == (15, 12)  # contenido y rótulos (Docs/DISEÑO.md)
+    assert (THEME.text_px, THEME.label_px) == (15, 12)  # contenido y rótulos (docs/diseno.md)
     assert THEME.focus_radius == 8  # la ventana activa sigue como Windows 11
     assert 0 < THEME.desk_veil < 0.5  # el fondo de pantalla se ve: el velo es ligero
     assert 24 <= THEME.model_fps <= 30  # el modelo, fluido pero sin gastar de más

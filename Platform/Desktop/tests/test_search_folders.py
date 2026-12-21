@@ -6,7 +6,7 @@ import pytest
 
 from kyora import app as kyora_app
 from kyora.config import DEFAULTS
-from kyora.search import files_index, folders
+from kyora.search import filesIndex, folders
 
 
 @pytest.fixture
@@ -53,17 +53,17 @@ def test_human_size_and_short_path():
 
 def test_file_index_skips_ranks_and_filters(home):
     tmp, _ = home
-    entries = files_index.walk([str(tmp)])
+    entries = filesIndex.walk([str(tmp)])
     paths = {os.path.relpath(p, tmp) for _, p, _ in entries}
     assert os.path.join("Documents", "Proyecto", "informe final.txt") in paths
     assert not any("node_modules" in p or ".oculto" in p for p in paths)
-    hits = files_index.rank(entries, "INFORME")
+    hits = filesIndex.rank(entries, "INFORME")
     assert [h["name"] for h in hits] == ["Informe", "informe final.txt"]  # empiezan igual: la ruta corta primero
-    assert [h["name"] for h in files_index.rank(entries, "inform", only="file")] == ["informe final.txt"]
-    assert [h["name"] for h in files_index.rank(entries, "yecto", only="dir")] == ["Proyecto"]  # contiene
-    assert files_index.rank(entries, "  ") == []
-    assert len(files_index.rank(entries, "", limit=1)) == 0
-    index = files_index.FileIndex(lambda: [str(tmp)])
+    assert [h["name"] for h in filesIndex.rank(entries, "inform", only="file")] == ["informe final.txt"]
+    assert [h["name"] for h in filesIndex.rank(entries, "yecto", only="dir")] == ["Proyecto"]  # contiene
+    assert filesIndex.rank(entries, "  ") == []
+    assert len(filesIndex.rank(entries, "", limit=1)) == 0
+    index = filesIndex.FileIndex(lambda: [str(tmp)])
     index.rebuild()
     assert index.ready.is_set() and len(index) == len(entries)
     assert index.search("notas")[0]["name"] == "notas.md"
@@ -76,7 +76,7 @@ def _kyora(tmp_path):
     ready = threading.Event()
     ready.set()
     k.index = types.SimpleNamespace(search=lambda text, limit: [], ready=ready)
-    k.files = files_index.FileIndex(lambda: [str(tmp_path)])
+    k.files = filesIndex.FileIndex(lambda: [str(tmp_path)])
     k.files.rebuild()
     return k
 

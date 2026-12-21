@@ -1,4 +1,4 @@
-import '../data/sync_rows.dart';
+import '../data/syncRows.dart';
 
 const _keep = Object();
 
@@ -9,7 +9,7 @@ const eventColors = ['#4fb4ff', '#c8f73a', '#ff5a1f', '#ff4fd8', '#ffd23f', '#7c
 const defaultCalendar = 'Personal';
 
 /// Un evento del calendario: algo que pasa a una hora (o todo el día). Vive en el teléfono y en Supabase (tabla `events`, ver
-/// `Server/supabase/calendar.sql`). Ids uuid del dispositivo, horas en UTC, gana el `updatedAt` más reciente y el borrado es suave.
+/// `docs/data/calendar.sql`). Ids uuid del dispositivo, horas en UTC, gana el `updatedAt` más reciente y el borrado es suave.
 class CalendarEvent implements SyncRow {
   const CalendarEvent({
     required this.id,

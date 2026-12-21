@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/KYORA/data/chat_backend.dart';
-import 'package:kyora_mobile/KYORA/models/bridge.dart';
-import 'package:kyora_mobile/KYORA/state/bridge_controller.dart';
+import 'package:kyora_mobile/kyora/data/chatBackend.dart';
+import 'package:kyora_mobile/kyora/models/bridge.dart';
+import 'package:kyora_mobile/kyora/state/bridgeController.dart';
 
-import 'fake_bridge.dart';
+import 'fakeBridge.dart';
 
 void main() {
   var clock = DateTime.utc(2026, 12, 6, 12);
@@ -194,7 +194,7 @@ void main() {
     test('solo los proyectos abiertos, uno por carpeta principal: lo de sus subcarpetas es suyo y las sesiones sueltas no salen', () async {
       backend.opened = ['C:\\repos\\kyora', 'c:/repos/kyora/', 'C:\\repos\\web'];
       backend.sessionList = [
-        session('m1', SessionState.working, project: 'Mobile', cwd: 'C:\\repos\\kyora\\Platform\\Mobile', at: clock),
+        session('m1', SessionState.working, project: 'Mobile', cwd: 'C:\\repos\\kyora\\platform\\Mobile', at: clock),
         session('x1', SessionState.working, project: 'otro', cwd: 'D:\\otro', at: clock),
       ];
       backend.catalogValue = ClaudeCatalog(projects: [
@@ -245,7 +245,7 @@ void main() {
     });
 
     test('pathInside: rutas de Windows sin importar mayúsculas ni barras, y sin confundir carpetas hermanas', () {
-      expect(pathInside('c:/Repos/Kyora/Platform', 'C:\\repos\\kyora\\'), isTrue);
+      expect(pathInside('c:/Repos/kyora/Platform', 'C:\\repos\\kyora\\'), isTrue);
       expect(pathInside('C:\\repos\\kyora', 'C:\\repos\\kyora'), isTrue);
       expect(pathInside('C:\\repos\\kyora-web', 'C:\\repos\\kyora'), isFalse);
     });

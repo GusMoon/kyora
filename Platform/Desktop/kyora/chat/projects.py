@@ -1,7 +1,7 @@
-"""Los proyectos de esta PC para la sección CLAUDE del móvil (ver Server/supabase/puente.sql, apartado 5).
+"""Los proyectos de esta PC para la sección CLAUDE del móvil (ver docs/data/puente.sql, apartado 5).
 
 - **Proyectos abiertos**: los que abriste desde el móvil (`claude_projects_get`), cada uno la carpeta principal de un repositorio
-  (si eliges `kyora/Platform/Mobile`, se abre `kyora`). **Un chat por proyecto**: lo de sus subcarpetas cuenta como suyo.
+  (si eliges `kyora/platform/mobile`, se abre `kyora`). **Un chat por proyecto**: lo de sus subcarpetas cuenta como suyo.
 - **Catálogo**: de cada proyecto abierto se cuentan sus chats de Claude Code (los `.jsonl` de `~/.claude/projects` abiertos en su
   carpeta o dentro), el más reciente primero; el móvil sigue siempre el último. Se publica con `claude_catalog_set` cada minuto
   (solo si cambió) o cuando el móvil lo pide.
@@ -32,7 +32,7 @@ BAD_NAME = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 
 def project_folder(cwd, exists=os.path.exists):
     """La carpeta del proyecto en el que se trabaja: la del repositorio (la que tiene `.git`) que contiene `cwd`, o `cwd` si no hay ninguno.
-    Así una sesión abierta en `kyora/Platform/Mobile` cuenta como del proyecto `kyora`, no como «Mobile»."""
+    Así una sesión abierta en `kyora/platform/mobile` cuenta como del proyecto `kyora`, no como «Mobile»."""
     if not cwd:
         return None
     here = Path(str(cwd))
@@ -122,7 +122,7 @@ def _iso(seconds):
 class Catalog:
     """Lee la carpeta de proyectos y sus chats. Guarda lo ya leído de cada chat (solo se vuelve a leer si cambió).
 
-    Los chats de un proyecto son **todos** los que se abrieron en su carpeta **o en cualquiera de dentro** (`kyora/Platform/Mobile` es de
+    Los chats de un proyecto son **todos** los que se abrieron en su carpeta **o en cualquiera de dentro** (`kyora/platform/mobile` es de
     `kyora`): un solo proyecto por nombre, sin «Mobile», «Desktop»… sueltos. Cada chat lleva su carpeta (`cwd`): para reabrirlo, Claude
     Code tiene que arrancar ahí."""
 

@@ -2,8 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import 'ui/widgets/app_backdrop.dart';
-import 'ui/widgets/cut_border.dart';
+import 'ui/widgets/appBackdrop.dart';
+import 'ui/widgets/cutBorder.dart';
 
 /// El azul del holograma: el acento de la app cuando no suena nada.
 const holoBlue = Color(0xFF4FB4FF);

@@ -183,7 +183,7 @@ class ChatService:
         return self.client if self._ready.is_set() and self.client is not None else None
 
     def configured(self):
-        """¿Hay credenciales en Server/supabase/.env? Sin ellas el Server (y lo que cuelga de él) no funciona nunca."""
+        """¿Hay credenciales en server/supabase/.env? Sin ellas el Server (y lo que cuelga de él) no funciona nunca."""
         return self.state != "unconfigured"
 
     def max_bytes(self):
@@ -918,7 +918,7 @@ class ChatService:
 
     def devices(self):
         """Cómo está cada dispositivo según Supabase (`device_status()` de puente.sql): [{device, last_seen,
-        age_seconds, online, info}]. Va por la red: el escritorio (desk_scene.py) lo pide en un hilo."""
+        age_seconds, online, info}]. Va por la red: el escritorio (deskScene.py) lo pide en un hilo."""
         client = self.client_ready()
         if client is None:
             raise ActionError("offline", "Sin conexión con Supabase")

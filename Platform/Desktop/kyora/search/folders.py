@@ -84,7 +84,7 @@ def human_size(n):
 
 
 def short_path(path, keep=3):
-    """"…\\Documents\\Kyora\\code": la carpeta que contiene algo, abreviada para una fila del buscador."""
+    """"…\\Documents\\kyora\\code": la carpeta que contiene algo, abreviada para una fila del buscador."""
     home = os.path.expanduser("~")
     if os.path.normcase(path).startswith(os.path.normcase(home)):
         path = "~" + path[len(home):]

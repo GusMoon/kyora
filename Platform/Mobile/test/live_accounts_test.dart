@@ -6,14 +6,14 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/KYORA/data/chat_backend.dart';
-import 'package:kyora_mobile/KYORA/data/chat_repository.dart';
-import 'package:kyora_mobile/KYORA/models/profile.dart';
+import 'package:kyora_mobile/kyora/data/chatBackend.dart';
+import 'package:kyora_mobile/kyora/data/chatRepository.dart';
+import 'package:kyora_mobile/kyora/models/profile.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 Map<String, String> readEnv() {
   final values = <String, String>{};
-  for (final raw in File('../../Server/supabase/.env').readAsLinesSync()) {
+  for (final raw in File('../../server/supabase/.env').readAsLinesSync()) {
     final line = raw.trim();
     if (line.isEmpty || line.startsWith('#') || !line.contains('=')) continue;
     final at = line.indexOf('=');
@@ -38,7 +38,7 @@ void main() {
     await repo.signIn(env['CHAT_EMAIL']!, env['CHAT_PASSWORD']!);
 
     final me = await repo.myProfile();
-    expect(me, isNotNull, reason: 'sin perfil: ¿ejecutaste Server/supabase/schema.sql con tu usuario ya creado?');
+    expect(me, isNotNull, reason: 'sin perfil: ¿ejecutaste docs/data/schema.sql con tu usuario ya creado?');
     expect(me!.role, Role.admin);
     // ignore: avoid_print
     print('Perfil: ${me.username} (${me.role.name})');

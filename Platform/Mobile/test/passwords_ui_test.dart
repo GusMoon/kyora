@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/KYORA/ui/widgets/flat_form.dart';
-import 'package:kyora_mobile/KYORA/ui/widgets/cyber_panel.dart';
-import 'package:kyora_mobile/KYORA/data/chat_backend.dart';
-import 'package:kyora_mobile/KYORA/state/passwords_controller.dart';
-import 'package:kyora_mobile/KYORA/theme.dart';
-import 'package:kyora_mobile/KYORA/ui/passwords_page.dart';
+import 'package:kyora_mobile/kyora/ui/widgets/flatForm.dart';
+import 'package:kyora_mobile/kyora/ui/widgets/cyberPanel.dart';
+import 'package:kyora_mobile/kyora/data/chatBackend.dart';
+import 'package:kyora_mobile/kyora/state/passwordsController.dart';
+import 'package:kyora_mobile/kyora/theme.dart';
+import 'package:kyora_mobile/kyora/ui/passwordsPage.dart';
 
 import 'password_vault_test.dart' show FakePasswordBackend;
 

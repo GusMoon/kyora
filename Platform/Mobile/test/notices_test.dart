@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/KYORA/data/phone_notifications.dart';
-import 'package:kyora_mobile/KYORA/state/notice_center.dart';
-import 'package:kyora_mobile/KYORA/theme.dart';
-import 'package:kyora_mobile/KYORA/ui/holo/holo_menu.dart';
-import 'package:kyora_mobile/KYORA/ui/notices/notice_layer.dart';
+import 'package:kyora_mobile/kyora/data/phoneNotifications.dart';
+import 'package:kyora_mobile/kyora/state/noticeCenter.dart';
+import 'package:kyora_mobile/kyora/theme.dart';
+import 'package:kyora_mobile/kyora/ui/holo/holoMenu.dart';
+import 'package:kyora_mobile/kyora/ui/notices/noticeLayer.dart';
 
 import 'sections.dart';
 

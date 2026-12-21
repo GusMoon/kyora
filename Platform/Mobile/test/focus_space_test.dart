@@ -2,10 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/KYORA/data/system_info.dart';
-import 'package:kyora_mobile/KYORA/state/system_controller.dart';
-import 'package:kyora_mobile/KYORA/theme.dart';
-import 'package:kyora_mobile/KYORA/ui/widgets/focus_space.dart';
+import 'package:kyora_mobile/kyora/data/systemInfo.dart';
+import 'package:kyora_mobile/kyora/state/systemController.dart';
+import 'package:kyora_mobile/kyora/theme.dart';
+import 'package:kyora_mobile/kyora/ui/widgets/focusSpace.dart';
 
 void main() {
   tearDown(() => FocusSpace.last = null);

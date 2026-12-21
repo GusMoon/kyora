@@ -1,6 +1,6 @@
 from PySide6.QtWidgets import QApplication
 
-from kyora.ui.search_list import ResultList, section_of
+from kyora.ui.searchList import ResultList, section_of
 from kyora.ui.theme import THEME
 
 app = QApplication.instance() or QApplication([])

@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
-import '../data/speech_input.dart';
+import '../data/speechInput.dart';
 
 /// El dictado de un campo de texto (el Chat y Notes lo comparten): lo que se oye se **añade al final** de lo que ya hay, primero en parcial y
 /// luego fijo. No envía ni guarda nada: avisa con [onChange] (`text`: cambió el texto del campo) y quien lo usa decide.

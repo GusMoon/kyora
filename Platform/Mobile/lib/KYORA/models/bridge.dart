@@ -1,5 +1,5 @@
 /// Lo que el móvil sabe del puente con la PC: si Kyora de escritorio está encendida, qué hace cada sesión de Claude Code y lo que va y
-/// viene entre los dos (prompts, permisos y preguntas). Todo sale de `Server/supabase/puente.sql`.
+/// viene entre los dos (prompts, permisos y preguntas). Todo sale de `docs/data/puente.sql`.
 library;
 
 /// Cómo está un dispositivo (la PC) según Supabase: contado por el servidor, así no importa la hora del móvil.
@@ -32,7 +32,7 @@ class DeviceStatus {
   }
 }
 
-/// La dirección del Control de la PC en la Wi-Fi y la clave para entrar (ver `Platform/Desktop/kyora/control/server.py`).
+/// La dirección del Control de la PC en la Wi-Fi y la clave para entrar (ver `platform/desktop/kyora/control/server.py`).
 class LanAddress {
   const LanAddress({required this.host, required this.port, required this.key});
 

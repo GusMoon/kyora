@@ -1,32 +1,43 @@
-"""Arranque de la interfaz Qt: crea el escritorio de Kyora (la hora, la banda de abajo, el árbol, la PC con sus
-carpetas y el servidor con el Server), las ventanas
+"""Arranque de la interfaz Qt: crea el escritorio de Kyora (el reactor, los paneles de las dos columnas y el mapa de la
+familia; ver docs/design/designSystem.md), las ventanas
 emergentes (el buscador con las notas, y la de música, wifi, Bluetooth, configuración y calendario) y las escuadras de
 las ventanas, y los conecta con el núcleo. No hay marco: las ventanas usan toda la pantalla."""
 import logging
+import os
 import threading
 import time
 from dataclasses import replace
 
-from PySide6.QtCore import QObject, QPoint, QTimer, Signal, Slot
+from PySide6.QtCore import QObject, QPoint, QTimer, QUrl, Signal, Slot
+from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QApplication, QToolTip, QWidget
 
+from kyora import config as config_module
+from kyora.core import deskMenu
+from kyora.system.audioMeter import AudioMeter
 from kyora.ui import fonts
 from kyora.ui.accent import palette_from_path, wallpaper_palette
-from kyora.ui.control_grid import GridOverlay
-from kyora.ui.desk_scene import DeskScene
+from kyora.ui.controlGrid import GridOverlay
 from kyora.ui.desknotice import DesktopNotice
-from kyora.ui.explorer import file_icons
-from kyora.ui.files_panel import FilesPanel
+from kyora.ui.deskOptions import DeskOptions
+from kyora.ui.deskScene import DeskScene
+from kyora.ui.deskSide import DeskSide
+from kyora.ui.explorer import fileIcons
+from kyora.ui.familyMap import FamilyMap
+from kyora.ui.familyPanel import FamilyPanel
+from kyora.ui.foldersPanel import FoldersPanel
 from kyora.ui.frame import RingOverlay
+from kyora.ui.hudPanel import FocusBoard
 from kyora.ui.hudscreen import HudScreen
+from kyora.ui.musicPanel import MusicPanel
 from kyora.ui.popcard import CardWindow
 from kyora.ui.powerscreen import PowerScreen
 from kyora.ui.search import SearchPopout, _css
-from kyora.ui.server_view import ServerView
+from kyora.ui.serverView import ServerView
 from kyora.ui.switcher import WaitingStack
 from kyora.ui.theme import THEME, Theme
 from kyora.ui.transition import WindowTransition
-from kyora.ui.wallpaper_mode import WallpaperMode
+from kyora.ui.wallpaperMode import WallpaperMode
 from kyora.ui.win import ScreenMap, hwnd_of
 
 log = logging.getLogger("kyora.ui")
@@ -34,6 +45,7 @@ log = logging.getLogger("kyora.ui")
 SIGNAL_POLL_MS = 300  # deja que Python atienda Ctrl+C aunque Qt tenga el control (y es el latido de la interfaz)
 STALL_MS = 150  # un latido que llega más tarde que esto: la interfaz estuvo trabada
 STALL_LOG_SECONDS = 10
+MUSIC_AFTER_MS = 4000  # las canciones del panel se piden cuando Kyora ya arrancó
 
 
 class UiBridge(QObject):
@@ -41,7 +53,7 @@ class UiBridge(QObject):
 
     state_changed = Signal(object)
     search_open = Signal(str)  # con el modo: "" o "notes"
-    server_toggle = Signal()  # Ctrl+Shift+C: el Server del escritorio se muestra o se oculta
+    server_toggle = Signal()  # Ctrl+Shift+C: el escritorio al frente, con el teclado en el panel del Server
     search_close = Signal()
     toast = Signal(str)
     focus_target = Signal(object)
@@ -56,15 +68,17 @@ class UiBridge(QObject):
     page_open = Signal(str)  # el buscador pidió una página: wifi, bluetooth, config o clock
     page_toggle = Signal(str)  # un atajo abre o cierra una página (Ctrl+Alt+C: la configuración)
     control_desk = Signal(str, object)  # el móvil maneja el escritorio: ("open" | "act" | "close", datos)
-    control_grid = Signal(str, object)  # la cuadrícula del Control del móvil: ("open" | "hover" | "close", datos)
+    controlGrid = Signal(str, object)  # la cuadrícula del Control del móvil: ("open" | "hover" | "close", datos)
     music_result = Signal(object)
     chat_event = Signal(object)  # lo que pasa en el Server: archivos, estados y conexión
+    family_event = Signal(object)  # el chat y el mapa de la familia (kyora/family/service.py)
+    sections_changed = Signal(object)  # {sección: encendida}: se encendió o se apagó una (Configuración o el móvil)
     bluetooth_result = Signal(object)
     directory_event = Signal(object)
     desktops_overview = Signal(object)  # Win+Alt+↑/↓: los números de los escritorios
     transition_end = Signal()  # las apps ya están en su sitio
     slide = Signal(object)  # cambio de escritorio: {old, new, offset, done}
-    wallpaper_mode = Signal(object)  # Win+W: {images, folder, current}
+    wallpaperMode = Signal(object)  # Win+W: {images, folder, current}
     desktops_hide = Signal()  # al soltar Win+Alt
     wallpaper_changed = Signal(str)  # el carrusel puso un fondo: se recolorea Kyora
     palette_ready = Signal(object)  # (turno, colores) calculados en un hilo
@@ -111,7 +125,7 @@ def apply_theme(app, roots, theme):
     """Pone colores nuevos en marcha: cada pieza que guarda `theme` recibe el nuevo, las que rehacen hojas de estilo
     lo hacen (`retheme`), y todo se repinta. Los tamaños no cambian, así que nada se recoloca."""
     app.setStyleSheet(_app_style(theme))
-    file_icons.shared().set_color(theme.second)
+    fileIcons.shared().set_color(theme.second)
     for root in roots:
         objects = [root] + (root.findChildren(QObject) if isinstance(root, QObject) else [])
         objects += getattr(root, "strips", [])  # el contorno de la ventana activa son cuatro ventanas sueltas
@@ -177,35 +191,34 @@ def build_ui(kyora, app, theme=THEME):
         children=children,
         call=call,
     )
-    # el escritorio (la torre y sus niveles), el panel de carpetas y el Server viven en el propio fondo: nunca quedan por
-    # encima de las ventanas. Las carpetas y el Server van en el detalle del nivel de almacenamiento (ver desk_scene.py).
-    def roots():
-        result = call("files.roots")
-        return result["data"] if result["ok"] else {}
-
-    def launch(row, ctrl):
-        hud.send_back()
-        kyora.invoke_async("search.launch", kind="path", id=row["id"], files=ctrl)
-
+    # ---------- el escritorio: el reactor en el centro y los paneles en las dos columnas ----------
     def open_page(page):
-        """Una página de Kyora (Música, Ajustes, el calendario…) que se abre desde un nivel de la torre."""
+        """Una página de Kyora (Música, Configuración, el calendario…) en su ventana emergente."""
         hud.send_back()
         card.show_page(page)
 
     def desk_awake():
-        """¿Se ve el escritorio? Al frente, o sin ventanas a la vista en este escritorio (la torre solo se mueve así)."""
+        """¿Se ve el escritorio? Al frente, o sin ventanas a la vista en este escritorio (el reactor solo se mueve así)."""
         manager = getattr(kyora, "manager", None)
         return hud.front or manager is None or not manager.visible_windows()
 
     def quick(key):
-        """Un acceso del equipo del nivel de abajo o de los ajustes."""
+        """Un acceso: una página de Kyora, una parte de Windows o algo que abre el núcleo."""
         if key in ("config", "wifi", "bluetooth"):
             open_page(key)
         elif key == "calendar":
             open_page("clock")
+        elif key == "desk":  # las secciones y las apps destacadas
+            open_page("config")
+            card.config.show_desk()
+        elif key == "map":
+            hud.bring_front()
+            family_map.toggle()
         else:
             hud.send_back()
-            if key == "search":
+            if key in ("photos", "tasks", "drives"):
+                kyora.invoke_async("system.open", key=key)
+            elif key == "search":
                 kyora.invoke_async("search.toggle")
             elif key == "wallpaper":
                 kyora.invoke_async("wallpaper.mode")
@@ -213,25 +226,79 @@ def build_ui(kyora, app, theme=THEME):
                 kyora.invoke_async("power.menu")
 
     def act(key):
-        """Un botón del detalle de un nivel: «open:música», «action:wifi»…"""
+        """Lo que se pulsó en el escritorio: «open:music», «action:wifi», «app:…», «server:images»…"""
         kind, _, name = key.partition(":")
         if kind == "action":
             quick(name)
+        elif kind == "app":  # una app destacada del reactor: se abre (y el escritorio se va detrás)
+            hud.send_back()
+            kyora.invoke_async("search.launch", kind="app", id=name)
+        elif kind == "server":
+            wake_server(name)
         elif name == "music":
             open_page("music")
         elif name == "notes":
             hud.send_back()
             kyora.invoke_async("search.open_mode", mode="notes")
 
-    files = FilesPanel(theme, hud, roots, children, launch)
-    server = ServerView(theme, hud, call, shown=False, in_sight=lambda: hud.front, step_back=lambda: hud.send_back())
-    scene = DeskScene(theme, hud, call, files=files, server=server, act=act, awake=desk_awake)
-    hud.attach_server(server)  # las teclas van primero a los paneles abiertos
-    hud.attach_layer(files)
+    def wake_server(category=""):
+        """El escritorio al frente y el teclado en el panel del Server (con una de sus categorías)."""
+        hud.bring_front()
+        server.wake()
+        if category:
+            server.choose_category(category)
+
+    def launch(path):  # una carpeta o un archivo, con lo que Windows tenga puesto
+        hud.send_back()
+        kyora.invoke_async("search.launch", kind="path", id=path)
+
+    meter = AudioMeter(active=lambda: scene.watched)  # mide el audio solo mientras se ve el reactor
+    scene = DeskScene(theme, hud, call, act=act, awake=desk_awake, audio=meter)
+    side = DeskSide(theme, hud, act, lambda level, muted: kyora.invoke_async("audio.set", level=level, muted=muted), hud.now)
+    server = ServerView(theme, hud, call, in_sight=desk_awake, step_back=hud.send_back)
+    folders = FoldersPanel(theme, hud, call, launch)
+    music = MusicPanel(theme, hud, kyora.invoke_async, card.music, act,
+                       remember=lambda playlist: kyora.invoke_async("desk.remember", playlist=playlist),
+                       playlist=desk_cfg.get("playlist"))
+    family = FamilyPanel(theme, hud, call, open_map=lambda member="": family_map.toggle(member), launch=launch,
+                         in_sight=desk_awake, step_back=hud.send_back)
+    family_map = FamilyMap(theme, hud, os.path.join(config_module.data_dir(), "mapa"),
+                           lambda url: QDesktopServices.openUrl(QUrl(url)))
+    panels = {"server": server, "files": folders, "music": music, "chat": family}  # sección -> su panel
     hud.attach_layer(scene)
+    board = FocusBoard(scene.set_focus)  # el holograma del reactor sigue a lo último que se mira
+    for panel in (side, folders, music, family, server, family_map):  # las teclas van primero al último
+        hud.attach_side(panel)
+        board.follow(panel)
+    family.people_changed.connect(family_map.set_people)
+
+    # Configuración › Escritorio: las secciones y las apps de la lista del reactor
+    options = DeskOptions(theme, card.config, call)
+    card.config.set_desk(options)
+
+    def apps_changed(items):
+        scene.set_fact("apps", list(items))
+
+    def sections_changed(current):
+        for key, panel in panels.items():
+            panel.set_on(bool(current.get(key, True)))
+        if not family.on:
+            family_map.close_map()
+
+    options.changed.connect(apps_changed)
+    bridge.sections_changed.connect(sections_changed)
+    apps_changed(call("apps.featured").get("data") or [])
+    sections_changed(call("config.sections").get("data") or {})
+    meter.start()
+    app.aboutToQuit.connect(meter.stop)
     scene.load_state()
+    server.refresh_data()
+    folders.load()
     scene.set_fact("now", hud.now())
     hud.minute_changed.connect(lambda: scene.set_fact("now", hud.now()))
+    hud.minute_changed.connect(side.minute)
+    QTimer.singleShot(MUSIC_AFTER_MS, music.load)
+    QTimer.singleShot(MUSIC_AFTER_MS, lambda: kyora.invoke_async("bluetooth.status"))
     switcher = WaitingStack(
         theme, screen_map,
         items=kyora.switcher_items,
@@ -245,12 +312,16 @@ def build_ui(kyora, app, theme=THEME):
     bridge.page_open.connect(card.show_page)
     bridge.page_toggle.connect(card.toggle)
     bridge.music_result.connect(card.music.on_result)
+    bridge.music_result.connect(music.on_result)
     card.music.playing_changed.connect(lambda now: scene.set_fact("playing", (now or {}).get("title") or ""))
     bridge.state_changed.connect(card.wifi.on_state)
     bridge.state_changed.connect(lambda state: scene.set_fact("wifi", wifi_name((state or {}).get("wifi"))))
+    bridge.state_changed.connect(lambda state: side.set_wifi(wifi_name((state or {}).get("wifi"))))
     bridge.wifi_result.connect(card.wifi.on_result)
     bridge.bluetooth_result.connect(card.bluetooth.on_result)
+    bridge.bluetooth_result.connect(side.set_bluetooth)
     bridge.devices_changed.connect(lambda data: scene.set_fact("devices", dict(data or {})))
+    bridge.devices_changed.connect(side.set_devices)
     bridge.weather_changed.connect(lambda data: scene.set_fact("weather", data))
     # las ventanas fantasma: se acomodan primero y las apps se colocan debajo
     transition = WindowTransition(theme, screen_map, hud.snapshot)
@@ -260,17 +331,18 @@ def build_ui(kyora, app, theme=THEME):
     transition.slid.connect(notice.follow)  # la luz del aviso se mueve con el deslizamiento, en tiempo real
     bridge.switcher_toggle.connect(switcher.toggle)
     bridge.desktops_overview.connect(notice.peek)
-    bridge.control_grid.connect(grid.on_step)
+    bridge.controlGrid.connect(grid.on_step)
 
     def on_desk(step, data):
-        """El móvil abre un nivel del escritorio (con una tarjeta), pulsa un botón de su detalle o lo manda atrás."""
+        """El móvil va a una parte del escritorio, pulsa un botón o lo manda atrás."""
         if step == "open":
             hud.bring_front()
-            scene.open_level(int(data["level"]), data.get("card") or None)
+            where = deskMenu.target(int(data["level"]), str(data.get("card") or ""))
+            if where:
+                act(where)
         elif step == "act":
             act(str(data["key"]))
         elif step == "close":
-            scene.close_level()
             hud.send_back()
 
     bridge.control_desk.connect(on_desk)
@@ -289,16 +361,17 @@ def build_ui(kyora, app, theme=THEME):
 
     def empty_click():
         close_popups()
-        scene.clear_selection()  # un clic en vacío quita lo elegido en el panel abierto o lo cierra
+        family_map.close_map()
+        server.clear_selection()  # un clic en vacío suelta el archivo elegido
 
     card.visibility.connect(card_visibility)
     hud.empty_clicked.connect(empty_click)
-    bridge.server_toggle.connect(lambda: scene.toggle(2))
+    bridge.server_toggle.connect(wake_server)
     bridge.search_open.connect(lambda mode: card.close_card(refocus=False))
     bridge.search_open.connect(search.open)
     bridge.search_close.connect(search.close_popout)
     bridge.power_toggle.connect(power.toggle)
-    bridge.wallpaper_mode.connect(wallpapers.open)
+    bridge.wallpaperMode.connect(wallpapers.open)
 
     def full_screen(on):
         """Apagar o los fondos a pantalla completa: lo emergente se cierra."""
@@ -316,12 +389,14 @@ def build_ui(kyora, app, theme=THEME):
     bridge.toast.connect(toast)
     bridge.chat_event.connect(server.on_event)  # el Server: archivos nuevos, estados y conexión
     bridge.chat_event.connect(scene.on_event)  # el escritorio: la conexión y lo que ocupa la nube
+    bridge.family_event.connect(family.on_event)
     server.notify.connect(toast)
+    family.notify.connect(toast)
     search.notify.connect(toast)
     bridge.focus_target.connect(ring.set_focus_target)
 
     # colores en marcha: el carrusel de fondos pone un fondo -> se sacan sus colores en un hilo -> se aplican
-    roots = [ring, hud, card, notice, grid, search, switcher, transition, power, wallpapers]  # el Server va dentro de hud
+    roots = [ring, hud, card, notice, grid, search, switcher, transition, power, wallpapers]  # los paneles van dentro de hud
     turn = {"n": 0}  # solo vale la última petición (varias flechas seguidas)
 
     def wallpaper_changed(path):

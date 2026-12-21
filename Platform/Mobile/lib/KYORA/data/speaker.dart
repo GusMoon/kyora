@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
 
-/// La voz con la que Kyora contesta los comandos de voz: el TextToSpeech de Android en español (`KyoraTts.kt`, canal `kyora/tts`). Las
+/// La voz con la que Kyora contesta los comandos de voz: el TextToSpeech de Android en español (`kyoraTts.kt`, canal `kyora/tts`). Las
 /// pruebas usan una de mentira.
 abstract class Speaker {
   /// Dice [text] (corta lo que estuviera diciendo). `false` si el teléfono no puede hablar.

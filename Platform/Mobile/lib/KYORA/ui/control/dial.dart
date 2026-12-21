@@ -8,7 +8,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../state/control_controller.dart';
+import '../../state/controlController.dart';
 import '../../theme.dart';
 import '../holo/holo.dart';
 

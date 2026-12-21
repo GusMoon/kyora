@@ -1,4 +1,4 @@
-"""Las secciones de Kyora que se encienden y apagan (Configuración, nivel de arriba de la torre): a qué sección pertenece
+"""Las secciones de Kyora que se encienden y apagan (Configuración › Escritorio): a qué sección pertenece
 cada acción, que apagada no se ejecuta, que se guarda en config.json y que el servicio del Server se detiene y vuelve."""
 import json
 import threading

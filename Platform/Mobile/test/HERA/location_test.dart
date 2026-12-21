@@ -3,15 +3,16 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/KYORA/data/chat_backend.dart';
+import 'package:kyora_mobile/kyora/data/chatBackend.dart';
 
-import 'fake_hera.dart';
+import 'fakeHera.dart';
 
 Finder k(String key) => find.byKey(Key(key));
 
 Future<void> tap(WidgetTester tester, String key) async {
-  await tester.ensureVisible(k(key));
-  await settle(tester);
+  // en Configuración lo de abajo no está hecho hasta que se llega
+  if (k(key).evaluate().isEmpty) await tester.scrollUntilVisible(k(key), 200, scrollable: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).last);
+  await reveal(tester, k(key));
   await tester.tap(k(key));
   await settle(tester);
 }
@@ -26,14 +27,14 @@ void main() {
 
     expect(tester.widget<Text>(k('location-notice')).data, contains('para rastreo'));
     expect(hera.locationDevice.calls, isEmpty, reason: 'no se pide nada antes de que acepte');
-    expect(k('hera-home'), findsNothing);
+    expect(k('hera-tab-all'), findsNothing);
 
     await tap(tester, 'location-accept');
     expect(hera.locationDevice.token, 'clave-1');
     // falta «todo el tiempo»
     await tap(tester, 'location-accept');
     expect(hera.locationDevice.calls, containsAllInOrder(['ask', 'start', 'background']));
-    expect(k('hera-home'), findsOneWidget);
+    expect(k('hera-tab-all'), findsOneWidget);
     expect(hera.store.values['shareLocation'], 'true');
     await close(tester);
   });
@@ -42,14 +43,14 @@ void main() {
     final hera = HeraHarness(locationAsked: false);
     await hera.open(tester);
     await tap(tester, 'location-later');
-    expect(k('hera-home'), findsOneWidget);
+    expect(k('hera-tab-all'), findsOneWidget);
     expect(hera.locationDevice.calls, isEmpty);
     expect(hera.locationBackend.starts, 0);
     await close(tester);
 
     await hera.open(tester);
     expect(k('location-notice'), findsNothing);
-    expect(k('hera-home'), findsOneWidget);
+    expect(k('hera-tab-all'), findsOneWidget);
     await close(tester);
   });
 
@@ -61,7 +62,7 @@ void main() {
     expect(k('location-denied'), findsOneWidget);
     expect(hera.locationBackend.starts, 0);
     await tap(tester, 'location-later');
-    expect(k('hera-home'), findsOneWidget);
+    expect(k('hera-tab-all'), findsOneWidget);
     await close(tester);
   });
 

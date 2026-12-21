@@ -1,6 +1,6 @@
 from kyora.config import DEFAULTS
 from kyora.core.commands import command_rows, label_of
-from kyora.core.hotkey_edit import NAMED_KEYS, apply_edit, normalize, validate
+from kyora.core.hotkeyEdit import NAMED_KEYS, apply_edit, normalize, validate
 from kyora.system.hotkeys import NAMED_KEYS as SYSTEM_KEYS
 
 HOTKEYS = DEFAULTS["hotkeys"]

@@ -56,7 +56,7 @@ from PySide6.QtWidgets import QLineEdit
 
 from kyora import config as app_config
 from kyora.core.commands import config_data, filter_cards, key_tokens, label_of
-from kyora.core.hotkey_edit import apply_edit, normalize, split
+from kyora.core.hotkeyEdit import apply_edit, normalize, split
 from kyora.search import web as web_pages
 from kyora.system.hotkeys import is_free
 from kyora.ui import glyphs, hud
@@ -70,8 +70,10 @@ AREAS = (("Atajos", "Los comandos de Kyora, por sección o por la tecla con la q
          ("Ejecutables", "Reiniciar, actualizar, rescatar o cerrar Kyora y su arranque con Windows.", glyphs.terminal),
          ("Fondos", "Elige con las flechas y pulsa Enter (o haz clic) para ponerlo: los colores de Kyora lo siguen.", glyphs.picture),
          ("Rendimiento", "Gastar menos memoria y procesador en equipos justos.", glyphs.gauge),
-         ("Predeterminados", "Lo que Kyora usa por defecto, como el navegador de las páginas web.", glyphs.globe))
-ATAJOS, EJECUTABLES, FONDOS, RENDIMIENTO, PREDETERMINADOS = range(5)
+         ("Predeterminados", "Lo que Kyora usa por defecto, como el navegador de las páginas web.", glyphs.globe),
+         ("Escritorio", "Las secciones de Kyora y las apps de la lista del reactor.", glyphs.grid))
+ATAJOS, EJECUTABLES, FONDOS, RENDIMIENTO, PREDETERMINADOS, ESCRITORIO = range(6)
+UNCOUNTED = (PREDETERMINADOS, ESCRITORIO)  # áreas sin contador en la barra lateral
 MODES = (("section", "Por sección"), ("key", "Por tecla"))
 KINDS = (("keys", "Teclas"), ("web", "Páginas web"))  # los dos tipos de comando de Atajos
 SYSTEM_BROWSER = "Predeterminado de Windows"
@@ -211,6 +213,7 @@ class ConfigPage(DockPage):
             field.hide()
             field.returnPressed.connect(self._web_save)
             field.escaped.connect(self._web_cancel)
+        self.desk = None  # lo del área Escritorio (deskOptions.py; ver set_desk)
         self.retheme(theme)
         self.setFocusPolicy(Qt.StrongFocus)
         self.setMouseTracking(True)
@@ -231,6 +234,18 @@ class ConfigPage(DockPage):
         super().resizeEvent(event)
         self._arrange()
 
+    # ---------- el área Escritorio ----------
+
+    def set_desk(self, options):
+        """Pone el contenido del área Escritorio (un DeskOptions, hijo de esta página)."""
+        self.desk = options
+        options.hide()
+        self._arrange()
+
+    def show_desk(self):
+        """Abre la página directamente en el área Escritorio."""
+        self._set_area(ESCRITORIO)
+
     # ---------- datos ----------
 
     def activate(self):
@@ -249,6 +264,9 @@ class ConfigPage(DockPage):
         self.update()
 
     def focus_first(self):
+        if self.area == ESCRITORIO and self.desk is not None:
+            self.desk.edit.setFocus()
+            return
         (self.filter if self._filtering() else self).setFocus()
 
     def _filtering(self):
@@ -258,6 +276,8 @@ class ConfigPage(DockPage):
     def _area_groups(self, area):
         if area == PREDETERMINADOS:
             return self._defaults_groups()
+        if area == ESCRITORIO:
+            return []
         return (self.data["commands"]["section"], self.data["executables"], self.data.get("wallpapers", []),
                 self.data.get("options", []))[area]
 
@@ -269,12 +289,13 @@ class ConfigPage(DockPage):
         return self._area_groups(self.area)
 
     def _count(self, area):
-        if area == PREDETERMINADOS:
+        if area in UNCOUNTED:
             return 1
         return sum(len(g["rows"]) for g in self._area_groups(area))
 
     def _row_h(self):
-        return {ATAJOS: ROW_H, EJECUTABLES: EXEC_H, FONDOS: THUMB_H, RENDIMIENTO: EXEC_H, PREDETERMINADOS: EXEC_H}[self.area]
+        return {ATAJOS: ROW_H, EJECUTABLES: EXEC_H, FONDOS: THUMB_H, RENDIMIENTO: EXEC_H, PREDETERMINADOS: EXEC_H,
+                ESCRITORIO: EXEC_H}[self.area]
 
     def _row_height(self, row):
         """El alto de una fila: el de su área, salvo la lista de navegadores (más baja) y la página que se escribe (con su
@@ -339,6 +360,9 @@ class ConfigPage(DockPage):
         self.filter.setVisible(self._filtering())
         modes_w = sum(self._mode_widths())
         self.filter.setGeometry(self._content_x(), HEADER_H, int(self._content_w() - modes_w - 8), CONTROLS_H - 6)
+        if self.desk is not None:
+            self.desk.setGeometry(self._content_x(), HEADER_H, int(self._content_w()), int(self.height() - HEADER_H))
+            self.desk.setVisible(self.area == ESCRITORIO)
         self._place_fields()
 
     def _place_fields(self):
@@ -954,7 +978,7 @@ class ConfigPage(DockPage):
                 self._paint_default(p, group, row, ry)
             else:
                 self._paint_option(p, group, row, ry)
-        if not items:
+        if not items and self.area != ESCRITORIO:
             p.setFont(font(t))
             p.setPen(QColor(t.dim))
             p.drawText(QRectF(self._content_x(), top + 20, self._content_w(), 40), Qt.AlignCenter,
@@ -995,7 +1019,7 @@ class ConfigPage(DockPage):
             AREAS[i][2](p, QRectF(rect.left() + 12, rect.center().y() - 9, 18, 18))
             p.setFont(font(t, bold=on))
             p.setPen(color)
-            counted = i != PREDETERMINADOS  # Predeterminados no lleva contador: su nombre es el más largo
+            counted = i not in UNCOUNTED
             p.drawText(QRectF(rect.left() + 40, rect.top(), rect.width() - (80 if counted else 46), rect.height()),
                        Qt.AlignVCenter, AREAS[i][0])
             if counted:

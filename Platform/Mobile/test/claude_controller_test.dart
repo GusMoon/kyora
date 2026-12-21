@@ -1,12 +1,12 @@
 import 'package:flutter_local_notifications/flutter_local_notifications.dart' show BigTextStyleInformation;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/KYORA/data/chat_backend.dart';
-import 'package:kyora_mobile/KYORA/data/local_notifier.dart';
-import 'package:kyora_mobile/KYORA/models/message.dart';
-import 'package:kyora_mobile/KYORA/state/claude_controller.dart';
+import 'package:kyora_mobile/kyora/data/chatBackend.dart';
+import 'package:kyora_mobile/kyora/data/localNotifier.dart';
+import 'package:kyora_mobile/kyora/models/message.dart';
+import 'package:kyora_mobile/kyora/state/claudeController.dart';
 
-import 'fake_backend.dart';
-import 'fake_notifier.dart';
+import 'fakeBackend.dart';
+import 'fakeNotifier.dart';
 
 class _Listen implements ListenService {
   final List<String> calls = [];
@@ -118,5 +118,5 @@ void main() {
 class _Missing extends FakeBackend {
   @override
   Future<String> ensureConversation({String name = 'General'}) async =>
-      throw const ChatException('Falta crear la base de datos: ejecuta Server/supabase/schema.sql en Supabase.', code: 'PGRST202');
+      throw const ChatException('Falta crear la base de datos: ejecuta docs/data/schema.sql en Supabase.', code: 'PGRST202');
 }

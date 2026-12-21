@@ -13,7 +13,7 @@ from kyora.ui.configpage import ConfigPage
 from kyora.ui.musicpage import MusicPage
 from kyora.ui.panels import BluetoothPage, ClockPage
 from kyora.ui.trace import Trace
-from kyora.ui.wifi_panel import WifiPage
+from kyora.ui.wifiPanel import WifiPage
 from kyora.ui.win import hwnd_of, make_tool_window
 
 PAD = 16  # el aire del contenido con los lados de la tarjeta

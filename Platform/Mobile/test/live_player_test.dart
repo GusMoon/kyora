@@ -4,12 +4,12 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/KYORA/data/chat_repository.dart';
+import 'package:kyora_mobile/kyora/data/chatRepository.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 Map<String, String> readEnv() {
   final values = <String, String>{};
-  for (final raw in File('../../Server/supabase/.env').readAsLinesSync()) {
+  for (final raw in File('../../server/supabase/.env').readAsLinesSync()) {
     final line = raw.trim();
     if (line.isEmpty || line.startsWith('#') || !line.contains('=')) continue;
     final at = line.indexOf('=');

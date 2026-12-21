@@ -1,4 +1,6 @@
 """Uso del equipo para el Lobby: CPU, RAM, disco y batería (psutil; solo lectura y barato)."""
+import platform
+import time
 from collections import deque
 
 import psutil
@@ -14,6 +16,7 @@ def usage(disk=True):
         "cpu": round(psutil.cpu_percent(None)),  # desde la llamada anterior: no bloquea
         "ram": round(memory.percent), "ram_used": memory.used, "ram_total": memory.total,
     }
+    data.update(host=platform.node(), uptime=max(time.time() - psutil.boot_time(), 0) // 60 * 60, processes=len(psutil.pids()))
     battery = psutil.sensors_battery()
     if battery is not None:
         data.update(battery=round(battery.percent), plugged=bool(battery.power_plugged))
@@ -24,6 +27,27 @@ def usage(disk=True):
         except OSError:
             pass
     return data
+
+
+class NetRate:
+    """Lo que baja y sube la red ahora mismo, en bytes por segundo: la diferencia entre dos lecturas."""
+
+    def __init__(self, counters=psutil.net_io_counters, clock=time.monotonic):
+        self._counters, self._clock = counters, clock
+        self._last = None  # (segundo, bajados, subidos)
+
+    def read(self):
+        """{down, up}, o {} en la primera lectura (aún no hay con qué comparar) o sin red."""
+        io = self._counters()
+        if io is None:
+            self._last = None
+            return {}
+        now, last = self._clock(), self._last
+        self._last = (now, io.bytes_recv, io.bytes_sent)
+        if last is None or now <= last[0]:
+            return {}
+        passed = now - last[0]  # al reiniciarse un adaptador la cuenta baja: eso no es tráfico
+        return {"down": round(max(io.bytes_recv - last[1], 0) / passed), "up": round(max(io.bytes_sent - last[2], 0) / passed)}
 
 
 class History:

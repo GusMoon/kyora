@@ -1,9 +1,8 @@
-"""Las secciones de Kyora que se encienden y apagan desde Configuración (nivel de arriba de la torre, ver
-Docs/DISEÑO.md, «La torre»). Apagada, una sección no se abre, sus atajos no hacen nada y su servicio se detiene. Funciones
+"""Las secciones de Kyora que se encienden y apagan desde Configuración › Escritorio. Apagada, una sección no se abre, sus atajos no hacen nada y su servicio se detiene. Funciones
 puras: se prueban sin pantalla.
 """
 SECTIONS = ("music", "notes", "chat", "server", "files", "control")
-NAMES = {"music": "Música", "notes": "Notas", "chat": "Chat y Claude", "server": "Servidor", "files": "Archivos",
+NAMES = {"music": "Música", "notes": "Notas", "chat": "Chat, familia y Claude", "server": "Servidor", "files": "Archivos",
          "control": "Control desde el móvil"}
 
 # las acciones del Server (la nube de archivos); el resto de `chat.*` (reanudar, repasar, presencia) no se apaga aparte
@@ -20,7 +19,7 @@ def section_of(name, payload=None):
         return "notes"
     if name.startswith("files."):
         return "files"
-    if name.startswith("claude."):
+    if name.startswith(("claude.", "family.")):
         return "chat"
     if name in SERVER_ACTIONS or (name == "search.open_mode" and payload.get("mode") in ("server", "chat")):
         return "server"

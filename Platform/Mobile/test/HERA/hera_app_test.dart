@@ -1,19 +1,34 @@
 /// HERA entera, en un teléfono en vertical y con falsos: entrar, las pestañas, chat, búsqueda, configuración y la tele.
 library;
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/KYORA/data/chat_backend.dart';
-import 'package:kyora_mobile/KYORA/data/tv/tv_device.dart';
+import 'package:kyora_mobile/kyora/data/chatBackend.dart';
+import 'package:kyora_mobile/kyora/data/tv/tvDevice.dart';
 
-import 'fake_hera.dart';
+import 'fakeHera.dart';
 
 Finder k(String key) => find.byKey(Key(key));
 
 Future<void> tap(WidgetTester tester, String key) async {
-  await tester.ensureVisible(k(key));
-  await settle(tester);
+  await reveal(tester, k(key));
   await tester.tap(k(key));
+  await settle(tester);
+}
+
+/// Gira la ruleta del volumen esos grados (positivo: a la derecha) empezando arriba.
+Future<void> turnWheel(WidgetTester tester, double degrees) async {
+  await reveal(tester, k('tv-vol-wheel'));
+  final center = tester.getCenter(k('tv-vol-wheel'));
+  Offset at(double a) => center + Offset(math.cos(a), math.sin(a)) * 60;
+  final finger = await tester.startGesture(at(-math.pi / 2));
+  for (var i = 1; i <= 6; i++) {
+    await finger.moveTo(at(-math.pi / 2 + degrees * math.pi / 180 * i / 6));
+    await tester.pump(const Duration(milliseconds: 16));
+  }
+  await finger.up();
   await settle(tester);
 }
 
@@ -33,7 +48,7 @@ void main() {
     expect(hera.account.claims, ['123456']);
     // la primera vez se pregunta por la ubicación (location_test.dart)
     await tap(tester, 'location-later');
-    expect(k('hera-home'), findsOneWidget);
+    expect(k('hera-tab-all'), findsOneWidget);
     expect(k('hera-tab-tv'), findsOneWidget);
     await close(tester);
   });
@@ -163,7 +178,7 @@ void main() {
     final driver = hera.tvDrivers['androidtv:tcl']!;
     expect(driver.calls, contains('connect'));
     await tap(tester, 'tv-ok');
-    await tap(tester, 'tv-vol-up');
+    await turnWheel(tester, 30);
     expect(driver.calls, containsAll(['btn:enter', 'vol+']));
 
     await tap(tester, 'tv-only');

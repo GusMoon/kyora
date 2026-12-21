@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/KYORA/models/profile.dart';
-import 'package:kyora_mobile/KYORA/state/music_controller.dart';
-import 'package:kyora_mobile/KYORA/theme.dart';
-import 'package:kyora_mobile/KYORA/ui/widgets/cut_border.dart';
-import 'package:kyora_mobile/KYORA/ui/auth_gate.dart';
-import 'package:kyora_mobile/KYORA/ui/config/config_section.dart';
+import 'package:kyora_mobile/kyora/models/profile.dart';
+import 'package:kyora_mobile/kyora/state/musicController.dart';
+import 'package:kyora_mobile/kyora/theme.dart';
+import 'package:kyora_mobile/kyora/ui/widgets/cutBorder.dart';
+import 'package:kyora_mobile/kyora/ui/authGate.dart';
+import 'package:kyora_mobile/kyora/ui/config/configSection.dart';
 
 import 'auth_gate_test.dart' show FakeAccount, MemoryRoleCache;
-import 'fake_backend.dart';
-import 'fake_engine.dart';
+import 'fakeBackend.dart';
+import 'fakeEngine.dart';
 import 'music_test.dart' show FakeMusicBackend, FakeSaver, MemoryMusicStore;
 import 'sections.dart';
 

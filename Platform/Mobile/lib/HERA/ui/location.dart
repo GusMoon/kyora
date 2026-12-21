@@ -6,7 +6,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../state/hera_state.dart';
+import '../state/heraState.dart';
 import '../theme/widgets.dart';
 
 /// Lo que se le dice a la persona antes de pedir el permiso (también al volver a encenderlo en Configuración).
@@ -53,7 +53,7 @@ class _LocationConsentScreenState extends State<LocationConsentScreen> {
       value: heraOverlay,
       child: Scaffold(
         body: DecoratedBox(
-          decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Hc.bgTop, Hc.bgBottom])),
+          decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Hc.bgTop, Hc.bgBottom])),
           child: SafeArea(
             child: Center(
               child: SingleChildScrollView(
@@ -69,7 +69,7 @@ class _LocationConsentScreenState extends State<LocationConsentScreen> {
                           width: 76,
                           height: 76,
                           decoration: BoxDecoration(color: Hc.wine, borderRadius: BorderRadius.circular(22)),
-                          child: const Icon(Icons.location_on_rounded, color: Hc.onWine, size: 40),
+                          child: Icon(Icons.location_on_rounded, color: Hc.onWine, size: 40),
                         ),
                         const SizedBox(height: 16),
                         Text(_second ? 'Un paso más' : 'Tu ubicación', textAlign: TextAlign.center, style: hTitle(26, color: Hc.wine)),

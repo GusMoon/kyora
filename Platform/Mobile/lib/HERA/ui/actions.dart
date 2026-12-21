@@ -6,12 +6,12 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
-import '../../KYORA/data/music_store.dart';
-import '../../KYORA/data/vault_source.dart';
-import '../../KYORA/models/track.dart';
-import '../../KYORA/util/format.dart';
-import '../data/phone_library.dart';
-import '../state/hera_state.dart';
+import '../../kyora/data/musicStore.dart';
+import '../../kyora/data/vaultSource.dart';
+import '../../kyora/models/track.dart';
+import '../../kyora/util/format.dart';
+import '../data/phoneLibrary.dart';
+import '../state/heraState.dart';
 import '../theme/widgets.dart';
 import 'common.dart';
 import 'move.dart';
@@ -39,7 +39,7 @@ Future<void> showActionSheet(BuildContext context, {required Widget leading, req
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
-    barrierColor: const Color(0x552A0E10),
+    barrierColor: const Color(0x662A0E10),
     builder: (context) => _ActionSheet(leading: leading, title: title, subtitle: subtitle, actions: actions),
   );
   if (chosen == null || !context.mounted) return;
@@ -67,7 +67,7 @@ class _ActionSheet extends StatelessWidget {
         child: Container(
           constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.85),
           padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(color: const Color(0xEBF7F0E4), borderRadius: BorderRadius.circular(24), border: Border.all(color: Colors.white)),
+          decoration: BoxDecoration(color: Hc.palette.glass, borderRadius: BorderRadius.circular(24), border: Border.all(color: Hc.palette.glassEdge)),
           child: Material(
             color: Colors.transparent,
             child: Column(
@@ -90,7 +90,7 @@ class _ActionSheet extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 8),
-                const Divider(height: 1, color: Hc.sandLine),
+                Divider(height: 1, color: Hc.sandLine),
                 Flexible(
                   child: SingleChildScrollView(
                     child: Column(
@@ -102,7 +102,7 @@ class _ActionSheet extends StatelessWidget {
                             title: action.label,
                             subtitle: action.detail,
                             titleColor: action.danger ? Hc.danger : null,
-                            trailing: action.danger ? null : const Icon(Icons.chevron_right_rounded, size: 18, color: Hc.muted),
+                            trailing: action.danger ? null : Icon(Icons.chevron_right_rounded, size: 18, color: Hc.muted),
                             onTap: () => Navigator.pop(context, action),
                           ),
                       ],

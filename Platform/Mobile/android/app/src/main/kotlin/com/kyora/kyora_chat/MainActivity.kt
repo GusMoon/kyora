@@ -170,7 +170,7 @@ class MainActivity : AudioServiceActivity() {
                 "openBluetooth" -> result.success(openPanel(Settings.ACTION_BLUETOOTH_SETTINGS))
                 "openNetworkSettings" -> result.success(openPanel(Settings.ACTION_WIRELESS_SETTINGS))
                 "openMobileData" -> result.success(openPanel(Settings.ACTION_DATA_ROAMING_SETTINGS) || openPanel(Settings.ACTION_NETWORK_OPERATOR_SETTINGS))
-                // Apagar la pantalla (doble toque de Inicio) y el menú de apagado: con el servicio de accesibilidad (KyraLockService.kt).
+                // Apagar la pantalla (doble toque de Inicio) y el menú de apagado: con el servicio de accesibilidad (kyraLockService.kt).
                 "lockScreen" -> result.success(KyraLockService.lock())
                 "canLockScreen" -> result.success(KyraLockService.available())
                 "powerDialog" -> result.success(KyraLockService.powerDialog())

@@ -1,7 +1,7 @@
 """Todo el diseño de Kyora: colores, medidas, curvas y tiempos. Es la única fuente de diseño.
 
 Las medidas están en píxeles lógicos de Qt (con la pantalla al 125 % un píxel lógico son 1,25 físicos).
-Estilo HUD sci-fi limpio (ver Docs/DISEÑO.md): grafito fijo, líneas de 1 px, esquinas rectas y un solo acento, que
+Estilo HUD sci-fi limpio (ver docs/diseno.md): grafito fijo, líneas de 1 px, esquinas rectas y un solo acento, que
 sale del fondo de pantalla y se reserva para lo activo, lo seleccionado y lo que tiene el foco.
 """
 import colorsys
@@ -66,31 +66,34 @@ class Theme:
     accent_text: str = "#e3b25a"  # el acento para letra pequeña: aclarado hasta contraste 4,5:1
     holo: str = "#ffd38a"  # las líneas y la luz del holograma del Server (ver hologram_tone y with_accent)
 
-    # ---------- el escritorio (kyora/ui/hudscreen.py, desk_info.py y desk_scene.py) ----------
+    # ---------- el escritorio (kyora/ui/hudscreen.py, deskInfo.py y deskScene.py) ----------
     desk_veil: float = 0.32  # el velo oscuro sobre el fondo de pantalla (0 a 1): poco, se ve el fondo
     clock_px: int = 54  # la hora, en el panel de arriba a la izquierda
     date_px: int = 15  # la fecha, debajo de la hora
     desk_top_room: int = 64  # el aire de arriba: lo emergente va por debajo si cabe
     band_height: int = 0  # sin banda abajo (desde el 11/12/2026 la información va en los paneles de los lados)
     desk_gap: int = 16  # entre lo emergente y el borde de abajo
-    model_fps: int = 30  # los fotogramas por segundo del modelo (desk_model.py), también solo mientras se ve
-    model_share: float = 0.74  # el alto del modelo (desk_model.py), como fracción del de la pantalla
+    model_fps: int = 30  # los fotogramas por segundo del escritorio (deskScene.py), solo mientras se ve
+    core_share: float = 1.0  # el tamaño del reactor (deskCore.py) respecto al de la imagen de referencia
 
-    # ---------- el fondo HUD (kyora/ui/hud_backdrop.py) ----------
+    # ---------- el fondo HUD (kyora/ui/hudBackdrop.py) ----------
     desk_style: str = "hud"  # "hud": fondo propio casi negro con el holograma; "wallpaper": el fondo de pantalla
-    hud_accent: str = "#4fb4ff"  # el acento con el fondo HUD (el mismo azul que el holograma del móvil)
-    hud_base: str = "#031326"  # el azul oscuro del centro (detrás del edificio): apenas se distingue del negro
-    hud_edge: str = "#010409"  # casi negro en los bordes
-    hud_veil_alpha: float = 0.035  # la luz del holograma en el centro
+    hud_accent: str = "#1898f0"  # el acento con el fondo HUD: el azul eléctrico de la referencia
+    hud_base: str = "#030e20"  # el azul oscuro del centro (detrás del reactor): apenas se distingue del negro
+    hud_edge: str = "#01030a"  # casi negro en los bordes
+    wall_light: float = 0.22  # lo que se deja ver del fondo de pantalla, oscurecido (0 a 1)
     warm: str = "#ff8a3d"  # el naranja de lo resaltado del edificio y de las etiquetas de los paneles de cristal
 
     # ---------- los paneles del escritorio (kyora/ui/glass.py; los campos van con `holo_`) ----------
-    holo_line: str = "#c25fdcff"  # su contorno de 1 px (los paneles son rectos, sin fondo ni halo)
+    holo_line: str = "#c21898f0"  # su contorno de 1 px (los paneles son rectos, sin fondo ni halo)
 
-    # ---------- el estilo JARVIS (ver Docs/DISEÑO.md, «Estilo JARVIS»): con el fondo HUD, en toda la app ----------
-    jv_cyan: str = "#5fdcff"  # líneas, valores y lo elegido
-    jv_ink: str = "#e6f8ff"  # el texto: blanco con un toque cian
-    jv_dim: str = "#7fa9c2"  # el texto secundario: cian grisáceo
+    # ---------- el estilo JARVIS (ver docs/diseno.md, «Estilo JARVIS»): con el fondo HUD, en toda la app ----------
+    jv_cyan: str = "#1898f0"  # líneas, valores y lo elegido: el azul vivo de la referencia
+    blue_mid: str = "#0868a8"  # los trazos secundarios del escritorio
+    blue_deep: str = "#085888"  # los del fondo, los más apagados
+    blue_pale: str = "#b4e4ee"  # los contornos claros de las piezas y los números encendidos
+    jv_ink: str = "#dff1ff"  # el texto: blanco con un toque cian
+    jv_dim: str = "#7ba4c8"  # el texto secundario: cian grisáceo
     jv_fill: str = "#040b16"  # el relleno de los paneles: marino casi negro
     jv_scan: int = 9  # la opacidad (0 a 255) de las líneas de barrido de los paneles
 
@@ -179,7 +182,7 @@ class Theme:
     card_line: str = "#1fffffff"  # borde fino de las píldoras
     card_radius: float = 0.0
     # placas de cristal (como la referencia): degradado suave, borde casi invisible y un filete de luz arriba
-    # placas skeumórficas (ver Docs/DISEÑO.md): opacas, degradado suave, filete de luz arriba y sombra corta debajo
+    # placas skeumórficas (ver docs/diseno.md): opacas, degradado suave, filete de luz arriba y sombra corta debajo
     plate_top: str = "#14161a"
     plate_bottom: str = "#14161a"
     plate_pick: str = "#282c33"  # la placa elegida, más clara
@@ -240,7 +243,7 @@ class Theme:
         cyan = self.jv_cyan.lstrip("#")
         return replace(
             self, gold=f"#{cyan}", gold_soft=f"#2e{cyan}", gold_line=f"#99{cyan}", focus_color=f"#{cyan}",
-            accent_text=f"#{cyan}", on_accent="#04101c", ink=self.jv_ink, dim=self.jv_dim, frame=self.jv_fill,
+            accent_text=readable_on(f"#{cyan}", self.jv_fill, 7.0), on_accent="#04101c", ink=self.jv_ink, dim=self.jv_dim, frame=self.jv_fill,
             field=f"#cc{self.jv_fill.lstrip('#')}", line=f"#38{cyan}", hover=f"#1a{cyan}", edge_strong=f"#80{cyan}",
             card_edge=f"#8c{cyan}", card_veil=f"#0c{cyan}", corner_color=f"#{cyan}", card=self.jv_fill,
             plate_pick="#123049", glass_hi=f"#24{cyan}", frame_edge=f"#40{cyan}", tracking=1.6,

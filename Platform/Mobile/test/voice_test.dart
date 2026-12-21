@@ -2,22 +2,22 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/KYORA/data/agenda_store.dart';
-import 'package:kyora_mobile/KYORA/data/dock_store.dart';
-import 'package:kyora_mobile/KYORA/data/installed_apps.dart';
-import 'package:kyora_mobile/KYORA/data/speaker.dart';
-import 'package:kyora_mobile/KYORA/data/speech_input.dart';
-import 'package:kyora_mobile/KYORA/data/system_info.dart';
-import 'package:kyora_mobile/KYORA/data/weather_service.dart';
-import 'package:kyora_mobile/KYORA/data/weather_store.dart';
-import 'package:kyora_mobile/KYORA/state/agenda_controller.dart';
-import 'package:kyora_mobile/KYORA/state/dock_controller.dart';
-import 'package:kyora_mobile/KYORA/state/system_controller.dart';
-import 'package:kyora_mobile/KYORA/state/weather_controller.dart';
-import 'package:kyora_mobile/KYORA/theme.dart';
-import 'package:kyora_mobile/KYORA/ui/voice/voice_button.dart';
-import 'package:kyora_mobile/KYORA/voice/voice_assistant.dart';
-import 'package:kyora_mobile/KYORA/voice/voice_intent.dart';
+import 'package:kyora_mobile/kyora/data/agendaStore.dart';
+import 'package:kyora_mobile/kyora/data/dockStore.dart';
+import 'package:kyora_mobile/kyora/data/installedApps.dart';
+import 'package:kyora_mobile/kyora/data/speaker.dart';
+import 'package:kyora_mobile/kyora/data/speechInput.dart';
+import 'package:kyora_mobile/kyora/data/systemInfo.dart';
+import 'package:kyora_mobile/kyora/data/weatherService.dart';
+import 'package:kyora_mobile/kyora/data/weatherStore.dart';
+import 'package:kyora_mobile/kyora/state/agendaController.dart';
+import 'package:kyora_mobile/kyora/state/dockController.dart';
+import 'package:kyora_mobile/kyora/state/systemController.dart';
+import 'package:kyora_mobile/kyora/state/weatherController.dart';
+import 'package:kyora_mobile/kyora/theme.dart';
+import 'package:kyora_mobile/kyora/ui/voice/voiceButton.dart';
+import 'package:kyora_mobile/kyora/voice/voiceAssistant.dart';
+import 'package:kyora_mobile/kyora/voice/voiceIntent.dart';
 
 class _Weather implements WeatherBackend {
   @override

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/KYORA/data/gesture_settings.dart';
-import 'package:kyora_mobile/KYORA/ui/widgets/double_tap_listener.dart';
+import 'package:kyora_mobile/kyora/data/gestureSettings.dart';
+import 'package:kyora_mobile/kyora/ui/widgets/doubleTapListener.dart';
 
 void main() {
   group('el doble toque que solo escucha', () {

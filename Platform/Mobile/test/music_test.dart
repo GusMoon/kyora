@@ -2,11 +2,11 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/KYORA/data/chat_backend.dart';
-import 'package:kyora_mobile/KYORA/data/music_backend.dart';
-import 'package:kyora_mobile/KYORA/data/music_store.dart';
-import 'package:kyora_mobile/KYORA/models/track.dart';
-import 'package:kyora_mobile/KYORA/state/music_controller.dart';
+import 'package:kyora_mobile/kyora/data/chatBackend.dart';
+import 'package:kyora_mobile/kyora/data/musicBackend.dart';
+import 'package:kyora_mobile/kyora/data/musicStore.dart';
+import 'package:kyora_mobile/kyora/models/track.dart';
+import 'package:kyora_mobile/kyora/state/musicController.dart';
 
 class FakeMusicBackend implements MusicBackend {
   final List<Track> tracks = [];

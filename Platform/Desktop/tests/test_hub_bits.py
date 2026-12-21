@@ -1,6 +1,6 @@
 from datetime import date
 
-from kyora.core.calendar_grid import long_date, month_grid, shift_month, week_days
+from kyora.core.calendarGrid import long_date, month_grid, shift_month, week_days
 from kyora.system.bluetooth import device_rows
 from kyora.system.stats import History
 

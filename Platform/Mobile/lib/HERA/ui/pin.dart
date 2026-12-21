@@ -3,8 +3,8 @@ library;
 
 import 'package:flutter/material.dart';
 
-import '../../KYORA/state/app_lock_controller.dart';
-import '../state/hera_state.dart';
+import '../../kyora/state/appLockController.dart';
+import '../state/heraState.dart';
 import '../theme/widgets.dart';
 
 /// Los puntos y el teclado. [onPin] recibe el PIN completo y devuelve el aviso si no vale (o `null` si vale).
@@ -49,7 +49,7 @@ class _PinPadState extends State<PinPad> {
       child: Material(
         key: Key('pin-$digit'),
         color: Hc.surface,
-        shape: const CircleBorder(side: BorderSide(color: Hc.sandLine)),
+        shape: CircleBorder(side: BorderSide(color: Hc.sandLine)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(onTap: () => _press(digit), child: SizedBox(width: 68, height: 68, child: Center(child: Text(digit, style: hTitle(24))))),
       ),
@@ -89,7 +89,7 @@ class _PinPadState extends State<PinPad> {
                   child: IconButton(
                     tooltip: 'Borrar',
                     onPressed: _pin.isEmpty || _busy ? null : () => setState(() => _pin = _pin.substring(0, _pin.length - 1)),
-                    icon: const Icon(Icons.backspace_outlined, color: Hc.wine),
+                    icon: Icon(Icons.backspace_outlined, color: Hc.wine),
                   ),
                 ),
               ],

@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/KYORA/data/vault_source.dart';
-import 'package:kyora_mobile/KYORA/state/vault_controller.dart';
+import 'package:kyora_mobile/kyora/data/vaultSource.dart';
+import 'package:kyora_mobile/kyora/state/vaultController.dart';
 
 /// Un PNG de un punto: lo justo para que haya bytes de imagen.
 final _png = Uint8List.fromList(base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='));

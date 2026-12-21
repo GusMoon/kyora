@@ -3,7 +3,7 @@ from PySide6.QtCore import QRectF
 from PySide6.QtGui import QImage
 from PySide6.QtWidgets import QApplication
 
-from kyora.ui import control_grid
+from kyora.ui import controlGrid
 from kyora.ui.theme import THEME
 from kyora.ui.win import ScreenMap
 
@@ -12,13 +12,13 @@ AREA = (0, 0, 800, 600)
 
 
 def overlay():
-    return control_grid.GridOverlay(THEME.for_desk(), ScreenMap(app.primaryScreen()), lambda: AREA)
+    return controlGrid.GridOverlay(THEME.for_desk(), ScreenMap(app.primaryScreen()), lambda: AREA)
 
 
 def test_the_cells_are_a_rectangle_of_the_work_area_in_any_order():
     area = QRectF(100, 50, 800, 600)
-    assert control_grid.cell_rect(area, 4, 3, 0, 0, 0, 0) == QRectF(100, 50, 200, 200)
-    assert control_grid.cell_rect(area, 4, 3, 3, 2, 1, 1) == QRectF(300, 250, 600, 400)
+    assert controlGrid.cell_rect(area, 4, 3, 0, 0, 0, 0) == QRectF(100, 50, 200, 200)
+    assert controlGrid.cell_rect(area, 4, 3, 3, 2, 1, 1) == QRectF(300, 250, 600, 400)
 
 
 def test_the_grid_opens_follows_the_finger_and_closes():

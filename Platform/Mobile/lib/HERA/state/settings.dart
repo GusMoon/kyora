@@ -5,8 +5,8 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
-import '../../KYORA/data/data_usage.dart';
-import '../../KYORA/data/system_info.dart';
+import '../../kyora/data/dataUsage.dart';
+import '../../kyora/data/systemInfo.dart';
 import '../data/store.dart';
 
 class HeraSettings extends ChangeNotifier {
@@ -14,9 +14,21 @@ class HeraSettings extends ChangeNotifier {
 
   final HeraStore _store;
 
-  String get displayName => _store.get('name') ?? username;
+  String get displayName => _store.get('name') ?? (username.isEmpty ? 'Invitado' : username);
   String get username => _store.get('username') ?? '';
   String? get avatarPath => _store.get('avatar');
+
+  /// Cómo llama esta persona a quien le escribe en el chat.
+  String get adminName => _store.get('adminName') ?? 'Administrador';
+
+  /// La tele preferida (su identificador).
+  String? get favoriteTv => _store.get('favoriteTv');
+
+  /// Apariencia: «auto» (como el teléfono), «light» o «dark».
+  String get themeMode => _store.get('theme') ?? 'auto';
+
+  /// Entró sin cuenta: solo usa lo que no necesita internet.
+  bool get withoutAccount => _store.get('guest') == 'true';
 
   /// La cuenta que entró en este teléfono (con ella se puede usar lo local aunque la sesión caduque).
   String? get userId => _store.get('userId');
@@ -48,6 +60,10 @@ class HeraSettings extends ChangeNotifier {
 
   Future<void> setDisplayName(String value) => _set('name', value.trim().isEmpty ? null : value.trim());
   Future<void> setAvatar(String? path) => _set('avatar', path);
+  Future<void> setAdminName(String value) => _set('adminName', value.trim().isEmpty ? null : value.trim());
+  Future<void> setWithoutAccount(bool value) => _set('guest', value ? 'true' : null);
+  Future<void> setFavoriteTv(String? id) => _set('favoriteTv', id);
+  Future<void> setThemeMode(String value) => _set('theme', value == 'auto' ? null : value);
   Future<void> setOffline(bool value) => _set('offline', '$value');
   Future<void> setWifiSync(bool value) => _set('wifiSync', '$value');
   Future<void> setChatAlerts(bool value) => _set('chatAlerts', '$value');
@@ -59,12 +75,13 @@ class HeraSettings extends ChangeNotifier {
 
   Future<void> signedIn({required String username, required String userId}) async {
     await _store.set('username', username);
+    await _store.set('guest', null);
     await _set('userId', userId);
   }
 
   /// Cerrar sesión: se olvida la cuenta y lo que era solo suyo (mensajes); los ajustes y recordatorios se quedan.
   Future<void> signedOut() async {
-    for (final key in const ['userId', 'username', 'name', 'chat.messages', 'chat.outbox', 'shareLocation', 'locationAsked', 'locationStop']) {
+    for (final key in const ['guest', 'userId', 'username', 'name', 'adminName', 'chat.messages', 'chat.outbox', 'shareLocation', 'locationAsked', 'locationStop']) {
       await _store.set(key, null);
     }
     notifyListeners();

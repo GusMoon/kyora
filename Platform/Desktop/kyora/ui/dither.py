@@ -1,4 +1,4 @@
-"""Tramado del fondo oscuro (ver Docs/DISEÑO.md, «Fondo HUD»).
+"""Tramado del fondo oscuro (ver docs/diseno.md, «Fondo HUD»).
 
 Un degradado entre dos azules casi negros usa muy pocos de los 256 niveles de cada canal (de `#031326` a `#010409` hay unos
 19) y, repartidos en mil píxeles, se ven como **anillos de medio centenar de píxeles de ancho**: el fondo parece pixelado.

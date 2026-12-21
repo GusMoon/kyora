@@ -1,20 +1,20 @@
 // Prueba en vivo del botón «Recibido» contra TU Supabase, con el mismo `ChatRepository` que usa la app.
 //   $env:KYORA_LIVE='1'; flutter test test/live_received_test.dart
-// Antes hay que haber ejecutado Server/supabase/schema.sql (trae `received_at` y `confirm_track_received`).
+// Antes hay que haber ejecutado docs/data/schema.sql (trae `received_at` y `confirm_track_received`).
 // Con tu cuenta de administrador, que también puede recibir canciones («Yo»): sube un MP3 de prueba, se lo manda a sí misma,
 // confirma que lo recibió y comprueba que `received_at` se escribe una sola vez. Al terminar borra la fila y el archivo de prueba.
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/KYORA/data/chat_backend.dart';
-import 'package:kyora_mobile/KYORA/data/chat_repository.dart';
+import 'package:kyora_mobile/kyora/data/chatBackend.dart';
+import 'package:kyora_mobile/kyora/data/chatRepository.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 Map<String, String> readEnv() {
   final values = <String, String>{};
-  for (final raw in File('../../Server/supabase/.env').readAsLinesSync()) {
+  for (final raw in File('../../server/supabase/.env').readAsLinesSync()) {
     final line = raw.trim();
     if (line.isEmpty || line.startsWith('#') || !line.contains('=')) continue;
     final at = line.indexOf('=');

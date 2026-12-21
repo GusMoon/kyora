@@ -3,8 +3,8 @@ library;
 
 import 'package:flutter/foundation.dart';
 
-import '../../KYORA/data/chat_backend.dart';
-import '../../KYORA/data/location_sharing.dart';
+import '../../kyora/data/chatBackend.dart';
+import '../../kyora/data/locationSharing.dart';
 import '../data/location.dart';
 import 'settings.dart';
 
@@ -29,7 +29,7 @@ class HeraLocation extends ChangeNotifier {
   bool get sharing => settings.shareLocation;
 
   /// ¿Toca preguntar? Una vez por cuenta, al entrar por primera vez.
-  bool get needsAsking => available && !settings.locationAsked;
+  bool get needsAsking => available && settings.userId != null && !settings.locationAsked;
 
   /// «Ahora no».
   Future<void> decline() => settings.setLocationAsked();

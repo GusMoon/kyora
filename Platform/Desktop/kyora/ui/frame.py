@@ -1,4 +1,4 @@
-"""El contorno de las ventanas (ver Docs/DISEÑO.md, «Componentes»): **sin bordes, solo las escuadras en L** en sus
+"""El contorno de las ventanas (ver docs/diseno.md, «Componentes»): **sin bordes, solo las escuadras en L** en sus
 cuatro esquinas, del color del acento en la que tiene el
 foco y blancas tenues en las demás.
 

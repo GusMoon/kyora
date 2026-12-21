@@ -5,8 +5,8 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
-import '../../KYORA/util/format.dart';
-import '../data/phone_library.dart';
+import '../../kyora/util/format.dart';
+import '../data/phoneLibrary.dart';
 import '../theme/widgets.dart';
 
 const _months = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];

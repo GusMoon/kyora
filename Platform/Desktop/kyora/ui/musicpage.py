@@ -22,7 +22,7 @@ from PySide6.QtWidgets import (
 from kyora.ui import fonts, glyphs, hud
 from kyora.ui.bar import font
 from kyora.ui.dock import DockPage
-from kyora.ui.status_icon import paint_status
+from kyora.ui.statusIcon import paint_status
 
 ROW_H = 40
 ICON_R = 9
@@ -661,7 +661,7 @@ class MusicPage(DockPage):
                                        "next": self.at + 1 < len(self.queue), "download": song.get("state", "")})
 
     def play_queue(self, playlist_id, songs, index):
-        """El reproductor del escritorio (desk_music.py): suena la canción `index` de `songs` (de la lista
+        """El panel de Música del escritorio (musicPanel.py): suena la canción `index` de `songs` (de la lista
         `playlist_id`) y después las siguientes. Usa el mismo reproductor que esta página: lo que suena es uno solo."""
         if not 0 <= index < len(songs):
             return

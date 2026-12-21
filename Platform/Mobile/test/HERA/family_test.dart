@@ -3,13 +3,13 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/KYORA/data/vault_source.dart';
-import 'package:kyora_mobile/KYORA/state/family_controller.dart';
-import 'package:kyora_mobile/KYORA/theme.dart';
-import 'package:kyora_mobile/KYORA/ui/chat/family_section.dart';
+import 'package:kyora_mobile/kyora/data/vaultSource.dart';
+import 'package:kyora_mobile/kyora/state/familyController.dart';
+import 'package:kyora_mobile/kyora/theme.dart';
+import 'package:kyora_mobile/kyora/ui/chat/familySection.dart';
 
-import '../fake_notifier.dart';
-import 'fake_hera.dart';
+import '../fakeNotifier.dart';
+import 'fakeHera.dart';
 
 void main() {
   testWidgets('abre la conversación de un familiar y le contesta', (tester) async {

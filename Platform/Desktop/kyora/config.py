@@ -1,4 +1,4 @@
-"""Configuración de Kyora en %APPDATA%\\Kyora\\config.json (se crea con los valores por defecto)."""
+"""Configuración de Kyora en %APPDATA%\\kyora\\config.json (se crea con los valores por defecto)."""
 import copy
 import json
 import os
@@ -60,7 +60,7 @@ DEFAULTS = {
     # el fondo del escritorio: "hud" (el propio, azul marino con el holograma y el estilo JARVIS) o "wallpaper" (tu
     # fondo de pantalla, que además da los colores)
     "desk": {"style": "hud"},
-    "sections": {key: True for key in SECTIONS},  # las secciones encendidas (nivel de arriba de la torre)
+    "sections": {key: True for key in SECTIONS},  # las secciones encendidas (Configuración › Escritorio)
     "animate_windows": True,  # holograma al cambiar de escritorio (False: cambia de golpe)
     "ignore_processes": [
         "TextInputHost.exe",
@@ -71,10 +71,10 @@ DEFAULTS = {
     ],
     "hotkeys": _default_hotkeys(),
     "hotkeys_offered": sorted(NEW_HOTKEYS),  # qué atajos nuevos de NEW_HOTKEYS ya se ofrecieron a este config.json
-    "music": {"browser": "chrome", "cookies_file": "", "sync": True},  # sync: lo que bajas sube a Supabase para tu móvil. Cookies de YouTube: del navegador, o de un cookies.txt (si existe %APPDATA%\Kyora\cookies.txt se usa solo)
+    "music": {"browser": "chrome", "cookies_file": "", "sync": True},  # sync: lo que bajas sube a Supabase para tu móvil. Cookies de YouTube: del navegador, o de un cookies.txt (si existe %APPDATA%\kyora\cookies.txt se usa solo)
     "web_shortcuts": [],  # páginas del buscador: [{"name": "youtube", "url": "https://youtube.com"}]
     "defaults": {"browser": ""},  # navegador con el que abren las páginas (ruta del .exe; vacío: el predeterminado de Windows)
-    # el Server (Supabase; credenciales en Server/supabase/.env): límite por archivo, cuántos se cargan de una vez y la
+    # el Server (Supabase; credenciales en server/supabase/.env): límite por archivo, cuántos se cargan de una vez y la
     # carpeta donde esta PC guarda todos los archivos ("" = Documentos\Kyora Server)
     "chat": {"max_mb": 50, "history": 50, "folder": ""},
     "weather": {"city": ""},  # tu ciudad (por ejemplo "Madrid"): el clima de la banda del escritorio sale de Open-Meteo

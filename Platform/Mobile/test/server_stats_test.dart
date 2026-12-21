@@ -1,17 +1,17 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/KYORA/data/chat_backend.dart';
-import 'package:kyora_mobile/KYORA/data/chat_repository.dart' show explainPostgrest;
-import 'package:kyora_mobile/KYORA/data/cloud_files.dart';
-import 'package:kyora_mobile/KYORA/data/server_stats.dart';
-import 'package:kyora_mobile/KYORA/state/cloud_controller.dart';
-import 'package:kyora_mobile/KYORA/state/server_controller.dart';
+import 'package:kyora_mobile/kyora/data/chatBackend.dart';
+import 'package:kyora_mobile/kyora/data/chatRepository.dart' show explainPostgrest;
+import 'package:kyora_mobile/kyora/data/cloudFiles.dart';
+import 'package:kyora_mobile/kyora/data/serverStats.dart';
+import 'package:kyora_mobile/kyora/state/cloudController.dart';
+import 'package:kyora_mobile/kyora/state/serverController.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
-import 'fake_nube.dart';
-import 'fake_notifier.dart';
+import 'fakeNube.dart';
+import 'fakeNotifier.dart';
 
 /// Lo mismo que prueba Merida (`tests/server.test.ts`): los límites del plan gratuito, el 80 %, el formato, el aviso de una vez al día y la
 /// lectura de lo que devuelve `server_stats()`.

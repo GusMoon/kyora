@@ -2,13 +2,12 @@
 
 Esta carpeta es todo el «backend» del Server (tus archivos entre dispositivos), la música, las cuentas y las contraseñas. Kyora (la PC) y Kyora Mobile (el móvil) hablan con el mismo proyecto de Supabase y entran con **la misma cuenta tuya** (el **administrador**). Nadie más ve el Server: cada fila lleva tu `owner_id` y la seguridad por fila (RLS) lo obliga.
 
-El modelo completo (tablas, funciones, permisos y Storage) está en **[`MODELO.md`](MODELO.md)**.
+Los esquemas SQL y los endpoints están ahora en **[`docs/data/`](../../docs/data/)**. El modelo completo (tablas, funciones, permisos y Storage) está en **[`dataModelDoc.md`](../../docs/data/dataModelDoc.md)**.
 
-| Archivo | Para qué |
+| Archivo (en `docs/data/`) | Para qué |
 |---|---|
 | `schema.sql` | Crea **todo**: tipos, tablas, seguridad, bucket de archivos, Realtime y funciones. Se puede ejecutar varias veces; no borra nada. |
 | `vaciado.sql` | **Borra** lo que Kyora dejó de usar. Una sola vez, en una base ya existente (ver abajo). |
-| `MODELO.md` | El modelo de datos, las funciones y los pasos para aplicar los cambios. |
 | `server.sql` | En una base ya existente: Server solo de archivos y **sin borrado automático**. No borra datos. |
 | `claude.sql` | En una base ya existente, después de `server.sql`: los **avisos de Claude Code** (texto solo en la conversación «Claude»). No borra datos. |
 | `puente.sql` | En una base ya existente: el **puente PC ↔ móvil** con Claude Code (presencia por dispositivo, sesiones, prompts, permisos, el interruptor «Control móvil» y, para la sección Claude, los proyectos abiertos (un chat por proyecto), los chats nuevos con modelo y las órdenes del móvil a la PC). No borra datos. |
@@ -68,7 +67,7 @@ Desde entonces **nada se borra solo**: los archivos y las canciones se quedan en
 
 1. **SQL Editor** → pega todo `claude.sql` → **Run** (después de `server.sql`). `ensure_default_conversation` pasa a buscar la conversación por nombre y solo la conversación «Claude» admite texto.
 2. Instala la Kyora Mobile nueva en el móvil: tiene la sección **Claude**.
-3. Prueba desde la PC: `Platform\Desktop\.venv\Scripts\python Platform\Desktop\tools\aviso_claude.py --prueba`.
+3. Prueba desde la PC: `platform\desktop\.venv\Scripts\python platform\desktop\tools\avisoClaude.py --prueba`.
 
 Los avisos los manda la PC con la misma cuenta del `.env` (`sender_device` = `claude`). No hay tablas nuevas ni Firebase.
 
@@ -76,7 +75,7 @@ Los avisos los manda la PC con la misma cuenta del `.env` (`sender_device` = `cl
 
 1. **SQL Editor** → pega todo `puente.sql` → **Run**. Crea `device_presence`, `claude_sessions`, `claude_requests` y `bridge_settings` (solo tu cuenta de administrador las ve) y las funciones `touch_device`, `device_status`, `claude_session_set`, `claude_request_create/answer/poll/expire`, `claude_prompt_claim` y `remote_control_get/set`; además `claude_catalog` y `claude_commands` con `claude_projects_get/set` (los proyectos abiertos), `claude_requests_clear`, `claude_catalog_set`, `claude_prompt_fresh/take` y `claude_command_create/pending/finish`. Se puede ejecutar varias veces.
 2. Abre Kyora de escritorio (manda su «sigo aquí» cada 30 s) e instala la Kyora Mobile nueva.
-3. Para el control de Claude Code: `Platform\Desktop\.venv\Scripts\python Platform\Desktop\tools\instalar_hooks_claude.py` (ver `Docs/COMANDOS.md`, «Control de Claude Code desde el móvil»).
+3. Para el control de Claude Code: `platform\desktop\.venv\Scripts\python platform\desktop\tools\instalarHooksClaude.py` (ver `docs/comandos.md`, «Control de Claude Code desde el móvil»).
 
 ## Calendario de Kyora Mobile (04/12/2026): haz esto en tu proyecto
 
@@ -85,7 +84,7 @@ Los avisos los manda la PC con la misma cuenta del `.env` (`sender_device` = `cl
 
 ## Si ya tenías el proyecto puesto (cambios del 28/11/2026)
 
-Se retiraron las tareas, hábitos, calendario, finanzas, mejoras, el chat familiar y el chat privado. Sigue el orden de [`MODELO.md`, «Aplicar los cambios»](MODELO.md#2-aplicar-los-cambios-a-tu-proyecto-en-este-orden): **respaldo → desplegar funciones → actualizar apps → vaciar Storage → `vaciado.sql` → `schema.sql`**.
+Se retiraron las tareas, hábitos, calendario, finanzas, mejoras, el chat familiar y el chat privado. Sigue el orden de [`ecosystemRootDoc.md`, 6.6 «Operaciones habituales»](../../docs/ecosystemRootDoc.md#66-operaciones-habituales): **respaldo → desplegar funciones → actualizar apps → vaciar Storage → `vaciado.sql` → `schema.sql`**.
 
 ## Puesta en marcha desde cero
 
@@ -100,7 +99,7 @@ Se retiraron las tareas, hábitos, calendario, finanzas, mejoras, el chat famili
    npx supabase functions deploy admin-users
    ```
    Detalle paso a paso en «Desplegar la función admin-users». (`SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` los pone Supabase solo: la clave `service_role` **no** va en ningún archivo tuyo.)
-6. **Settings → API**: copia la *Project URL* y la clave **anon public** y rellena `Server/supabase/.env`:
+6. **Settings → API**: copia la *Project URL* y la clave **anon public** y rellena `server/supabase/.env`:
    ```
    SUPABASE_URL=https://xxxxxxxx.supabase.co
    SUPABASE_ANON_KEY=eyJ...

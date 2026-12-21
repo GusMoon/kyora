@@ -1,4 +1,4 @@
-/// El teléfono para la ubicación compartida: permisos y el servicio de Android que la manda (LocationService.kt).
+/// El teléfono para la ubicación compartida: permisos y el servicio de Android que la manda (locationService.kt).
 library;
 
 import 'package:flutter/foundation.dart';

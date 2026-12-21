@@ -9,7 +9,7 @@ fluido y nada se desenfoca.
 Sin prefijo busca ventanas, apps, carpetas y archivos. Prefijos que acotan la búsqueda: "<" solo aplicaciones,
 "/" solo carpetas y "@" solo archivos. Además:
 - Las notas (Ctrl+Shift+N) van aquí mismo, más anchas. Sin ventanas aparte ni diálogos (borrar es pulsar dos veces).
-  El Server (Ctrl+Shift+C) vive en el escritorio (server_view.py).
+  El Server (Ctrl+Shift+C) vive en el escritorio (serverView.py).
 - "/texto" busca carpetas y "@texto" solo archivos, en todo tu usuario y tus unidades. Enter en una carpeta la abre
   como árbol; Ctrl+Enter, en el Explorador de Windows (sobre un archivo del árbol, lo manda al Server).
 - En el carrusel de ">wallpaper", ←/→ prueban el fondo (y los colores de Kyora), Enter lo deja y Esc vuelve al que
@@ -47,10 +47,10 @@ from kyora.ui.explorer.preview import PreviewPane, kind_of
 from kyora.ui.explorer.style import stylesheet
 from kyora.ui.notes import NotesBoard
 from kyora.ui.popcard import CLOSE_SIDE, CloseButton
-from kyora.ui.search_list import MAX_H as LIST_H
-from kyora.ui.search_list import ResultList
-from kyora.ui.search_tree import TreeList
-from kyora.ui.server_view import modal_open
+from kyora.ui.searchList import MAX_H as LIST_H
+from kyora.ui.searchList import ResultList
+from kyora.ui.searchTree import TreeList
+from kyora.ui.serverView import modal_open
 from kyora.ui.trace import Trace
 from kyora.ui.wallpapers import HEIGHT as CAROUSEL_H
 from kyora.ui.wallpapers import WallpaperCarousel

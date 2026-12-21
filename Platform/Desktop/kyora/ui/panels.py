@@ -1,5 +1,5 @@
 """Páginas del panel de la barra (kyora/ui/dock.py): apagar (también con Win+X), la hora con el calendario y el
-Bluetooth (el wifi está en wifi_panel.py).
+Bluetooth (el wifi está en wifiPanel.py).
 
 Aquí no hay reglas de negocio: cada opción pide una acción al núcleo con `invoke(acción, **datos)`.
 """
@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from kyora.core.calendar_grid import (
+from kyora.core.calendarGrid import (
     INITIALS,
     MONTHS,
     long_date,

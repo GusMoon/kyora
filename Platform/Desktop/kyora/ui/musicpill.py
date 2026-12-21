@@ -38,7 +38,7 @@ from kyora.ui.hub.cards import paint_glass
 WIDTH = 380  # el ancho del contenido del panel
 PILL_H = 156  # baja: la pantalla, y nada más; el panel la encoge si no cabe en la pantalla del equipo
 MIN_H = 146  # menos que esto no cabrían el nombre, los botones y las ondas dentro de la pantalla
-RADIUS = 0  # esquinas rectas (Docs/DISEÑO.md)
+RADIUS = 0  # esquinas rectas (docs/diseno.md)
 SIDE = 10  # el aire de la pantalla con el borde de la tarjeta
 SCREEN_R = 0
 SHADOW_W = 14  # lo que entra la sombra interior de la pantalla

@@ -1,4 +1,4 @@
-"""Comprueba el Server desde la PC, sin abrir Kyora: `python -m kyora.chat.check [--send]` (o scripts\\probar_server.bat).
+"""Comprueba el Server desde la PC, sin abrir Kyora: `python -m kyora.chat.check [--send]`.
 
 Lee las credenciales del .env, inicia sesión en Supabase, saca (o crea) la conversación «General» y enseña los últimos
 archivos. Con `--send` sube además un archivo de prueba pequeño (`prueba-kyora.txt`): se ve en el móvil y se queda en la
@@ -21,18 +21,18 @@ def explain(err):
     """Qué pasó y qué hacer, en español, según el error de Supabase."""
     text = f"{err.code} {err.message}".lower()
     if "invalid_credentials" in text or "invalid login" in text:
-        return "El correo o la contraseña de Server/supabase/.env no son los del usuario que creaste en Authentication > Users."
+        return "El correo o la contraseña de server/supabase/.env no son los del usuario que creaste en Authentication > Users."
     if "email_not_confirmed" in text or "not confirmed" in text:
         return "Ese usuario no está confirmado: en Authentication > Users, ábrelo y confírmalo (o créalo con «Auto Confirm User»)."
     if err.code in ("PGRST202", "42883") or "could not find the function" in text:
-        return "Falta crear la base de datos: pega Server/supabase/schema.sql en Supabase > SQL Editor y pulsa Run."
+        return "Falta crear la base de datos: pega docs/data/schema.sql en Supabase > SQL Editor y pulsa Run."
     if err.code == "42P01" or "does not exist" in text:
-        return "Faltan tablas: ejecuta Server/supabase/schema.sql completo en Supabase > SQL Editor."
+        return "Faltan tablas: ejecuta docs/data/schema.sql completo en Supabase > SQL Editor."
     if err.code == "offline":
         return "No hay conexión con Supabase: revisa internet y que SUPABASE_URL sea la de tu proyecto."
     if "invalid api key" in text or "apikey" in text:
         return "La clave SUPABASE_ANON_KEY no es válida: copia la «anon public» de Settings > API."
-    return "Revisa Server/supabase/README.md; el detalle de arriba viene de Supabase."
+    return "Revisa server/supabase/README.md; el detalle de arriba viene de Supabase."
 
 
 def send_test(client, conversation, device):
@@ -51,8 +51,8 @@ def run(args, out=print, env=None, client_factory=SupabaseClient):
     """Devuelve 0 si todo salió bien, 1 si Supabase falló y 2 si faltan datos en el .env."""
     env = env if env is not None else chat_env.load(app_config.data_dir())
     if not env.ready:
-        where = env.source or "Server/supabase/.env"
-        out(f"Faltan datos en {where}: {', '.join(env.missing())}. Rellénalos (ver Server/supabase/README.md).")
+        where = env.source or "server/supabase/.env"
+        out(f"Faltan datos en {where}: {', '.join(env.missing())}. Rellénalos (ver server/supabase/README.md).")
         return 2
     client = client_factory(env)
     try:

@@ -3,9 +3,9 @@ import 'dart:math' as math;
 
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/KYORA/data/chat_backend.dart';
-import 'package:kyora_mobile/KYORA/data/password_vault.dart';
-import 'package:kyora_mobile/KYORA/state/passwords_controller.dart';
+import 'package:kyora_mobile/kyora/data/chatBackend.dart';
+import 'package:kyora_mobile/kyora/data/passwordVault.dart';
+import 'package:kyora_mobile/kyora/state/passwordsController.dart';
 
 /// La bóveda en memoria, como si fuera Supabase.
 class FakePasswordBackend implements PasswordBackend {

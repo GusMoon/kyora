@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../state/chat_controller.dart';
+import '../state/chatController.dart';
 import 'format.dart';
 
 /// De dónde se elige lo que se adjunta.

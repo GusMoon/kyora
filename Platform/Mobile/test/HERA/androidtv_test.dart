@@ -7,12 +7,12 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/KYORA/data/tv/androidtv_driver.dart';
-import 'package:kyora_mobile/KYORA/data/tv/androidtv_identity.dart';
-import 'package:kyora_mobile/KYORA/data/tv/lg_webos_driver.dart' show TvException;
-import 'package:kyora_mobile/KYORA/data/tv/protobuf.dart';
-import 'package:kyora_mobile/KYORA/data/tv/tv_device.dart';
-import 'package:kyora_mobile/KYORA/data/tv/tv_discovery.dart';
+import 'package:kyora_mobile/kyora/data/tv/androidtvDriver.dart';
+import 'package:kyora_mobile/kyora/data/tv/androidtvIdentity.dart';
+import 'package:kyora_mobile/kyora/data/tv/lgWebosDriver.dart' show TvException;
+import 'package:kyora_mobile/kyora/data/tv/protobuf.dart';
+import 'package:kyora_mobile/kyora/data/tv/tvDevice.dart';
+import 'package:kyora_mobile/kyora/data/tv/tvDiscovery.dart';
 
 /// La tele: dos puertos TLS que contestan como una Google TV.
 class FakeGoogleTv {

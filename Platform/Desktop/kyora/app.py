@@ -33,20 +33,22 @@ from kyora.control.context import Watcher
 from kyora.control.server import DEFAULT_PORT as CONTROL_PORT
 from kyora.control.server import ControlServer, load_key
 from kyora.control.typing import Typer
+from kyora.core import deskMenu
 from kyora.core import sections as sections_module
 from kyora.core.actions import ActionError, ActionRegistry
 from kyora.core.commands import (
     KYORA_OPTIONS,
     config_data,
 )
-from kyora.core.hotkey_edit import normalize as normalize_combo
+from kyora.core.hotkeyEdit import normalize as normalize_combo
 from kyora.directory.service import DirectoryService
+from kyora.family.service import FamilyService
 from kyora.music.service import MusicService
 from kyora.music.sync import MusicSync
 from kyora.notes.service import NotesService
 from kyora.search import folders, web
 from kyora.search.apps import AppIndex, score
-from kyora.search.files_index import FileIndex, default_roots
+from kyora.search.filesIndex import FileIndex, default_roots
 from kyora.system import (
     audio,
     bluetooth,
@@ -154,6 +156,7 @@ class Kyora:
         self._search_mode = ""  # "" o "notes": cómo se abrió el buscador
         self.devices = {}  # CPU, RAM, disco, volumen y brillo: lo que muestra la barra
         self._device_jobs = queue.Queue()  # cambios de volumen y brillo: los hace el hilo de dispositivos (COM)
+        self._net = stats.NetRate()  # lo que baja y sube la red, para la pieza de diagnóstico del escritorio
         self._history = stats.History()  # CPU y RAM de los últimos minutos, para la gráfica de Sistema
         self._moving = 0  # ventana que el usuario está arrastrando o redimensionando
         self._ui_lock = threading.Lock()
@@ -180,6 +183,9 @@ class Kyora:
         # lo que se baja en Música sube solo a tu cuenta de Supabase, y la app del móvil lo ve (con la sesión del chat)
         self.music_sync = MusicSync(config_module.data_dir(), self.chat, lambda result: self._emit("music_result", result),
                                     lambda: self.cfg.get("music"))
+        # el chat y el mapa de la familia (HERA), con la misma sesión y en una conexión aparte
+        self.family = FamilyService(config_module.data_dir(), self.chat.client_ready,
+                                    lambda event: self._emit("family_event", event), enabled=lambda: self.sections()["chat"])
         self.music.on_done = self.music_sync.enqueue
         self.music.can_send = self.music_sync.enabled
         self.music.uploaded = self.music_sync.is_uploaded
@@ -235,6 +241,7 @@ class Kyora:
         self.notes.register(r)
         self.music.register(r)
         self.chat.register(r)
+        self.family.register(r)
         r.register("music.panel", lambda: self._emit("music_panel"))
         r.register("page.toggle", lambda name="config": self._emit("page_toggle", str(name)))  # Ctrl+Alt+C
         r.register("hud.toggle", lambda: self._emit("hud_toggle"))
@@ -255,7 +262,7 @@ class Kyora:
         r.register("search.query", self.search_query)
         r.register("search.launch", self.search_launch)
         r.register("wallpaper.set", self.set_wallpaper)
-        r.register("wallpaper.mode", self.wallpaper_mode)  # Win+W
+        r.register("wallpaper.mode", self.wallpaperMode)  # Win+W
         r.register("files.children", self.files_children)
         r.register("files.roots", self.files_roots)
 
@@ -265,6 +272,12 @@ class Kyora:
         r.register("config.reset_hotkeys", self.reset_hotkeys)
         r.register("config.set_option", self.set_option)
         r.register("config.sections", self.sections)
+        r.register("apps.featured", self.featured_apps)
+        r.register("desk.remember", self.remember_desk)
+        r.register("system.open", launch.open_part)
+        r.register("apps.search", self.search_apps)
+        r.register("apps.feature", self.feature_app)
+        r.register("apps.unfeature", self.unfeature_app)
         r.register("config.set_section", self.set_section)
         r.register("config.set_web_shortcuts", self.set_web_shortcuts)
         r.register("config.set_default_browser", self.set_default_browser)
@@ -421,6 +434,7 @@ class Kyora:
                     self._device_job(job)
                 else:
                     usage = stats.usage(disk=tick % DISK_EVERY == 0)
+                    usage.update(self._net.read())
                     self._history.add(usage)
                     self.devices.update(usage, history=self._history.as_dict())
                     self.devices.update(_volume(audio.get()))
@@ -491,7 +505,7 @@ class Kyora:
             self.toggle_search(mode)
 
     def toggle_server(self):
-        """Ctrl+Shift+C: abre o cierra el Server del escritorio (los módulos, sus archivos y el espacio usado)."""
+        """Ctrl+Shift+C: trae el escritorio al frente y deja el teclado en el panel del Server."""
         self.close_search(refocus=False)
         self._emit("server_toggle")
 
@@ -578,8 +592,54 @@ class Kyora:
         self._request_push()
 
     def sections(self):
-        """{sección: encendida} de todas las secciones de Kyora (Configuración, nivel de arriba de la torre)."""
+        """{sección: encendida} de todas las secciones de Kyora (Configuración › Escritorio)."""
         return sections_module.normalized(self.cfg.get("sections"))
+
+    # ---------- las apps destacadas del escritorio (ver ui/deskCore.py) ----------
+
+    FEATURED_MAX = 12  # las filas de la lista de apps del escritorio (deskCore.SLOTS)
+
+    def featured_apps(self):
+        """[{id, name}] de las apps que el usuario puso en la lista del escritorio, en su orden."""
+        items = (self.cfg.get("desk") or {}).get("apps") or []
+        return [{"id": str(e["id"]), "name": str(e.get("name") or e["id"])} for e in items
+                if isinstance(e, dict) and e.get("id")][:self.FEATURED_MAX]
+
+    def remember_desk(self, playlist=None):
+        """Lo último que se usó en el escritorio: la lista de música del panel."""
+        desk = dict(self.cfg.get("desk") or {})
+        if isinstance(playlist, dict) and playlist.get("id"):
+            desk["playlist"] = {"id": str(playlist["id"]), "title": str(playlist.get("title") or "")}
+        self.cfg["desk"] = desk
+        config_module.save_option("desk", desk)
+        return desk
+
+    def _save_featured(self, items):
+        desk = dict(self.cfg.get("desk") or {})
+        desk["apps"] = items
+        self.cfg["desk"] = desk
+        config_module.save_option("desk", desk)
+        return items
+
+    def search_apps(self, query="", limit=8):
+        """Las apps instaladas que se parecen a `query` (para elegir cuáles destacar)."""
+        found = self.index.search(str(query), int(limit)) if str(query).strip() else []
+        return [{"id": e["target"], "name": e["name"]} for e in found]
+
+    def feature_app(self, id):
+        """Pone una app instalada en la lista del escritorio (si cabe y no estaba)."""
+        items = self.featured_apps()
+        if any(e["id"] == id for e in items):
+            return items
+        entry = next((e for e in self.index.entries if e["target"] == id), None)
+        if entry is None:
+            raise ActionError("unknown_app", "Esa aplicación no está en el índice")
+        if len(items) >= self.FEATURED_MAX:
+            raise ActionError("full", f"La lista admite {self.FEATURED_MAX} apps: quita una antes")
+        return self._save_featured(items + [{"id": entry["target"], "name": entry["name"]}])
+
+    def unfeature_app(self, id):
+        return self._save_featured([e for e in self.featured_apps() if e["id"] != id])
 
     def section_off(self, name, payload):
         """La sección apagada a la que pertenece la acción `name`, o "" (lo usa el registro de acciones)."""
@@ -596,6 +656,7 @@ class Kyora:
         self.cfg["sections"] = current
         config_module.save_option("sections", current)
         self._apply_sections(current)
+        self._emit("sections_changed", current)
         self._request_push()
         return current
 
@@ -716,11 +777,11 @@ class Kyora:
             raise ActionError("missing", "Esa carpeta ya no existe")
         return [self._path_row(e) for e in folders.listing(path)]
 
-    def wallpaper_mode(self):
-        """Ctrl+Shift+W: la interfaz enseña solo los fondos y el escritorio (ver ui/wallpaper_mode.py); ←/→ los prueban y
+    def wallpaperMode(self):
+        """Ctrl+Shift+W: la interfaz enseña solo los fondos y el escritorio (ver ui/wallpaperMode.py); ←/→ los prueban y
         Enter deja el elegido (con `wallpaper.set`)."""
         folder, images = folders.wallpapers(shell.known_folder)
-        self._emit("wallpaper_mode", {"images": images, "folder": folder, "current": wallpaper.current()})
+        self._emit("wallpaperMode", {"images": images, "folder": folder, "current": wallpaper.current()})
 
     def set_wallpaper(self, path):
         """Pone el fondo de pantalla (">wallpaper"); la interfaz cambia sus colores al recibir el aviso."""
@@ -768,27 +829,16 @@ class Kyora:
         return [{"id": e["target"], "name": e["name"]} for e in self.index.entries]
 
     def _control_grid(self, step, data):
-        """La cuadrícula del móvil se ve también en la PC (ver ui/control_grid.py)."""
-        self._emit("control_grid", step, data)
+        """La cuadrícula del móvil se ve también en la PC (ver ui/controlGrid.py)."""
+        self._emit("controlGrid", step, data)
 
     def _control_desk(self, step, data):
-        """El móvil maneja el escritorio de Kyora: abrir un nivel, pulsar un botón de su detalle o cerrarlo."""
+        """El móvil maneja el escritorio de Kyora: ir a una de sus partes, pulsar un botón o mandarlo atrás."""
         self._emit("control_desk", step, data)
 
     def _control_levels(self):
-        """Los niveles del escritorio y lo que hay en cada uno, tal como los define el propio escritorio (la fuente de
-        verdad es ui/desk_levels_data.py): el móvil los pinta como botones."""
-        from kyora.ui import desk_levels_data as levels
-
-        return {
-            "items": [{"index": lv.index, "code": lv.code, "title": lv.title, "subtitle": lv.subtitle, "word": lv.word,
-                       "cards": [{"key": c.key, "title": c.title, "glyph": c.glyph, "section": c.section}
-                                 for c in levels.cards_of(lv.index)]} for lv in levels.LEVELS],
-            "quick": [{"key": key, "label": label} for key, label in levels.QUICK],
-            "settings": [{"key": key, "label": label} for key, label in levels.SETTINGS],
-            # «Control desde el móvil» no se apaga desde el móvil: se quedaría sin conexión
-            "sections": [{"key": key, "name": name, "note": note} for key, name, note in levels.SECTIONS if key != "control"],
-        }
+        """Lo que hay en el escritorio, en cuatro grupos (core/deskMenu.py): el móvil los pinta como botones."""
+        return deskMenu.for_phone()
 
     def _control_launch(self, id):
         entry = next((e for e in self.index.entries if e["target"] == id), None)
@@ -915,8 +965,9 @@ class Kyora:
             self.control.start()  # antes que el chat: el primer latido ya lleva dónde encontrar esta PC
         if not (current["server"] or current["chat"]):
             self.chat.pause()
-        self.chat.start()  # sin credenciales en Server/supabase/.env, solo avisa de que faltan
+        self.chat.start()  # sin credenciales en server/supabase/.env, solo avisa de que faltan
         self.music_sync.start()  # retoma las canciones que quedaron sin mandar al móvil
+        self.family.start()
         self.files.start(self._stop)
         if self.cfg["hide_taskbar"]:
             threading.Thread(target=self._taskbar_loop, daemon=True, name="kyora-taskbar").start()
@@ -1015,6 +1066,7 @@ class Kyora:
         self._stop.set()
         self.control.stop()
         self.context.stop()
+        self.family.stop()
         self.chat.stop()
         self.music_sync.stop()
         self._ring_wake.set()

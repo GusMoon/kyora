@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from kyora.ui.explorer import file_icons
+from kyora.ui.explorer import fileIcons
 
 HOME =os.path.expanduser("~")
 
@@ -129,7 +129,7 @@ class FolderTree(QTreeView):
 
     def __init__(self, theme):
         super().__init__()
-        self.icons = file_icons.shared()
+        self.icons = fileIcons.shared()
         self.dirs = QFileSystemModel(self)
         self.dirs.setRootPath("")
         self.dirs.setIconProvider(self.icons)

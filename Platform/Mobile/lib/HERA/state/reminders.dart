@@ -5,7 +5,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
-import '../../KYORA/data/alarm_scheduler.dart';
+import '../../kyora/data/alarmScheduler.dart';
 import '../data/store.dart';
 
 class Reminder {

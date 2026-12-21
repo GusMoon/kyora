@@ -5,11 +5,11 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../../KYORA/data/installed_apps.dart';
-import '../../KYORA/models/track.dart';
-import '../../KYORA/util/format.dart';
-import '../data/phone_library.dart';
-import '../state/hera_state.dart';
+import '../../kyora/data/installedApps.dart';
+import '../../kyora/models/track.dart';
+import '../../kyora/util/format.dart';
+import '../data/phoneLibrary.dart';
+import '../state/heraState.dart';
 import '../theme/widgets.dart';
 import 'actions.dart';
 import 'common.dart';
@@ -82,7 +82,7 @@ class _SearchScreenState extends State<SearchScreen> {
               decoration: InputDecoration(
                 hintText: 'Buscar apps, archivos, imágenes, MP3…',
                 fillColor: Hc.sand,
-                prefixIcon: const Icon(Icons.search_rounded, color: Hc.ink),
+                prefixIcon: Icon(Icons.search_rounded, color: Hc.ink),
                 suffixIcon: _query.text.isEmpty
                     ? null
                     : IconButton(tooltip: 'Borrar búsqueda', icon: const Icon(Icons.close_rounded, size: 18), onPressed: () => setState(_query.clear)),
@@ -96,7 +96,7 @@ class _SearchScreenState extends State<SearchScreen> {
               child: HeraChips(labels: [for (final s in _Scope.values) s.label], selected: _scope.index, onSelected: (i) => setState(() => _scope = _Scope.values[i])),
             ),
           ),
-          const Divider(height: 1, color: Hc.line),
+          Divider(height: 1, color: Hc.line),
         ],
       ),
       body: ListenableBuilder(
@@ -203,8 +203,8 @@ class _SearchScreenState extends State<SearchScreen> {
             children: [
               for (final message in chats.take(limit(2)))
                 HeraRow(
-                  leading: const HeraAvatar(name: 'Administrador', size: 36),
-                  title: state.chat.isMine(message) ? 'Tú' : 'Administrador',
+                  leading: HeraAvatar(name: state.settings.adminName, size: 36),
+                  title: state.chat.isMine(message) ? 'Tú' : state.settings.adminName,
                   subtitle: message.preview,
                   trailing: Text(whenText(message.createdAt), style: hMono(11)),
                   onTap: () => heraGoTab(context, HeraTab.chat),

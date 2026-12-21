@@ -16,16 +16,10 @@ KYORA_COMMANDS = (
 # final, para que un Enter despistado al escribir ">config" no cierre Kyora
 KYORA_OPTIONS = (
     ("Reiniciar Kyora", "Cierra y vuelve a abrir Kyora (por ejemplo tras cambiar config.json).", "app.restart", {}),
-    ("Actualizar", "actualizar_kyora.bat: dependencias, pruebas y la vuelve a abrir. Si algo falla, no la abre.",
+    ("Actualizar", "actualizarKyora.bat: dependencias, pruebas y la vuelve a abrir. Si algo falla, no la abre.",
      "app.run_script", {"name": "actualizar"}),
-    ("Abrir con consola", "iniciar_kyora.bat: reinicia Kyora con una consola para ver los errores.",
-     "app.run_script", {"name": "consola"}),
-    ("Rescate", "rescate_kyora.bat: cierra Kyora y devuelve las ventanas ocultas y la barra de tareas.",
-     "app.run_script", {"name": "rescate"}),
-    ("Arrancar con Windows", "instalar_inicio.bat: Kyora se abre sola al iniciar sesión.",
+    ("Arrancar con Windows", "instalarInicio.bat: Kyora se abre sola al iniciar sesión.",
      "app.run_script", {"name": "instalar_inicio"}),
-    ("No arrancar con Windows", "quitar_inicio.bat: quita ese arranque automático.",
-     "app.run_script", {"name": "quitar_inicio"}),
     ("Desconectar Kyora", "Devuelve las ventanas y la barra de Windows y cierra Kyora.", "app.quit", {}),
 )
 
@@ -38,7 +32,7 @@ KEY_NAMES = {
     "minus": "-", "subtract": "Num -",
 }
 
-# los mismos textos que Docs/COMANDOS.md
+# los mismos textos que docs/comandos.md
 ACTION_TEXT = {
     "wm.focus_next": "Pasar el foco a la siguiente ventana",
     "wm.focus": "Pasar el foco a la ventana de ese lado",
@@ -55,7 +49,7 @@ ACTION_TEXT = {
     "switcher.toggle": "Elegir otra ventana (también las minimizadas) y traerla (↑/↓ y Enter)",
     "search.toggle": "Buscador de apps, archivos y carpetas",
     "search.open_mode": "Tus notas (N), en el buscador, y el Server (C): tus archivos entre la PC y el móvil",
-    "server.toggle": "El Server en el escritorio (tus archivos entre la PC y el móvil): lo abre o lo cierra",
+    "server.toggle": "Va al panel del Server en el escritorio (tus archivos entre la PC y el móvil)",
     "music.panel": "Música: tus listas de YouTube y su descarga en MP3 (carpeta Música)",
     "page.toggle": "Configuración: atajos, ejecutables, fondos y rendimiento; otra vez, la cierra",
     "hud.toggle": "El escritorio de Kyora al frente (la hora, el clima y el equipo); otra vez, atrás",
@@ -159,9 +153,9 @@ KEY_GROUPS = (
 )
 # los ejecutables, por secciones: (nombre, qué es, posiciones en KYORA_OPTIONS)
 EXECUTABLE_SECTIONS = (
-    ("Kyora", "Reiniciar o actualizar Kyora y abrirla con una consola para ver los errores.", (0, 1, 2)),
-    ("Rescate y cierre", "Cuando algo falla: devolver las ventanas y la barra de Windows, o cerrar Kyora.", (3, 6)),
-    ("Inicio con Windows", "Que Kyora se abra sola al iniciar sesión, o dejar de hacerlo.", (4, 5)),
+    ("Kyora", "Reiniciar o actualizar Kyora.", (0, 1)),
+    ("Rescate y cierre", "Cuando algo falla: devolver las ventanas y la barra de Windows, o cerrar Kyora.", (3,)),
+    ("Inicio con Windows", "Que Kyora se abra sola al iniciar sesión, o dejar de hacerlo.", (2,)),
 )
 
 

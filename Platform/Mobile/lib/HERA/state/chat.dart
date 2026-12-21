@@ -9,10 +9,10 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
-import '../../KYORA/data/chat_backend.dart';
-import '../../KYORA/data/fs_vault.dart';
-import '../../KYORA/data/hera_chat.dart';
-import '../../KYORA/data/local_notifier.dart';
+import '../../kyora/data/chatBackend.dart';
+import '../../kyora/data/fsVault.dart';
+import '../../kyora/data/heraChat.dart';
+import '../../kyora/data/localNotifier.dart';
 import '../data/store.dart';
 import 'settings.dart';
 
@@ -106,6 +106,26 @@ class HeraChat extends ChangeNotifier {
     await _connect();
   }
 
+  /// Entró una cuenta (puede que después de usar HERA sin ella): carga su hilo y se conecta.
+  Future<void> enter() async {
+    _started = false;
+    await _changes?.cancel();
+    _changes = null;
+    await start();
+  }
+
+  /// Salió la cuenta: su hilo ya no queda en memoria.
+  Future<void> leave() async {
+    _started = false;
+    _retry?.cancel();
+    await _changes?.cancel();
+    _changes = null;
+    messages = const [];
+    pending = const [];
+    error = null;
+    _tell();
+  }
+
   List<T> _decode<T>(String key, T Function(Map<String, Object?>) read) {
     final raw = store.get(key);
     if (raw == null) return [];
@@ -159,7 +179,7 @@ class HeraChat extends ChangeNotifier {
       if (_visible) {
         await markRead();
       } else if (fresh.isNotEmpty && settings.chatAlerts) {
-        await notifier?.showNow(id: notificationId, title: 'Administrador', body: fresh.length == 1 ? fresh.first.preview : '${fresh.length} mensajes nuevos', payload: tapPayload);
+        await notifier?.showNow(id: notificationId, title: settings.adminName, body: fresh.length == 1 ? fresh.first.preview : '${fresh.length} mensajes nuevos', payload: tapPayload);
       }
     } on ChatException catch (e) {
       error = e.message;

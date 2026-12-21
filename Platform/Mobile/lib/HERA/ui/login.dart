@@ -4,15 +4,18 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../KYORA/data/chat_backend.dart';
-import '../state/hera_state.dart';
+import '../../kyora/data/chatBackend.dart';
+import '../state/heraState.dart';
 import '../theme/widgets.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key, required this.onEntered});
+  const LoginScreen({super.key, required this.onEntered, required this.onWithoutAccount});
 
   /// Entró bien.
   final VoidCallback onEntered;
+
+  /// Prefiere usar HERA sin cuenta.
+  final VoidCallback onWithoutAccount;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -89,7 +92,7 @@ class _LoginScreenState extends State<LoginScreen> {
     value: heraOverlay,
     child: Scaffold(
       body: DecoratedBox(
-        decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Hc.bgTop, Hc.bgBottom])),
+        decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Hc.bgTop, Hc.bgBottom])),
         child: SafeArea(
           child: Center(
             child: SingleChildScrollView(
@@ -120,7 +123,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             textInputAction: TextInputAction.next,
                             autocorrect: false,
                             keyboardType: TextInputType.emailAddress,
-                            decoration: const InputDecoration(labelText: 'Usuario o correo', prefixIcon: Icon(Icons.person_rounded, color: Hc.wine)),
+                            decoration: InputDecoration(labelText: 'Usuario o correo', prefixIcon: Icon(Icons.person_rounded, color: Hc.wine)),
                           ),
                           const SizedBox(height: 12),
                           TextField(
@@ -130,7 +133,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             onSubmitted: (_) => _enter(),
                             decoration: InputDecoration(
                               labelText: 'Contraseña',
-                              prefixIcon: const Icon(Icons.lock_rounded, color: Hc.wine),
+                              prefixIcon: Icon(Icons.lock_rounded, color: Hc.wine),
                               suffixIcon: IconButton(
                                 tooltip: _hidden ? 'Ver contraseña' : 'Ocultar contraseña',
                                 icon: Icon(_hidden ? Icons.visibility_rounded : Icons.visibility_off_rounded, color: Hc.muted),
@@ -161,6 +164,14 @@ class _LoginScreenState extends State<LoginScreen> {
                           HeraButton(key: const Key('login-enter'), label: _busy ? 'Entrando…' : 'Entrar', expand: true, onTap: _busy ? null : _enter),
                         ],
                       ),
+                    ),
+                    const SizedBox(height: 14),
+                    HeraButton(key: const Key('login-guest'), label: 'Usar sin cuenta', icon: Icons.phone_android_rounded, soft: true, expand: true, onTap: _busy ? null : widget.onWithoutAccount),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Sin cuenta puedes usar la música, las imágenes, los archivos y la TV de tu teléfono. El chat y lo que te manda el administrador se activan cuando entras con tu correo.',
+                      textAlign: TextAlign.center,
+                      style: hBody(12, color: Hc.muted),
                     ),
                   ],
                 ),

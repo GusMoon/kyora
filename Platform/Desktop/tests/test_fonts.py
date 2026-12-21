@@ -1,4 +1,4 @@
-"""Las letras de Kyora van dentro del paquete y se usan por papeles (ver Docs/DISEÑO.md)."""
+"""Las letras de Kyora van dentro del paquete y se usan por papeles (ver docs/diseno.md)."""
 from PySide6.QtGui import QFont, QFontInfo, QFontMetrics
 from PySide6.QtWidgets import QApplication
 
@@ -10,8 +10,8 @@ app = QApplication.instance() or QApplication([])
 
 def test_the_fonts_and_their_license_travel_with_kyora():
     names = {p.name for p in fonts.FOLDER.iterdir()}
-    assert {"SpaceGrotesk-Regular.otf", "SpaceGrotesk-SemiBold.otf", "IBMPlexMono-Regular.ttf",
-            "IBMPlexMono-Bold.ttf", "LICENCIA-OFL.txt"} <= names
+    assert {"spaceGroteskRegular.otf", "spaceGroteskSemiBold.otf", "ibmPlexMonoRegular.ttf",
+            "ibmPlexMonoBold.ttf", "licenciaOfl.txt"} <= names
     assert fonts.ensure()
 
 

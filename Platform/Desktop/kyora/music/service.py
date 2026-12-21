@@ -99,7 +99,7 @@ class MusicService:
         return (self._config() or {}).get("browser") or "chrome"
 
     def _cookies_file(self):
-        r"""cookies.txt exportado: music.cookies_file, o %APPDATA%\Kyora\cookies.txt si existe."""
+        r"""cookies.txt exportado: music.cookies_file, o %APPDATA%\kyora\cookies.txt si existe."""
         chosen = (self._config() or {}).get("cookies_file")
         path = Path(chosen) if chosen else self._path.with_name("cookies.txt")
         return path if path.is_file() else None

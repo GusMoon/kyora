@@ -1,17 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/KYORA/data/chat_backend.dart';
-import 'package:kyora_mobile/KYORA/data/claude_model_store.dart';
-import 'package:kyora_mobile/KYORA/data/speech_input.dart';
-import 'package:kyora_mobile/KYORA/models/bridge.dart';
-import 'package:kyora_mobile/KYORA/state/bridge_controller.dart';
-import 'package:kyora_mobile/KYORA/state/claude_controller.dart';
-import 'package:kyora_mobile/KYORA/theme.dart';
-import 'package:kyora_mobile/KYORA/ui/chat/chat_section.dart';
-import 'package:kyora_mobile/KYORA/ui/holo/holo_menu.dart';
+import 'package:kyora_mobile/kyora/data/chatBackend.dart';
+import 'package:kyora_mobile/kyora/data/claudeModelStore.dart';
+import 'package:kyora_mobile/kyora/data/speechInput.dart';
+import 'package:kyora_mobile/kyora/models/bridge.dart';
+import 'package:kyora_mobile/kyora/state/bridgeController.dart';
+import 'package:kyora_mobile/kyora/state/claudeController.dart';
+import 'package:kyora_mobile/kyora/theme.dart';
+import 'package:kyora_mobile/kyora/ui/chat/chatSection.dart';
+import 'package:kyora_mobile/kyora/ui/holo/holoMenu.dart';
 
-import 'fake_backend.dart';
-import 'fake_bridge.dart';
+import 'fakeBackend.dart';
+import 'fakeBridge.dart';
 import 'sections.dart';
 
 void main() {
@@ -174,7 +174,7 @@ void main() {
     });
 
     testWidgets('sin proyectos abiertos, el panel del chat ya enseña las carpetas de la PC para abrir uno', (tester) async {
-      final b = FakeBridgeBackend(devices: [pcDevice(age: 5)], sessionList: [session('s2', SessionState.working, project: 'Mobile', cwd: 'C:\\repos\\kyora\\Platform\\Mobile')])..remote = true;
+      final b = FakeBridgeBackend(devices: [pcDevice(age: 5)], sessionList: [session('s2', SessionState.working, project: 'Mobile', cwd: 'C:\\repos\\kyora\\platform\\Mobile')])..remote = true;
       b.replies['browse'] = (id, payload) => ClaudeCommand(id: id, status: 'done', result: const {'path': '', 'parent': null, 'dirs': [{'name': 'C:', 'path': 'C:\\'}]});
       await openBridge(tester, fake: b, open: false);
       expect(find.byKey(const Key('pc-browser')), findsOneWidget);
@@ -297,7 +297,7 @@ void main() {
       final b = FakeBridgeBackend(devices: [pcDevice(age: 5)])..remote = true;
       b.catalogValue = ClaudeCatalog(projects: [
         ClaudeProject(name: 'kyora', path: 'C:\\repos\\kyora', updatedAt: testNow, chats: [
-          ClaudeChat(id: 'c2', title: 'el último', cwd: 'C:\\repos\\kyora\\Platform\\Mobile', updatedAt: testNow),
+          ClaudeChat(id: 'c2', title: 'el último', cwd: 'C:\\repos\\kyora\\platform\\Mobile', updatedAt: testNow),
           ClaudeChat(id: 'c1', title: 'el viejo', cwd: 'C:\\repos\\kyora', updatedAt: testNow.subtract(const Duration(hours: 1))),
         ]),
       ]);
@@ -310,7 +310,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(b.prompts.single.session, 'c2');
       expect(b.prompts.single.newChat, isTrue);
-      expect(b.prompts.single.cwd, 'C:\\repos\\kyora\\Platform\\Mobile');
+      expect(b.prompts.single.cwd, 'C:\\repos\\kyora\\platform\\Mobile');
       expect(find.textContaining('La PC está abriendo el chat'), findsOneWidget);
     });
 
@@ -445,8 +445,8 @@ void main() {
     });
     testWidgets('las sesiones y avisos de subcarpetas (Mobile, Desktop, Platform) van al proyecto, no salen sueltos', (tester) async {
       final b = FakeBridgeBackend(devices: [pcDevice(age: 5)], sessionList: [
-        session('m1', SessionState.waiting, project: 'Mobile', cwd: 'C:\\repos\\kyora\\Platform\\Mobile'),
-        session('d1', SessionState.idle, project: 'Desktop', cwd: 'c:/repos/kyora/Platform/Desktop'),
+        session('m1', SessionState.waiting, project: 'Mobile', cwd: 'C:\\repos\\kyora\\platform\\Mobile'),
+        session('d1', SessionState.idle, project: 'Desktop', cwd: 'c:/repos/kyora/platform/desktop'),
         session('p1', SessionState.idle, project: 'Platform', cwd: 'C:\\repos\\kyora\\Platform'),
       ])..remote = true;
       b.catalogValue = ClaudeCatalog(projects: [pcProject('kyora', chats: [('k1', 'raíz')], at: testNow.subtract(const Duration(hours: 1)))]);

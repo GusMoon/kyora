@@ -1,4 +1,5 @@
 import json
+from types import SimpleNamespace
 
 import pytest
 
@@ -62,14 +63,26 @@ def test_usage_has_percentages():
     assert stats.gigabytes(1.5 * 1024 ** 3) == "1,5"
 
 
+def test_the_network_speed_is_the_difference_between_two_readings():
+    clock, totals = [10.0], [SimpleNamespace(bytes_recv=1000, bytes_sent=500)]
+    net = stats.NetRate(lambda: totals[0], lambda: clock[0])
+    assert net.read() == {}  # la primera no tiene con qué compararse
+    clock[0], totals[0] = 12.0, SimpleNamespace(bytes_recv=5000, bytes_sent=700)
+    assert net.read() == {"down": 2000, "up": 100}
+    clock[0], totals[0] = 13.0, SimpleNamespace(bytes_recv=10, bytes_sent=710)  # un adaptador se reinició
+    assert net.read() == {"down": 0, "up": 10}
+    totals[0] = None  # sin red
+    assert net.read() == {}
+
+
 def test_owl_menu_scripts_are_a_closed_list(tmp_path):
-    assert launch.script_command("rescate", tmp_path)[-1].endswith("rescate_kyora.bat")
-    assert launch.script_command("consola", tmp_path)[-1] == "--restart"
-    assert launch.closes_kyora("rescate") and not launch.closes_kyora("actualizar")
+    assert launch.script_command("instalar_inicio", tmp_path)[-1].endswith("instalarInicio.bat")
+    assert launch.script_command("actualizar", tmp_path)[-1].endswith("actualizarKyora.bat")
+    assert not launch.closes_kyora("actualizar") and not launch.closes_kyora("instalar_inicio")
     with pytest.raises(ValueError):
         launch.script_command("../../otra_cosa")
     for bat, _, _ in launch.SCRIPTS.values():
-        assert (launch.ROOT / "Scripts" / "Kyora" / bat).exists()
+        assert (launch.ROOT / "docs" / "scripts" / "kyora" / bat).exists()
 
 
 def test_owl_menu_only_offers_known_scripts():

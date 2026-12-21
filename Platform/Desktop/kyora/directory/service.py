@@ -1,4 +1,4 @@
-"""El módulo Directorio (4.2 de Docs/kyoraBase.md): lo que el explorador puede pedir, como acciones con nombre.
+"""El módulo Directorio (4.2 de docs/kyoraBase.md): lo que el explorador puede pedir, como acciones con nombre.
 
 Las operaciones rápidas (crear, renombrar, anclar…) responden enseguida. Copiar, mover, mandar a la Papelera y
 buscar corren en un hilo y avisan con `emit(evento)`:

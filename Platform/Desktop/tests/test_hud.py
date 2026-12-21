@@ -60,7 +60,7 @@ def test_brackets_paint_only_the_corners_asked_for():
 
 
 def test_the_wifi_page_follows_a_new_accent():
-    from kyora.ui.wifi_panel import WifiPage
+    from kyora.ui.wifiPanel import WifiPage
 
     page = WifiPage(THEME, lambda *a, **k: None)
     before = page.styleSheet()

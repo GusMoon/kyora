@@ -2,18 +2,18 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/KYORA/data/chat_backend.dart';
-import 'package:kyora_mobile/KYORA/data/cloud_files.dart';
-import 'package:kyora_mobile/KYORA/data/vault_source.dart';
-import 'package:kyora_mobile/KYORA/models/profile.dart';
-import 'package:kyora_mobile/KYORA/state/music_controller.dart';
-import 'package:kyora_mobile/KYORA/ui/config/config_section.dart';
-import 'package:kyora_mobile/KYORA/state/cloud_controller.dart';
-import 'package:kyora_mobile/KYORA/state/vault_controller.dart';
-import 'package:kyora_mobile/KYORA/theme.dart';
-import 'package:kyora_mobile/KYORA/ui/vault_actions.dart';
+import 'package:kyora_mobile/kyora/data/chatBackend.dart';
+import 'package:kyora_mobile/kyora/data/cloudFiles.dart';
+import 'package:kyora_mobile/kyora/data/vaultSource.dart';
+import 'package:kyora_mobile/kyora/models/profile.dart';
+import 'package:kyora_mobile/kyora/state/musicController.dart';
+import 'package:kyora_mobile/kyora/ui/config/configSection.dart';
+import 'package:kyora_mobile/kyora/state/cloudController.dart';
+import 'package:kyora_mobile/kyora/state/vaultController.dart';
+import 'package:kyora_mobile/kyora/theme.dart';
+import 'package:kyora_mobile/kyora/ui/vaultActions.dart';
 
-import 'fake_nube.dart';
+import 'fakeNube.dart';
 import 'music_test.dart' show FakeMusicBackend, FakeSaver, MemoryMusicStore;
 import 'vault_test.dart' show dir, file, image, makeSource;
 

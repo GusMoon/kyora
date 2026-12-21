@@ -29,7 +29,7 @@ from kyora.ui import hologram
 from kyora.ui.anim import Tween
 from kyora.ui.bar import font
 from kyora.ui.icons import app_icon
-from kyora.ui.wallpaper_bg import WallpaperBg
+from kyora.ui.wallpaperBg import WallpaperBg
 from kyora.ui.win import make_tool_window
 
 SLIDE_MS = 260  # lo que tardan las tarjetas en llegar a su sitio

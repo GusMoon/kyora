@@ -6,11 +6,11 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../../KYORA/data/music_store.dart';
-import '../../KYORA/models/track.dart';
-import '../../KYORA/state/music_controller.dart';
-import '../../KYORA/util/format.dart';
-import '../state/hera_state.dart';
+import '../../kyora/data/musicStore.dart';
+import '../../kyora/models/track.dart';
+import '../../kyora/state/musicController.dart';
+import '../../kyora/util/format.dart';
+import '../state/heraState.dart';
 import '../theme/widgets.dart';
 import 'actions.dart';
 import 'move.dart';

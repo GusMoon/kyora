@@ -6,9 +6,9 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-import '../../KYORA/data/fs_vault.dart';
-import '../../KYORA/data/vault_source.dart';
-import '../data/phone_library.dart';
+import '../../kyora/data/fsVault.dart';
+import '../../kyora/data/vaultSource.dart';
+import '../data/phoneLibrary.dart';
 
 /// Avisa a Android de lo que cambió (para que la galería y las demás apps se enteren).
 typedef MediaScan = Future<void> Function(List<String> paths);

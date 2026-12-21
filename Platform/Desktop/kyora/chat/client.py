@@ -1,6 +1,6 @@
 """El cliente HTTP de Supabase para el Server: sesión, funciones RPC y archivos (Storage). Solo `urllib`, como el clima.
 
-Los endpoints están en `Server/supabase/endpoints.md`. Todo error sale como `ChatError`; `retryable` dice si merece la pena
+Los endpoints están en `server/supabase/endpoints.md`. Todo error sale como `ChatError`; `retryable` dice si merece la pena
 reintentar (sin red o error del servidor) o no (credenciales mal, archivo rechazado...).
 """
 import json
@@ -127,12 +127,25 @@ class SupabaseClient:
         self.ensure_token()
         return self._request("POST", f"/rest/v1/rpc/{name}", payload or {})
 
+    # ---------- tablas ----------
+
+    def select(self, table, query):
+        """Las filas de una tabla que deja ver la seguridad por fila; `query`: los filtros de PostgREST."""
+        self.ensure_token()
+        return self._request("GET", f"/rest/v1/{table}?{query}") or []
+
+    def insert(self, table, row):
+        """Añade una fila y la devuelve como quedó."""
+        self.ensure_token()
+        made = self._request("POST", f"/rest/v1/{table}", row, headers={"Prefer": "return=representation"})
+        return made[0] if made else row
+
     # ---------- archivos ----------
 
-    def upload(self, storage_path, data, mime):
-        """Sube los bytes a `chat-files/<storage_path>` (sobrescribe, para poder reintentar)."""
+    def upload(self, storage_path, data, mime, bucket=BUCKET):
+        """Sube los bytes a `<bucket>/<storage_path>` (sobrescribe, para poder reintentar)."""
         self.ensure_token()
-        self._request("POST", f"/storage/v1/object/{BUCKET}/{encode_path(storage_path)}", data,
+        self._request("POST", f"/storage/v1/object/{bucket}/{encode_path(storage_path)}", data,
                       {"Content-Type": mime or "application/octet-stream", "x-upsert": "true"},
                       timeout=UPLOAD_TIMEOUT, raw=True)
 
@@ -170,8 +183,8 @@ class SupabaseClient:
         self._request("DELETE", f"/rest/v1/messages?id=eq.{urllib.parse.quote(str(message_id), safe='')}",
                       headers={"Prefer": "return=minimal"})
 
-    def download(self, storage_path):
-        """Los bytes de `chat-files/<storage_path>`."""
+    def download(self, storage_path, bucket=BUCKET):
+        """Los bytes de `<bucket>/<storage_path>`."""
         self.ensure_token()
-        return self._request("GET", f"/storage/v1/object/authenticated/{BUCKET}/{encode_path(storage_path)}",
+        return self._request("GET", f"/storage/v1/object/authenticated/{bucket}/{encode_path(storage_path)}",
                              timeout=UPLOAD_TIMEOUT, raw=True)

@@ -5,11 +5,12 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../../KYORA/data/audio_engine.dart';
-import '../../KYORA/models/track.dart';
-import '../../KYORA/state/player_controller.dart';
-import '../../KYORA/util/format.dart';
-import '../state/hera_state.dart';
+import '../../kyora/data/audioEngine.dart';
+import '../../kyora/models/track.dart';
+import '../../kyora/state/playerController.dart';
+import '../../kyora/util/format.dart';
+import '../app.dart' show HeraSession;
+import '../state/heraState.dart';
 import '../theme/widgets.dart';
 import 'actions.dart';
 import 'downloads.dart';
@@ -32,58 +33,99 @@ class _MusicTabState extends State<MusicTab> {
     final state = HeraScope.of(context);
     final local = state.local;
     return ListenableBuilder(
-      listenable: Listenable.merge([local, state.music, state.player]),
+      listenable: Listenable.merge([local, state.music, state.player, state.settings]),
       builder: (context, _) => AllSongs(
         local: local,
         builder: (context, all) {
           final folders = local.rootFolders;
           final chosen = folders.any((f) => f.uri == _folder) ? _folder : null;
-          final songs = chosen == null ? all : [for (final t in all) if (_inFolder(state, t, chosen)) t];
+          final songs = chosen == null ? all : _inside(state, all, chosen);
           final waiting = state.music.pendingCount;
-          return RefreshIndicator(
-            onRefresh: () => Future.wait([local.refresh(), state.music.refresh()]),
-            child: ListView(
-              padding: const EdgeInsets.all(12),
-              children: [
-                _PlayerCard(songs: songs),
-                const SizedBox(height: 12),
-                HeraList(
+          final showSongs = state.music.settings.hasTree && local.error == null && songs.isNotEmpty;
+          // los encabezados son pocos; las canciones (cientos) se pintan solo las que se ven
+          final header = <Widget>[
+            _PlayerCard(songs: songs),
+            // lo del servidor depende de la cuenta: sin ella se dice, y lo local sigue igual
+            if (state.guest) ...[
+              const SizedBox(height: 12),
+              HeraCard(
+                key: const Key('music-locked'),
+                sand: true,
+                onTap: HeraSession.of(context).signIn,
+                child: Row(
                   children: [
-                    HeraRow(
-                      key: const Key('music-downloads'),
-                      leading: const HeraIconBox(Icons.cloud_done_rounded),
-                      title: 'Recién descargadas (Servidor)',
-                      subtitle: waiting == 0 ? 'No hay canciones por mover' : (waiting == 1 ? '1 canción lista para mover' : '$waiting canciones listas para mover'),
-                      trailing: const Icon(Icons.chevron_right_rounded, color: Hc.wine),
-                      onTap: () => heraPush<void>(context, const DownloadsScreen(), name: 'downloads'),
+                    const HeraIconBox(Icons.lock_rounded),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Canciones del servidor', style: hBody(14, weight: 700)),
+                          Text('Llegan cuando entras con tu correo.', style: hBody(12, color: Hc.muted)),
+                        ],
+                      ),
                     ),
+                    Icon(Icons.chevron_right_rounded, color: Hc.muted),
                   ],
                 ),
-                HeraSection(
-                  'Tus canciones (${all.length})',
-                  trailing: HeraLink(state.music.settings.hasTree ? 'Carpeta ${musicRoot(state)}' : 'Elegir carpeta', onTap: () => unawaited(_pickFolder(context, state))),
-                ),
-                if (!state.music.settings.hasTree)
-                  HeraEmpty(
-                    icon: Icons.library_music_rounded,
-                    text: 'Elige la carpeta del teléfono donde tienes tu música.',
-                    action: 'Elegir carpeta',
-                    onAction: () => unawaited(_pickFolder(context, state)),
-                  )
-                else ...[
-                  HeraChips(
-                    labels: ['Todas', for (final f in folders) f.name],
-                    selected: chosen == null ? 0 : folders.indexWhere((f) => f.uri == chosen) + 1,
-                    onSelected: (i) => setState(() => _folder = i == 0 ? null : folders[i - 1].uri),
+              ),
+            ],
+            // solo cuando el servidor mandó algo que aún no se ha movido
+            if (waiting > 0) ...[
+              const SizedBox(height: 12),
+              HeraList(
+                children: [
+                  HeraRow(
+                    key: const Key('music-downloads'),
+                    leading: const HeraIconBox(Icons.cloud_done_rounded),
+                    title: 'Recién descargadas (Servidor)',
+                    subtitle: waiting == 1 ? '1 canción lista para mover' : '$waiting canciones listas para mover',
+                    trailing: Icon(Icons.chevron_right_rounded, color: Hc.wine),
+                    onTap: () => heraPush<void>(context, const DownloadsScreen(), name: 'downloads'),
                   ),
-                  const SizedBox(height: 10),
-                  if (local.error != null)
-                    HeraEmpty(icon: Icons.error_outline_rounded, text: local.error!, action: 'Elegir carpeta', onAction: () => unawaited(_pickFolder(context, state)))
-                  else if (songs.isEmpty)
-                    HeraCard(child: Text(local.loading ? 'Leyendo tu música…' : 'No hay canciones MP3 aquí.', style: hBody(13, color: Hc.muted)))
-                  else
-                    HeraList(children: [for (final track in songs) _SongRow(track: track, queue: songs)]),
                 ],
+              ),
+            ],
+            HeraSection(
+              'Tus canciones (${all.length})',
+              trailing: HeraLink(state.music.settings.hasTree ? 'Carpeta ${musicRoot(state)}' : 'Elegir carpeta', onTap: () => unawaited(_pickFolder(context, state))),
+            ),
+            if (!state.music.settings.hasTree)
+              HeraEmpty(
+                icon: Icons.library_music_rounded,
+                text: 'Elige la carpeta del teléfono donde tienes tu música.',
+                action: 'Elegir carpeta',
+                onAction: () => unawaited(_pickFolder(context, state)),
+              )
+            else ...[
+              HeraChips(
+                labels: ['Todas', for (final f in folders) f.name],
+                selected: chosen == null ? 0 : folders.indexWhere((f) => f.uri == chosen) + 1,
+                onSelected: (i) => setState(() => _folder = i == 0 ? null : folders[i - 1].uri),
+              ),
+              const SizedBox(height: 10),
+              if (local.error != null)
+                HeraEmpty(icon: Icons.error_outline_rounded, text: local.error!, action: 'Elegir carpeta', onAction: () => unawaited(_pickFolder(context, state)))
+              else if (songs.isEmpty)
+                HeraCard(child: Text(local.loading ? 'Leyendo tu música…' : 'No hay canciones MP3 aquí.', style: hBody(13, color: Hc.muted))),
+            ],
+          ];
+          return RefreshIndicator(
+            onRefresh: () => Future.wait([local.refresh(), if (!state.guest) state.music.refresh()]),
+            child: CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                SliverPadding(padding: const EdgeInsets.fromLTRB(12, 12, 12, 0), sliver: SliverList(delegate: SliverChildListDelegate(header))),
+                if (showSongs)
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 14),
+                    sliver: SliverList.builder(
+                      itemCount: songs.length,
+                      itemBuilder: (context, i) => _Framed(first: i == 0, last: i == songs.length - 1, child: _SongRow(track: songs[i], queue: songs)),
+                    ),
+                  )
+                else
+                  const SliverToBoxAdapter(child: SizedBox(height: 14)),
               ],
             ),
           );
@@ -92,10 +134,10 @@ class _MusicTabState extends State<MusicTab> {
     );
   }
 
-  /// La canción está en esa carpeta o en una de dentro.
-  static bool _inFolder(HeraState state, Track track, String folder) {
-    final album = state.local.albumIdOf(track);
-    return album == folder || (state.local.foldersIn(folder)?.any((f) => f.uri == album) ?? false);
+  /// Las canciones que están en esa carpeta o en una de dentro. Las carpetas se miran una sola vez, no por canción.
+  static List<Track> _inside(HeraState state, List<Track> all, String folder) {
+    final albums = {folder, ...?state.local.foldersIn(folder)?.map((f) => f.uri)};
+    return [for (final t in all) if (albums.contains(state.local.albumIdOf(t))) t];
   }
 
   Future<void> _pickFolder(BuildContext context, HeraState state) async {
@@ -104,6 +146,30 @@ class _MusicTabState extends State<MusicTab> {
     await state.music.updateSettings(state.music.settings.withTree(picked.uri, picked.name));
     await state.local.refresh();
     if (mounted) setState(() => _folder = null);
+  }
+}
+
+/// Una fila de la lista larga, con el aspecto de una tarjeta: esquinas redondas arriba y abajo, y una línea entre filas.
+class _Framed extends StatelessWidget {
+  const _Framed({required this.first, required this.last, required this.child});
+
+  final bool first;
+  final bool last;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    const round = Radius.circular(16);
+    final radius = BorderRadius.vertical(top: first ? round : Radius.zero, bottom: last ? round : Radius.zero);
+    final line = BorderSide(color: Hc.line);
+    final box = first || last
+        ? DecoratedBox(
+            decoration: ShapeDecoration(color: Hc.surface, shape: RoundedRectangleBorder(borderRadius: radius, side: line)),
+            child: ClipRRect(borderRadius: radius, child: child),
+          )
+        : DecoratedBox(decoration: BoxDecoration(color: Hc.surface, border: Border(left: line, right: line, bottom: line)), child: child);
+    // el borde de arriba de la última se encima con el de abajo de la anterior: una sola línea
+    return last && !first ? Transform.translate(offset: const Offset(0, -1), child: box) : box;
   }
 }
 
@@ -133,7 +199,7 @@ class _SongRow extends StatelessWidget {
             key: Key('song-more-${track.fileName}'),
             customBorder: const CircleBorder(),
             onTap: () => showSongActions(context, track),
-            child: const Padding(padding: EdgeInsets.all(4), child: Icon(Icons.more_vert_rounded, size: 18, color: Hc.muted)),
+            child: Padding(padding: EdgeInsets.all(4), child: Icon(Icons.more_vert_rounded, size: 18, color: Hc.muted)),
           ),
         ],
       ),

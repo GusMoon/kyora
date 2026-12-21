@@ -8,7 +8,7 @@ Se buscan los colores que más ocupan la imagen, grises incluidos (corte de la m
 - Segundo color: el siguiente que más ocupa; tiñe carpetas y detalles. Tercero y cuarto: los que siguen.
 - Los cuatro que más se repiten del fondo (`top_colors`) quedan en el tema (`wall_colors`) y se enseñan en Configuración >
   Fondos; con ellos Kyora empieza a tener una paleta y no solo un color plano.
-- Fondos y texto: el grafito fijo del tema (Docs/DISEÑO.md); no cambian con el fondo de pantalla.
+- Fondos y texto: el grafito fijo del tema (docs/diseno.md); no cambian con el fondo de pantalla.
 """
 import logging
 

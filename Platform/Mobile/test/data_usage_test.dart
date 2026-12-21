@@ -2,22 +2,22 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/KYORA/data/data_usage.dart';
-import 'package:kyora_mobile/KYORA/data/server_stats.dart';
-import 'package:kyora_mobile/KYORA/data/system_info.dart';
-import 'package:kyora_mobile/KYORA/data/weather_store.dart';
-import 'package:kyora_mobile/KYORA/state/cloud_controller.dart';
-import 'package:kyora_mobile/KYORA/state/data_usage_controller.dart';
-import 'package:kyora_mobile/KYORA/state/presence_beat.dart';
-import 'package:kyora_mobile/KYORA/state/server_controller.dart';
-import 'package:kyora_mobile/KYORA/state/system_controller.dart';
-import 'package:kyora_mobile/KYORA/state/weather_controller.dart';
-import 'package:kyora_mobile/KYORA/theme.dart';
-import 'package:kyora_mobile/KYORA/ui/config/data_usage_panel.dart';
+import 'package:kyora_mobile/kyora/data/dataUsage.dart';
+import 'package:kyora_mobile/kyora/data/serverStats.dart';
+import 'package:kyora_mobile/kyora/data/systemInfo.dart';
+import 'package:kyora_mobile/kyora/data/weatherStore.dart';
+import 'package:kyora_mobile/kyora/state/cloudController.dart';
+import 'package:kyora_mobile/kyora/state/dataUsageController.dart';
+import 'package:kyora_mobile/kyora/state/presenceBeat.dart';
+import 'package:kyora_mobile/kyora/state/serverController.dart';
+import 'package:kyora_mobile/kyora/state/systemController.dart';
+import 'package:kyora_mobile/kyora/state/weatherController.dart';
+import 'package:kyora_mobile/kyora/theme.dart';
+import 'package:kyora_mobile/kyora/ui/config/dataUsagePanel.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'fake_admin.dart';
-import 'fake_nube.dart';
+import 'fakeAdmin.dart';
+import 'fakeNube.dart';
 import 'sections.dart';
 import 'weather_test.dart' show FakeWeather;
 

@@ -3,9 +3,9 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:kyora_mobile/KYORA/data/weather_service.dart';
-import 'package:kyora_mobile/KYORA/data/weather_store.dart';
-import 'package:kyora_mobile/KYORA/state/weather_controller.dart';
+import 'package:kyora_mobile/kyora/data/weatherService.dart';
+import 'package:kyora_mobile/kyora/data/weatherStore.dart';
+import 'package:kyora_mobile/kyora/state/weatherController.dart';
 
 class FakeWeather implements WeatherBackend {
   Object? error;

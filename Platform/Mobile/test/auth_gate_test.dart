@@ -2,22 +2,22 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/KYORA/data/account_backend.dart';
-import 'package:kyora_mobile/KYORA/data/chat_backend.dart';
-import 'package:kyora_mobile/KYORA/data/dock_store.dart';
-import 'package:kyora_mobile/KYORA/data/installed_apps.dart';
-import 'package:kyora_mobile/KYORA/models/profile.dart';
-import 'package:kyora_mobile/KYORA/state/dock_controller.dart';
-import 'package:kyora_mobile/KYORA/state/system_controller.dart';
-import 'package:kyora_mobile/KYORA/state/weather_controller.dart';
-import 'package:kyora_mobile/KYORA/theme.dart';
-import 'package:kyora_mobile/KYORA/ui/auth_gate.dart';
-import 'package:kyora_mobile/KYORA/ui/login_page.dart';
-import 'package:kyora_mobile/KYORA/ui/mobile_shell.dart';
+import 'package:kyora_mobile/kyora/data/accountBackend.dart';
+import 'package:kyora_mobile/kyora/data/chatBackend.dart';
+import 'package:kyora_mobile/kyora/data/dockStore.dart';
+import 'package:kyora_mobile/kyora/data/installedApps.dart';
+import 'package:kyora_mobile/kyora/models/profile.dart';
+import 'package:kyora_mobile/kyora/state/dockController.dart';
+import 'package:kyora_mobile/kyora/state/systemController.dart';
+import 'package:kyora_mobile/kyora/state/weatherController.dart';
+import 'package:kyora_mobile/kyora/theme.dart';
+import 'package:kyora_mobile/kyora/ui/authGate.dart';
+import 'package:kyora_mobile/kyora/ui/loginPage.dart';
+import 'package:kyora_mobile/kyora/ui/mobileShell.dart';
 
-import 'fake_backend.dart';
+import 'fakeBackend.dart';
 import 'sections.dart';
-import 'fake_engine.dart';
+import 'fakeEngine.dart';
 import 'music_test.dart' show FakeMusicBackend, FakeSaver, MemoryMusicStore;
 
 class FakeAccount implements AccountBackend {

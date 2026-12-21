@@ -5,9 +5,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../../KYORA/util/format.dart';
-import '../data/phone_library.dart';
-import '../state/hera_state.dart';
+import '../../kyora/util/format.dart';
+import '../data/phoneLibrary.dart';
+import '../state/heraState.dart';
 import '../theme/widgets.dart';
 import 'actions.dart';
 import 'common.dart';
@@ -140,7 +140,7 @@ class _FileRow extends StatelessWidget {
               key: Key('file-more-${file.name}'),
               customBorder: const CircleBorder(),
               onTap: () => showFileActions(context, file),
-              child: const Padding(padding: EdgeInsets.all(4), child: Icon(Icons.more_vert_rounded, size: 18, color: Hc.muted)),
+              child: Padding(padding: EdgeInsets.all(4), child: Icon(Icons.more_vert_rounded, size: 18, color: Hc.muted)),
             ),
           ],
         ),

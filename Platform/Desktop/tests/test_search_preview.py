@@ -4,7 +4,7 @@ from PySide6.QtGui import QMouseEvent
 from PySide6.QtWidgets import QApplication
 
 from kyora.ui import search
-from kyora.ui.search_list import ROW_H
+from kyora.ui.searchList import ROW_H
 from kyora.ui.theme import THEME
 from kyora.ui.win import ScreenMap
 
@@ -53,7 +53,7 @@ def test_first_click_previews_the_file_and_second_click_opens_it(tmp_path):
     assert pop._width_to == pop._wide                                  # el buscador se ensancha para la vista previa
     click(pop.list, first_row_y(pop))                                   # un doble clic de costumbre: sigue la vista previa
     assert launched == [] and pop._pv_path == str(note)
-    pop._pv_at -= search.PV_OPEN_DELAY                                  # pasado un momento, otro clic sí lo abre
+    pop._pv_at -= 2 * search.PV_OPEN_DELAY                                  # pasado un momento, otro clic sí lo abre
     click(pop.list, first_row_y(pop))
     assert launched == [str(note)]
 
@@ -93,7 +93,7 @@ def test_tree_files_are_previewed_on_click_but_enter_opens_directly(tmp_path):
     settle(pop)
     click(pop.tree, 6 + 5)
     assert launched == [] and pop._pv_path == str(note)
-    pop._pv_at -= search.PV_OPEN_DELAY
+    pop._pv_at -= 2 * search.PV_OPEN_DELAY
     click(pop.tree, 6 + 5)                                              # otro clic, pasado el doble clic: lo abre
     assert launched == [str(note)]
     launched.clear()

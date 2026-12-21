@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/KYORA/data/calendar_list_store.dart';
-import 'package:kyora_mobile/KYORA/data/chat_backend.dart';
-import 'package:kyora_mobile/KYORA/data/event_store.dart';
-import 'package:kyora_mobile/KYORA/data/sync_rows.dart';
-import 'package:kyora_mobile/KYORA/models/event.dart';
-import 'package:kyora_mobile/KYORA/state/calendar_list_controller.dart';
-import 'package:kyora_mobile/KYORA/state/event_controller.dart';
-import 'package:kyora_mobile/KYORA/state/row_controller.dart';
-import 'package:kyora_mobile/KYORA/theme.dart';
-import 'package:kyora_mobile/KYORA/ui/calendar/calendar_section.dart';
+import 'package:kyora_mobile/kyora/data/calendarListStore.dart';
+import 'package:kyora_mobile/kyora/data/chatBackend.dart';
+import 'package:kyora_mobile/kyora/data/eventStore.dart';
+import 'package:kyora_mobile/kyora/data/syncRows.dart';
+import 'package:kyora_mobile/kyora/models/event.dart';
+import 'package:kyora_mobile/kyora/state/calendarListController.dart';
+import 'package:kyora_mobile/kyora/state/eventController.dart';
+import 'package:kyora_mobile/kyora/state/rowController.dart';
+import 'package:kyora_mobile/kyora/theme.dart';
+import 'package:kyora_mobile/kyora/ui/calendar/calendarSection.dart';
 
 import 'sections.dart';
 
@@ -212,7 +212,7 @@ void main() {
     });
 
     testWidgets('si falta la tabla en Supabase lo dice', (tester) async {
-      final backend = FakeEventBackend()..error = const ChatException('Falta crear el calendario: ejecuta Server/supabase/calendar.sql en Supabase.', code: 'no_events');
+      final backend = FakeEventBackend()..error = const ChatException('Falta crear el calendario: ejecuta docs/data/calendar.sql en Supabase.', code: 'no_events');
       await open(tester, backend: backend);
       await tester.runAsync(events.sync);
       await tester.pumpAndSettle();

@@ -1,7 +1,7 @@
 """Las credenciales del chat: un .env (VARIABLE=valor) sin dependencias.
 
-Primero se lee `%APPDATA%\\Kyora\\chat.env` si existe (para no dejar la contraseña dentro del repositorio) y, si no,
-`Server/supabase/.env` en la raíz del repositorio. Las variables y qué son están en `Server/supabase/README.md`. Sin ellas el chat no se conecta
+Primero se lee `%APPDATA%\\kyora\\chat.env` si existe (para no dejar la contraseña dentro del repositorio) y, si no,
+`server/supabase/.env` en la raíz del repositorio. Las variables y qué son están en `server/supabase/README.md`. Sin ellas el chat no se conecta
 (los mensajes se quedan en espera), pero Kyora funciona igual.
 """
 from dataclasses import dataclass
@@ -11,11 +11,11 @@ REQUIRED = ("SUPABASE_URL", "SUPABASE_ANON_KEY", "CHAT_EMAIL", "CHAT_PASSWORD")
 
 
 def repo_env_path():
-    """Server/supabase/.env del repositorio (esta carpeta es Platform/Desktop/kyora/chat)."""
+    """server/supabase/.env del repositorio (esta carpeta es platform/desktop/kyora/chat)."""
     parents = Path(__file__).resolve().parents
     # Si Kyora está en una ruta muy corta (la raíz de una unidad) no hay cuarto padre: no hay .env y ya.
     root = parents[4] if len(parents) > 4 else parents[-1]
-    return root / "Server" / "supabase" / ".env"
+    return root / "server" / "supabase" / ".env"
 
 
 def parse(text):

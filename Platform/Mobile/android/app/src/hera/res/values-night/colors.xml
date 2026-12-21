@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Con el teléfono en oscuro, el arranque ya sale oscuro (el fondo del modo oscuro de HERA). -->
+    <color name="hera_cream">#140B09</color>
+</resources>

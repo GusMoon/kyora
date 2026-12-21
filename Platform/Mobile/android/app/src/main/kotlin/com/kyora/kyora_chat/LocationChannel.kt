@@ -10,7 +10,7 @@ import android.provider.Settings
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
-// Canal «kyora/location» de HERA: pedir el permiso de ubicación y encender o apagar el envío (LocationService.kt).
+// Canal «kyora/location» de HERA: pedir el permiso de ubicación y encender o apagar el envío (locationService.kt).
 class LocationChannel(private val activity: Activity) {
     private var pending: MethodChannel.Result? = null
 

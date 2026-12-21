@@ -3,14 +3,14 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/KYORA/data/chat_backend.dart';
-import 'package:kyora_mobile/KYORA/models/presence.dart';
-import 'package:kyora_mobile/KYORA/models/profile.dart';
-import 'package:kyora_mobile/KYORA/state/users_controller.dart';
-import 'package:kyora_mobile/KYORA/theme.dart';
-import 'package:kyora_mobile/KYORA/ui/users_panel.dart';
+import 'package:kyora_mobile/kyora/data/chatBackend.dart';
+import 'package:kyora_mobile/kyora/models/presence.dart';
+import 'package:kyora_mobile/kyora/models/profile.dart';
+import 'package:kyora_mobile/kyora/state/usersController.dart';
+import 'package:kyora_mobile/kyora/theme.dart';
+import 'package:kyora_mobile/kyora/ui/usersPanel.dart';
 
-import 'fake_admin.dart';
+import 'fakeAdmin.dart';
 
 /// Cuadros de mapa de mentira (un píxel): las pruebas no salen a internet.
 class _NoTiles extends TileProvider {
@@ -108,7 +108,7 @@ void main() {
   });
 
   testWidgets('sin hera.sql se dice qué falta y la lista sigue', (tester) async {
-    final backend = _backend()..passwordError = const ChatException('Falta ejecutar Server/supabase/hera.sql en Supabase.');
+    final backend = _backend()..passwordError = const ChatException('Falta ejecutar docs/data/hera.sql en Supabase.');
     await _open(tester, backend);
     expect(textOf(tester, 'users-credentials-error'), contains('hera.sql'));
     expect(k('users-row-ana'), findsOneWidget);

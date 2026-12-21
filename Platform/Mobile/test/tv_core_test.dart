@@ -3,17 +3,17 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/KYORA/data/tv/lg_pairing.dart';
-import 'package:kyora_mobile/KYORA/data/tv/lg_webos_driver.dart';
-import 'package:kyora_mobile/KYORA/data/tv/tv_device.dart';
-import 'package:kyora_mobile/KYORA/data/tv/tv_discovery.dart';
-import 'package:kyora_mobile/KYORA/data/tv/tv_store.dart';
-import 'package:kyora_mobile/KYORA/data/tv/wake_on_lan.dart';
-import 'package:kyora_mobile/KYORA/state/tv_controller.dart';
-import 'package:kyora_mobile/KYORA/state/tv_directory.dart';
+import 'package:kyora_mobile/kyora/data/tv/lgPairing.dart';
+import 'package:kyora_mobile/kyora/data/tv/lgWebosDriver.dart';
+import 'package:kyora_mobile/kyora/data/tv/tvDevice.dart';
+import 'package:kyora_mobile/kyora/data/tv/tvDiscovery.dart';
+import 'package:kyora_mobile/kyora/data/tv/tvStore.dart';
+import 'package:kyora_mobile/kyora/data/tv/wakeOnLan.dart';
+import 'package:kyora_mobile/kyora/state/tvController.dart';
+import 'package:kyora_mobile/kyora/state/tvDirectory.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'fake_tv.dart';
+import 'fakeTv.dart';
 
 /// Una LG webOS de mentira: un servidor WebSocket que contesta como ella (registro, peticiones, suscripciones y el socket de puntero).
 class FakeWebOs {

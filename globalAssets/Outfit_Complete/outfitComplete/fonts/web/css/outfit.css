@@ -1,0 +1,120 @@
+/**
+* @license
+*
+* Font Family: Outfit
+* Designed by: On Brand Investments Pty Ltd, Rodrigo Fuenzalida
+* URL: https://www.fontshare.com/fonts/outfit
+* © 2026 Indian Type Foundry
+*
+* Outfit Thin 
+* Outfit ExtraLight 
+* Outfit Light 
+* Outfit Regular 
+* Outfit Medium 
+* Outfit SemiBold 
+* Outfit Bold 
+* Outfit ExtraBold 
+* Outfit Black 
+* Outfit Variable (Variable font)
+
+*
+*/
+@font-face {
+  font-family: 'Outfit-Thin';
+  src: url('../fonts/outfitThin.woff2') format('woff2'),
+       url('../fonts/outfitThin.woff') format('woff'),
+       url('../fonts/outfitThin.ttf') format('truetype');
+  font-weight: 100;
+  font-display: swap;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'Outfit-ExtraLight';
+  src: url('../fonts/outfitExtraLight.woff2') format('woff2'),
+       url('../fonts/outfitExtraLight.woff') format('woff'),
+       url('../fonts/outfitExtraLight.ttf') format('truetype');
+  font-weight: 200;
+  font-display: swap;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'Outfit-Light';
+  src: url('../fonts/outfitLight.woff2') format('woff2'),
+       url('../fonts/outfitLight.woff') format('woff'),
+       url('../fonts/outfitLight.ttf') format('truetype');
+  font-weight: 300;
+  font-display: swap;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'Outfit-Regular';
+  src: url('../fonts/outfitRegular.woff2') format('woff2'),
+       url('../fonts/outfitRegular.woff') format('woff'),
+       url('../fonts/outfitRegular.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'Outfit-Medium';
+  src: url('../fonts/outfitMedium.woff2') format('woff2'),
+       url('../fonts/outfitMedium.woff') format('woff'),
+       url('../fonts/outfitMedium.ttf') format('truetype');
+  font-weight: 500;
+  font-display: swap;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'Outfit-SemiBold';
+  src: url('../fonts/outfitSemiBold.woff2') format('woff2'),
+       url('../fonts/outfitSemiBold.woff') format('woff'),
+       url('../fonts/outfitSemiBold.ttf') format('truetype');
+  font-weight: 600;
+  font-display: swap;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'Outfit-Bold';
+  src: url('../fonts/outfitBold.woff2') format('woff2'),
+       url('../fonts/outfitBold.woff') format('woff'),
+       url('../fonts/outfitBold.ttf') format('truetype');
+  font-weight: 700;
+  font-display: swap;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'Outfit-ExtraBold';
+  src: url('../fonts/outfitExtraBold.woff2') format('woff2'),
+       url('../fonts/outfitExtraBold.woff') format('woff'),
+       url('../fonts/outfitExtraBold.ttf') format('truetype');
+  font-weight: 800;
+  font-display: swap;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'Outfit-Black';
+  src: url('../fonts/outfitBlack.woff2') format('woff2'),
+       url('../fonts/outfitBlack.woff') format('woff'),
+       url('../fonts/outfitBlack.ttf') format('truetype');
+  font-weight: 900;
+  font-display: swap;
+  font-style: normal;
+}
+/**
+* This is a variable font
+* You can control variable axes as shown below:
+* font-variation-settings: wght 100.0;
+*
+* available axes:
+'wght' (range from 100.0 to 900.0
+*/
+@font-face {
+  font-family: 'Outfit-Variable';
+  src: url('../fonts/outfitVariable.woff2') format('woff2'),
+       url('../fonts/outfitVariable.woff') format('woff'),
+       url('../fonts/outfitVariable.ttf') format('truetype');
+  font-weight: 100 900;
+  font-display: swap;
+  font-style: normal;
+}
+

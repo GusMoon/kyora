@@ -3,11 +3,11 @@ import 'dart:ui' show PictureRecorder;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/KYORA/theme.dart';
-import 'package:kyora_mobile/KYORA/ui/widgets/cover.dart';
-import 'package:kyora_mobile/KYORA/ui/widgets/cut_border.dart';
-import 'package:kyora_mobile/KYORA/ui/widgets/cyber_panel.dart';
-import 'package:kyora_mobile/KYORA/ui/widgets/lcd_image.dart';
+import 'package:kyora_mobile/kyora/theme.dart';
+import 'package:kyora_mobile/kyora/ui/widgets/cover.dart';
+import 'package:kyora_mobile/kyora/ui/widgets/cutBorder.dart';
+import 'package:kyora_mobile/kyora/ui/widgets/cyberPanel.dart';
+import 'package:kyora_mobile/kyora/ui/widgets/lcdImage.dart';
 
 void main() {
   group('la forma de los componentes: cuadrados, sin esquinas redondas ni cortadas', () {

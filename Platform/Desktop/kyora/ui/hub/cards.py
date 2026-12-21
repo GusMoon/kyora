@@ -1,4 +1,4 @@
-"""Piezas de superficie de Kyora, con la rúbrica de Docs/DISEÑO.md (HUD sci-fi: planas, rectas y con líneas de 1 px).
+"""Piezas de superficie de Kyora, con la rúbrica de docs/diseno.md (HUD sci-fi: planas, rectas y con líneas de 1 px).
 
 - paint_glass (el nombre es de antes): la placa. `hi`: la elegida, más clara y con corchetes del acento.
 - paint_well: el hueco de un campo o un carril: translúcido.
@@ -17,7 +17,7 @@ from kyora.ui.bar import font
 
 
 def paint_glass(p, theme, rect, radius=None, hi=False, fill=None, shadow=True):
-    """La placa en `rect` (ver Docs/DISEÑO.md): lisa, recta y con borde de 1 px. `hi`: la elegida, más clara y con dos
+    """La placa en `rect` (ver docs/diseno.md): lisa, recta y con borde de 1 px. `hi`: la elegida, más clara y con dos
     corchetes del acento. `fill`: otro color liso. `radius` y `shadow` son de antes y ya no cambian nada."""
     t = theme
     box = QRectF(rect)

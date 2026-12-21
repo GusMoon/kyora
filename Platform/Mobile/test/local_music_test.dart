@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/KYORA/data/music_store.dart';
-import 'package:kyora_mobile/KYORA/models/track.dart';
-import 'package:kyora_mobile/KYORA/state/local_music_controller.dart';
-import 'package:kyora_mobile/KYORA/state/music_controller.dart';
+import 'package:kyora_mobile/kyora/data/musicStore.dart';
+import 'package:kyora_mobile/kyora/models/track.dart';
+import 'package:kyora_mobile/kyora/state/localMusicController.dart';
+import 'package:kyora_mobile/kyora/state/musicController.dart';
 
 import 'music_test.dart' show FakeMusicBackend, FakeSaver, MemoryMusicStore;
 

@@ -5,11 +5,11 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
-import '../../KYORA/models/track.dart';
-import '../../KYORA/state/local_music_controller.dart';
-import '../../KYORA/state/player_controller.dart';
-import '../../KYORA/util/format.dart';
-import '../state/hera_state.dart';
+import '../../kyora/models/track.dart';
+import '../../kyora/state/localMusicController.dart';
+import '../../kyora/state/playerController.dart';
+import '../../kyora/util/format.dart';
+import '../state/heraState.dart';
 import '../theme/widgets.dart';
 
 /// El título sin el artista y el artista (si el archivo se llama «Artista - Título»).
@@ -154,7 +154,8 @@ class _AllSongsState extends State<AllSongs> {
     _reading = true;
     try {
       final songs = await widget.local.allTracks();
-      if (mounted) setState(() => _songs = songs);
+      // las duraciones y portadas avisan muchas veces: solo se redibuja si cambió la lista de canciones
+      if (mounted && !_same(songs, _songs)) setState(() => _songs = songs);
     } finally {
       _reading = false;
       if (_again && mounted) {
@@ -162,6 +163,14 @@ class _AllSongsState extends State<AllSongs> {
         await _read();
       }
     }
+  }
+
+  static bool _same(List<Track> a, List<Track> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].id != b[i].id) return false;
+    }
+    return true;
   }
 
   @override

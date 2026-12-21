@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/KYORA/models/profile.dart';
-import 'package:kyora_mobile/KYORA/theme.dart';
-import 'package:kyora_mobile/KYORA/ui/auth_gate.dart';
-import 'package:kyora_mobile/KYORA/ui/passwords_page.dart';
+import 'package:kyora_mobile/kyora/models/profile.dart';
+import 'package:kyora_mobile/kyora/theme.dart';
+import 'package:kyora_mobile/kyora/ui/authGate.dart';
+import 'package:kyora_mobile/kyora/ui/passwordsPage.dart';
 
 import 'auth_gate_test.dart' show FakeAccount, MemoryRoleCache;
-import 'fake_backend.dart';
-import 'fake_engine.dart';
+import 'fakeBackend.dart';
+import 'fakeEngine.dart';
 import 'music_test.dart' show FakeMusicBackend, FakeSaver, MemoryMusicStore;
 import 'password_vault_test.dart' show FakePasswordBackend;
 import 'sections.dart';

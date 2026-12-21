@@ -26,7 +26,7 @@ class HeraCard extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(radius),
-        boxShadow: const [BoxShadow(color: Color(0x12560B18), blurRadius: 14, offset: Offset(0, 4))],
+        boxShadow: [BoxShadow(color: Hc.palette.shadow, blurRadius: 14, offset: const Offset(0, 4))],
       ),
       child: Material(
         color: color ?? (sand ? Hc.sand : Hc.surface),
@@ -62,10 +62,13 @@ class HeraList extends StatelessWidget {
 
 /// Una fila: algo a la izquierda, título y detalle, y algo a la derecha.
 class HeraRow extends StatelessWidget {
-  const HeraRow({super.key, this.leading, required this.title, this.subtitle, this.trailing, this.onTap, this.onLongPress, this.selected = false, this.titleColor});
+  const HeraRow({super.key, this.leading, required this.title, this.caption, this.subtitle, this.trailing, this.onTap, this.onLongPress, this.selected = false, this.titleColor});
 
   final Widget? leading;
   final String title;
+
+  /// Una línea pequeña bajo el título (el nombre original de una tele renombrada).
+  final String? caption;
   final String? subtitle;
   final Widget? trailing;
   final VoidCallback? onTap;
@@ -90,6 +93,7 @@ class HeraRow extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: hBody(14, weight: 700, color: titleColor ?? Hc.ink)),
+                  if (caption != null) Text(caption!, maxLines: 1, overflow: TextOverflow.ellipsis, style: hBody(10, color: Hc.muted)),
                   if (subtitle != null) Text(subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: hBody(12, color: Hc.muted)),
                 ],
               ),
@@ -104,28 +108,39 @@ class HeraRow extends StatelessWidget {
 
 /// El cuadrito con un icono que va a la izquierda de las filas.
 class HeraIconBox extends StatelessWidget {
-  const HeraIconBox(this.icon, {super.key, this.color = Hc.pink, this.iconColor = Hc.wine, this.size = 40});
+  const HeraIconBox(this.icon, {super.key, this.color, this.iconColor, this.size = 40}) : _tone = _Tone.soft;
 
   /// El mismo, en vino.
-  const HeraIconBox.wine(this.icon, {super.key, this.size = 40}) : color = Hc.wine, iconColor = Hc.onWine;
+  const HeraIconBox.wine(this.icon, {super.key, this.size = 40}) : _tone = _Tone.wine, color = null, iconColor = null;
 
-  const HeraIconBox.sand(this.icon, {super.key, this.size = 40}) : color = Hc.sand, iconColor = Hc.ink;
+  const HeraIconBox.sand(this.icon, {super.key, this.size = 40}) : _tone = _Tone.sand, color = null, iconColor = null;
 
-  const HeraIconBox.dark(this.icon, {super.key, this.size = 40}) : color = Hc.dark, iconColor = Hc.sand;
+  const HeraIconBox.dark(this.icon, {super.key, this.size = 40}) : _tone = _Tone.dark, color = null, iconColor = null;
 
   final IconData icon;
-  final Color color;
-  final Color iconColor;
+  final Color? color;
+  final Color? iconColor;
   final double size;
+  final _Tone _tone;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: size,
-    height: size,
-    decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(size * 0.3)),
-    child: Icon(icon, color: iconColor, size: size * 0.48),
-  );
+  Widget build(BuildContext context) {
+    final (background, foreground) = switch (_tone) {
+      _Tone.soft => (Hc.pink, Hc.wine),
+      _Tone.wine => (Hc.wine, Hc.onWine),
+      _Tone.sand => (Hc.sand, Hc.ink),
+      _Tone.dark => (Hc.dark, Hc.sand),
+    };
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(color: color ?? background, borderRadius: BorderRadius.circular(size * 0.3)),
+      child: Icon(icon, color: iconColor ?? foreground, size: size * 0.48),
+    );
+  }
 }
+
+enum _Tone { soft, wine, sand, dark }
 
 /// Una ficha de filtro («Todos», «PDF»…).
 class HeraChip extends StatelessWidget {
@@ -250,7 +265,7 @@ class HeraBadge extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
     padding: const EdgeInsets.symmetric(horizontal: 5),
-    decoration: const ShapeDecoration(color: Hc.wine, shape: StadiumBorder()),
+    decoration: ShapeDecoration(color: Hc.wine, shape: StadiumBorder()),
     child: Center(widthFactor: 1, heightFactor: 1, child: Text('$count', style: hBody(11, weight: 700, color: Hc.onWine))),
   );
 }
@@ -320,13 +335,15 @@ class HeraAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final letters = Center(child: Text(initials(name), style: hTitle(size * 0.36, color: Hc.wine)));
     final path = imagePath;
-    return Container(
+    // el aro es solo para las iniciales: la foto llena el círculo entero
+    final initialsCircle = Container(
       width: size,
       height: size,
-      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(color: Hc.sand, shape: BoxShape.circle, border: Border.all(color: Hc.wine, width: 1.5)),
-      child: path == null || path.isEmpty ? letters : Image.file(File(path), fit: BoxFit.cover, errorBuilder: (_, _, _) => letters),
+      child: letters,
     );
+    if (path == null || path.isEmpty) return initialsCircle;
+    return ClipOval(child: Image.file(File(path), width: size, height: size, fit: BoxFit.cover, errorBuilder: (_, _, _) => initialsCircle));
   }
 }
 

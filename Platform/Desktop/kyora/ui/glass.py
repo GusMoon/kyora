@@ -1,4 +1,4 @@
-"""Los paneles del escritorio (ver Docs/DISEÑO.md, «Paneles de cristal»): el estilo de las pantallas de las películas,
+"""Los paneles del escritorio (ver docs/diseno.md, «Paneles de cristal»): el estilo de las pantallas de las películas,
 un contorno fino de 1 px **recto** (sin esquinas cortadas, en L ni redondeadas), **sin fondo** (se ve el escritorio a través),
 con dos pestañas pequeñas en el centro de los lados y una cabecera mínima (un código pequeño en naranja, el título y un
 filete que se desvanece). También los controles del mismo estilo: botones, interruptores y cajas de las listas.

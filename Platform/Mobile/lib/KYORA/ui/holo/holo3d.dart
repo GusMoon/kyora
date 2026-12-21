@@ -3,7 +3,7 @@ import 'dart:typed_data';
 import 'dart:ui';
 
 /// Los modelos del holograma en 3D (el árbol, el servidor, el cel): la misma proyección **ortográfica** que el escritorio
-/// (`Platform/Desktop/kyora/ui/iso3d.py`), para que se vean iguales en los dos. x a la derecha, **y arriba**, z hacia ti; el modelo se mira
+/// (`platform/desktop/kyora/ui/iso3D.py`), para que se vean iguales en los dos. x a la derecha, **y arriba**, z hacia ti; el modelo se mira
 /// desde `yaw` (giro alrededor del eje vertical) y `pitch` (cuánto desde arriba), en grados. Todo es puro: se prueba sin pantalla.
 
 /// Un punto del modelo.

@@ -3,7 +3,7 @@ import '../util/format.dart';
 /// Cómo va un mensaje: en espera (aún no salió), enviado (Supabase confirmó) o con un error sin remedio.
 enum SendState { pending, sent, failed }
 
-/// Un archivo o foto de un mensaje. El formato del servidor es el de `message_json` (Server/supabase/schema.sql).
+/// Un archivo o foto de un mensaje. El formato del servidor es el de `message_json` (docs/data/schema.sql).
 class Attachment {
   const Attachment({
     required this.id,

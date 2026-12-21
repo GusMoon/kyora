@@ -3,21 +3,21 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/KYORA/data/cloud_files.dart';
-import 'package:kyora_mobile/KYORA/data/server_stats.dart';
-import 'package:kyora_mobile/KYORA/data/vault_source.dart';
-import 'package:kyora_mobile/KYORA/state/chat_controller.dart';
-import 'package:kyora_mobile/KYORA/state/cloud_controller.dart';
-import 'package:kyora_mobile/KYORA/state/server_controller.dart';
-import 'package:kyora_mobile/KYORA/state/vault_controller.dart';
-import 'package:kyora_mobile/KYORA/theme.dart';
-import 'package:kyora_mobile/KYORA/ui/server/file_navigator.dart';
-import 'package:kyora_mobile/KYORA/ui/server/file_stage.dart';
-import 'package:kyora_mobile/KYORA/ui/server/server_section.dart';
+import 'package:kyora_mobile/kyora/data/cloudFiles.dart';
+import 'package:kyora_mobile/kyora/data/serverStats.dart';
+import 'package:kyora_mobile/kyora/data/vaultSource.dart';
+import 'package:kyora_mobile/kyora/state/chatController.dart';
+import 'package:kyora_mobile/kyora/state/cloudController.dart';
+import 'package:kyora_mobile/kyora/state/serverController.dart';
+import 'package:kyora_mobile/kyora/state/vaultController.dart';
+import 'package:kyora_mobile/kyora/theme.dart';
+import 'package:kyora_mobile/kyora/ui/server/fileNavigator.dart';
+import 'package:kyora_mobile/kyora/ui/server/fileStage.dart';
+import 'package:kyora_mobile/kyora/ui/server/serverSection.dart';
 
 import 'auth_gate_test.dart' show FakeAccount;
-import 'fake_backend.dart';
-import 'fake_nube.dart';
+import 'fakeBackend.dart';
+import 'fakeNube.dart';
 import 'sections.dart';
 import 'vault_test.dart' show file, makeSource;
 
@@ -188,7 +188,7 @@ void main() {
     testWidgets('un texto y un .md se leen en el centro', (tester) async {
       source.files['file://cv.txt'] = Uint8List.fromList(utf8.encode('Mi CV'));
       source.folders['dir://docs']!.add(file('leeme.md', mime: 'text/markdown'));
-      source.files['file://leeme.md'] = Uint8List.fromList(utf8.encode('# Kyora\n\n- uno\n- dos'));
+      source.files['file://leeme.md'] = Uint8List.fromList(utf8.encode('# kyora\n\n- uno\n- dos'));
       await open(tester);
       await tester.tap(find.byKey(const Key('nav-row-0'))); // docs
       await settle(tester);

@@ -1,11 +1,11 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/KYORA/data/chat_backend.dart';
-import 'package:kyora_mobile/KYORA/models/message.dart';
-import 'package:kyora_mobile/KYORA/state/chat_controller.dart';
+import 'package:kyora_mobile/kyora/data/chatBackend.dart';
+import 'package:kyora_mobile/kyora/models/message.dart';
+import 'package:kyora_mobile/kyora/state/chatController.dart';
 
-import 'fake_backend.dart';
+import 'fakeBackend.dart';
 
 Future<void> waitFor(bool Function() condition, {Duration timeout = const Duration(seconds: 3)}) async {
   final end = DateTime.now().add(timeout);
@@ -223,7 +223,7 @@ void main() {
     await controller.start();
     await Future<void>.delayed(const Duration(milliseconds: 60));
     expect(controller.connection, Connection.offline);
-    expect(notices, ['Falta crear la base de datos: ejecuta Server/supabase/schema.sql en Supabase.']);
+    expect(notices, ['Falta crear la base de datos: ejecuta docs/data/schema.sql en Supabase.']);
     expect(backend.calls.where((c) => c == 'ensure').length, 1);
   });
 
@@ -317,6 +317,6 @@ class _Broken extends FakeBackend {
   @override
   Future<String> ensureConversation({String name = 'General'}) async {
     calls.add('ensure');
-    throw const ChatException('Falta crear la base de datos: ejecuta Server/supabase/schema.sql en Supabase.', code: 'PGRST202');
+    throw const ChatException('Falta crear la base de datos: ejecuta docs/data/schema.sql en Supabase.', code: 'PGRST202');
   }
 }

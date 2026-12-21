@@ -35,7 +35,7 @@ def track_id(video_id, recipient=None):
     return str(uuid.uuid5(uuid.NAMESPACE_URL, f"{base}:{recipient}" if recipient else base))
 
 
-REASONS = {  # lo que responde la base de datos (Server/supabase/schema.sql) y qué significa
+REASONS = {  # lo que responde la base de datos (docs/data/schema.sql) y qué significa
     "unknown_recipient": "Esa persona no existe en Supabase (¿ya se registró en la app?)",
     "not_admin": "Solo la cuenta de administrador puede mandar música",
     "track_id_taken": "Esa canción ya existe en otra cuenta",

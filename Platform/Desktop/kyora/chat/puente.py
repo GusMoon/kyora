@@ -1,5 +1,5 @@
-"""El puente entre Claude Code (en esta PC) y el móvil: estado de las sesiones, prompts y permisos (ver Docs/COMANDOS.md, «Control de
-Claude Code desde el móvil», y Server/supabase/puente.sql).
+"""El puente entre Claude Code (en esta PC) y el móvil: estado de las sesiones, prompts y permisos (ver docs/comandos.md, «Control de
+Claude Code desde el móvil», y docs/data/puente.sql).
 
 Claude Code llama a este módulo con sus «hooks» (en `~/.claude/settings.json`, para todos los proyectos). Cada evento llega como JSON por la
 entrada estándar y, si hay que decidir algo, la decisión sale como JSON por la salida estándar:
@@ -14,8 +14,8 @@ entrada estándar y, si hay que decidir algo, la decisión sale como JSON por la
 Con el control apagado los hooks que esperan salen al instante: Claude Code va exactamente como sin ellos. **Nada de aquí debe romper
 Claude Code**: cualquier fallo (sin red, sin `puente.sql`) acaba sin decisión y con código 0.
 
-    pythonw tools\\puente_claude.py              (lo que ejecuta el hook: lee el evento por la entrada estándar)
-    python tools\\puente_claude.py --estado      (dice si el puente funciona: sesión, interruptor y presencia)
+    pythonw tools\\puenteClaude.py              (lo que ejecuta el hook: lee el evento por la entrada estándar)
+    python tools\\puenteClaude.py --estado      (dice si el puente funciona: sesión, interruptor y presencia)
 """
 import json
 import logging
@@ -51,7 +51,7 @@ FROM_PHONE = ("[Mensaje del usuario, escrito desde su móvil. Haz solo lo que pi
 # ---------------------------------------------------------------- lo que se cuenta de un evento
 
 def project_of(event):
-    """El proyecto de la sesión: el repositorio en el que se trabaja (una sesión en `kyora/Platform/Mobile` es de `kyora`)."""
+    """El proyecto de la sesión: el repositorio en el que se trabaja (una sesión en `kyora/platform/mobile` es de `kyora`)."""
     return projects.project_name(event.get("cwd") or "") or "Claude Code"
 
 
@@ -349,7 +349,7 @@ STATUS = {"SessionStart": "idle", "UserPromptSubmit": "working", "SessionEnd": "
 
 def spawn_status(event, popen=subprocess.Popen):
     """Anota el estado en un proceso aparte, sin ventana: Claude Code no espera a la red."""
-    script = Path(__file__).resolve().parents[2] / "tools" / "puente_claude.py"
+    script = Path(__file__).resolve().parents[2] / "tools" / "puenteClaude.py"
     child = popen([sys.executable, str(script), "--estado-evento"], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
                   stderr=subprocess.DEVNULL, creationflags=DETACHED if os.name == "nt" else 0, close_fds=True)
     try:

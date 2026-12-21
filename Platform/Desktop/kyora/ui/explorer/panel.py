@@ -1,4 +1,4 @@
-"""Sección Archivos del panel de arriba (Directorio, 4.2 de Docs/kyoraBase.md), en tarjetas como la referencia:
+"""Sección Archivos del panel de arriba (Directorio, 4.2 de docs/kyoraBase.md), en tarjetas como la referencia:
 - la ruta va en las migas de pan del panel (`self.pathbar`, que el panel coloca en su cabecera);
 - a la izquierda, la tarjeta "Carpetas" con el árbol (los lugares están en la navegación del panel);
 - en el centro, la tarjeta de la carpeta: ← → ↑, buscar, cuadrícula o lista y ⋮, y debajo los archivos
@@ -45,7 +45,7 @@ from PySide6.QtWidgets import (
 
 from kyora.directory.selection import MultiSelection
 from kyora.ui import glyphs
-from kyora.ui.explorer import dialogs, file_icons
+from kyora.ui.explorer import dialogs, fileIcons
 from kyora.ui.explorer.navigation import HOME, FolderTree, PathBar
 from kyora.ui.explorer.preview import GlyphButton, PreviewPane
 from kyora.ui.hub.cards import Card
@@ -81,7 +81,7 @@ class FilesPage(QWidget):
         self.cwd, self.back, self.forward = "", [], []
         self._navigating = False
         self._query = ""
-        self.icons = file_icons.shared()
+        self.icons = fileIcons.shared()
 
         self.fs = QFileSystemModel(self)
         self.fs.setReadOnly(True)

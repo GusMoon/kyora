@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/KYORA/data/favorites_store.dart';
-import 'package:kyora_mobile/KYORA/data/music_store.dart';
-import 'package:kyora_mobile/KYORA/models/track.dart';
-import 'package:kyora_mobile/KYORA/state/local_music_controller.dart';
-import 'package:kyora_mobile/KYORA/state/music_controller.dart';
-import 'package:kyora_mobile/KYORA/state/player_controller.dart';
-import 'package:kyora_mobile/KYORA/theme.dart';
-import 'package:kyora_mobile/KYORA/ui/music/music_section.dart';
-import 'package:kyora_mobile/KYORA/util/cover_tint.dart';
+import 'package:kyora_mobile/kyora/data/favoritesStore.dart';
+import 'package:kyora_mobile/kyora/data/musicStore.dart';
+import 'package:kyora_mobile/kyora/models/track.dart';
+import 'package:kyora_mobile/kyora/state/localMusicController.dart';
+import 'package:kyora_mobile/kyora/state/musicController.dart';
+import 'package:kyora_mobile/kyora/state/playerController.dart';
+import 'package:kyora_mobile/kyora/theme.dart';
+import 'package:kyora_mobile/kyora/ui/music/musicSection.dart';
+import 'package:kyora_mobile/kyora/util/coverTint.dart';
 
-import 'fake_engine.dart';
+import 'fakeEngine.dart';
 import 'music_test.dart' show FakeMusicBackend, FakeSaver, MemoryMusicStore;
 import 'sections.dart';
 

@@ -1,4 +1,4 @@
-"""El tiempo real de Supabase (Realtime): un WebSocket con el protocolo de canales Phoenix. Ver `Server/supabase/endpoints.md` §5.
+"""El tiempo real de Supabase (Realtime): un WebSocket con el protocolo de canales Phoenix. Ver `server/supabase/endpoints.md` §5.
 
 `run` se queda conectado hasta que `stop` se activa: se une a los cambios de `messages` y `attachments`, manda el latido
 cada 25 s, pasa el token nuevo cuando se renueva y, si se corta, vuelve a conectar con una espera que va creciendo (1, 2,
@@ -26,9 +26,11 @@ def _default_connect(uri, **kwargs):
 
 
 class RealtimeClient:
-    def __init__(self, env, token_provider, connect=_default_connect, clock=time.monotonic):
-        """`token_provider()` devuelve el token de acceso vigente (renovado si hace falta)."""
+    def __init__(self, env, token_provider, connect=_default_connect, clock=time.monotonic, topic=TOPIC, tables=TABLES):
+        """`token_provider()` devuelve el token de acceso vigente (renovado si hace falta); `topic` y `tables`: el canal y las
+        tablas que se escuchan."""
         self.env = env
+        self.topic, self.tables = topic, tables
         self._token = token_provider
         self._connect = connect
         self._clock = clock
@@ -79,8 +81,8 @@ class RealtimeClient:
         corta, o sin ella si `stop` se activa."""
         token = self._token()
         join_ref = ref = self._ref()
-        changes = [{"event": "*", "schema": "public", "table": table} for table in TABLES]
-        self._send(ws, TOPIC, "phx_join", {"config": {"broadcast": {"self": False}, "presence": {"key": ""},
+        changes = [{"event": "*", "schema": "public", "table": table} for table in self.tables]
+        self._send(ws, self.topic, "phx_join", {"config": {"broadcast": {"self": False}, "presence": {"key": ""},
                                                        "postgres_changes": changes}, "access_token": token}, ref, join_ref)
         sent_token, last_beat, last_rx, joined = token, self._clock(), self._clock(), False
         while not stop.is_set():
@@ -93,7 +95,7 @@ class RealtimeClient:
                 last_rx = now
                 message = json.loads(raw)
                 event, payload = message.get("event"), message.get("payload") or {}
-                if event == "phx_reply" and message.get("topic") == TOPIC and message.get("ref") == join_ref:
+                if event == "phx_reply" and message.get("topic") == self.topic and message.get("ref") == join_ref:
                     if payload.get("status") != "ok":
                         reason = (payload.get("response") or {}).get("reason") or "no se pudo unir al canal"
                         raise ConnectionError(str(reason))
@@ -103,7 +105,7 @@ class RealtimeClient:
                     data = payload.get("data")
                     if data:
                         on_change(data)
-                elif event in ("phx_close", "phx_error") and message.get("topic") == TOPIC:
+                elif event in ("phx_close", "phx_error") and message.get("topic") == self.topic:
                     raise ConnectionError("el canal se cerró")
             elif now - last_rx > SILENCE_S:
                 raise TimeoutError("el servidor no responde")
@@ -113,6 +115,6 @@ class RealtimeClient:
             if joined:
                 fresh = self._token()
                 if fresh != sent_token:
-                    self._send(ws, TOPIC, "access_token", {"access_token": fresh}, self._ref())
+                    self._send(ws, self.topic, "access_token", {"access_token": fresh}, self._ref())
                     sent_token = fresh
                 tick()

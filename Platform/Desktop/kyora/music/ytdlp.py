@@ -121,7 +121,7 @@ def friendly_error(exc, browser, cookies=False):
     low = text.lower()
     if "dpapi" in low or ("cookie" in low and ("database" in low or "decrypt" in low or "permission" in low)):
         return (f"No se pudieron leer las cookies de {browser}: exporta un cookies.txt a "
-                r"%APPDATA%\Kyora\cookies.txt, o usa Firefox en music.browser")
+                r"%APPDATA%\kyora\cookies.txt, o usa Firefox en music.browser")
     if "401" in low or "unauthorized" in low or "403" in low or "forbidden" in low or "sign in" in low or "login" in low:
         return "YouTube necesita cookies nuevas: agrégalas con el botón"
     if "private" in low:

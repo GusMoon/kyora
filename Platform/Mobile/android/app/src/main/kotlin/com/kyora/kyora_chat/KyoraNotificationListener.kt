@@ -5,10 +5,12 @@ import android.app.Notification
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
@@ -18,10 +20,17 @@ import io.flutter.plugin.common.MethodChannel
 // una app que el usuario active en Ajustes > Notificaciones > Acceso a notificaciones; sin eso no llega nada.
 //
 // No se pasan las que no se pueden quitar (música sonando, servicios en marcha, como el propio ListenService) ni los resúmenes de grupo.
+// Cada una dice además si es un mensaje (chat o SMS) y si es de esta misma app: HERA separa los mensajes del resto.
 class KyoraNotificationListener : NotificationListenerService() {
     companion object {
         @Volatile
         private var instance: KyoraNotificationListener? = null
+
+        // Las apps de mensajería más corrientes, por si la suya no marca el aviso como mensaje.
+        private val messagingApps = setOf(
+            "com.whatsapp", "com.whatsapp.w4b", "org.telegram.messenger", "com.facebook.orca", "com.facebook.mlite", "org.thoughtcrime.securesms",
+            "com.google.android.apps.messaging", "com.samsung.android.messaging", "com.android.mms",
+        )
 
         // Quien escucha en Flutter (el EventChannel de la actividad abierta), o null con la app cerrada.
         private var sink: EventChannel.EventSink? = null
@@ -48,6 +57,16 @@ class KyoraNotificationListener : NotificationListenerService() {
                         result.success(instance != null)
                     }
                     "open" -> result.success(instance?.open(call.argument<String>("key") ?: "") ?: false)
+                    // La ficha de la app: ahí está «Permitir ajustes restringidos» (Android 13+ con un APK instalado a mano).
+                    "openAppInfo" -> result.success(
+                        try {
+                            val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+                            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            true
+                        } catch (e: Exception) {
+                            false
+                        },
+                    )
                     else -> result.notImplemented()
                 }
             }
@@ -121,7 +140,19 @@ class KyoraNotificationListener : NotificationListenerService() {
             "text" to (if (!big.isNullOrBlank()) big else extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()),
             "time" to sbn.postTime,
             "openable" to (n.contentIntent != null),
+            "message" to isMessage(sbn),
+            "own" to (sbn.packageName == packageName),
         )
+    }
+
+    // ¿Es un mensaje que alguien mandó? Los de esta misma app no cuentan (ya salen por su chat), ni las llamadas.
+    private fun isMessage(sbn: StatusBarNotification): Boolean {
+        if (sbn.packageName == packageName) return false
+        val n = sbn.notification
+        if (n.category == Notification.CATEGORY_CALL || n.category == "missed_call") return false
+        if (n.category == Notification.CATEGORY_MESSAGE) return true
+        if (NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(n) != null) return true
+        return sbn.packageName in messagingApps
     }
 
     private fun dismiss(key: String): Boolean = try {

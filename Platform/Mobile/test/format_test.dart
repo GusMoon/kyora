@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/KYORA/models/message.dart';
-import 'package:kyora_mobile/KYORA/util/format.dart';
+import 'package:kyora_mobile/kyora/models/message.dart';
+import 'package:kyora_mobile/kyora/util/format.dart';
 
 void main() {
   test('safeName es la misma regla que la PC (kyora/chat/service.py::safe_name)', () {

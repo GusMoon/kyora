@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/KYORA/data/audio_engine.dart';
-import 'package:kyora_mobile/KYORA/data/chat_backend.dart';
-import 'package:kyora_mobile/KYORA/models/track.dart';
-import 'package:kyora_mobile/KYORA/state/player_controller.dart';
-import 'package:kyora_mobile/KYORA/util/format.dart';
+import 'package:kyora_mobile/kyora/data/audioEngine.dart';
+import 'package:kyora_mobile/kyora/data/chatBackend.dart';
+import 'package:kyora_mobile/kyora/models/track.dart';
+import 'package:kyora_mobile/kyora/state/playerController.dart';
+import 'package:kyora_mobile/kyora/util/format.dart';
 
-import 'fake_engine.dart';
+import 'fakeEngine.dart';
 import 'music_test.dart' show FakeMusicBackend;
 
 void main() {

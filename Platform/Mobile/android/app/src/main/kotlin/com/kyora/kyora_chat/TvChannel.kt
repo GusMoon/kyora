@@ -16,7 +16,7 @@ import java.net.NetworkInterface
 //  - multicast: el «MulticastLock», sin el cual Android descarta los paquetes SSDP con que se encuentran las teles.
 //  - broadcastAddress: la dirección de difusión de la Wi-Fi, para mandar el paquete de encendido (Wake-on-LAN).
 //  - castSettings: el panel de «Transmitir» del sistema (Miracast / Smart View).
-//  - mirrorStart / mirrorStop / mirrorState: el espejo propio de Kyora (MirrorService.kt).
+//  - mirrorStart / mirrorStop / mirrorState: el espejo propio de Kyora (mirrorService.kt).
 class TvChannel(private val activity: Activity) {
     private var lock: WifiManager.MulticastLock? = null
     private var pendingMirror: MethodChannel.Result? = null

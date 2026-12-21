@@ -1,5 +1,5 @@
 // Las reglas de admin-users: lo puro, sin Deno ni red. Se ejecuta con Node 22.18 o posterior:
-//   node --test Server/supabase/functions/admin-users/rules.test.ts
+//   node --test server/supabase/functions/admin-users/rules.test.ts
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { describe, it } from "node:test";

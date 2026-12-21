@@ -1,5 +1,5 @@
 """Las notas de `>notes`, dentro del buscador (que se ensancha), como la referencia: un editor sencillo y plano (tipo
-GNOME, la excepción de Docs/DISEÑO.md).
+GNOME, la excepción de docs/diseno.md).
 
 Arriba, centrada, la barra de formato (negrita, cursiva, tachado, título, lista, cita y enlace: lo que cabe en un .md).
 Debajo, "TÍTULO", el título de la nota, una línea fina y el texto con su formato. Una sola nota a la vista: Ctrl+N
@@ -609,7 +609,7 @@ class NotesBoard(QWidget):
 
 class _Cover(QWidget):
     """Encima del título y del texto: el fondo del panel con la opacidad del desvanecido. Es pintura, no un efecto de
-    opacidad sobre los widgets (Docs/DISEÑO.md)."""
+    opacidad sobre los widgets (docs/diseno.md)."""
 
     def __init__(self, board):
         super().__init__(board)

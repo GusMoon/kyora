@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/KYORA/util/app_command.dart';
+import 'package:kyora_mobile/kyora/util/appCommand.dart';
 
-import 'fake_apps.dart' show app;
+import 'fakeApps.dart' show app;
 
 /// Los **comandos de voz**: entender «abre WhatsApp» y abrir esa app.
 void main() {

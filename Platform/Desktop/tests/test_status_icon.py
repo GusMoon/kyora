@@ -1,7 +1,7 @@
 """Los iconos de estado (Qt, fuera de pantalla): los usa la página de Música."""
 from PySide6.QtWidgets import QApplication
 
-from kyora.ui.status_icon import status_pixmap
+from kyora.ui.statusIcon import status_pixmap
 from kyora.ui.theme import THEME
 
 app = QApplication.instance() or QApplication([])

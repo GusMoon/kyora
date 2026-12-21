@@ -4,12 +4,12 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/KYORA/data/note_store.dart';
-import 'package:kyora_mobile/KYORA/data/speech_input.dart';
-import 'package:kyora_mobile/KYORA/models/note.dart';
-import 'package:kyora_mobile/KYORA/state/notes_controller.dart';
-import 'package:kyora_mobile/KYORA/theme.dart';
-import 'package:kyora_mobile/KYORA/ui/notes/notes_section.dart';
+import 'package:kyora_mobile/kyora/data/noteStore.dart';
+import 'package:kyora_mobile/kyora/data/speechInput.dart';
+import 'package:kyora_mobile/kyora/models/note.dart';
+import 'package:kyora_mobile/kyora/state/notesController.dart';
+import 'package:kyora_mobile/kyora/theme.dart';
+import 'package:kyora_mobile/kyora/ui/notes/notesSection.dart';
 
 import 'sections.dart';
 
@@ -144,14 +144,14 @@ void main() {
     test('subir manda un .md, apunta su archivo y deja una versión subida', () async {
       final notes = make();
       await notes.start();
-      final note = (await notes.save(notes.blank(), title: 'Plan: Kyora/2', body: 'hola'))!;
+      final note = (await notes.save(notes.blank(), title: 'Plan: kyora/2', body: 'hola'))!;
       expect(await notes.upload(note), isNull);
       expect(server.uploads.single.name, 'Plan Kyora2.md');
       expect(server.uploads.single.mime, 'text/markdown');
-      expect(server.uploads.single.text, '# Plan: Kyora/2\n\nhola');
+      expect(server.uploads.single.text, '# Plan: kyora/2\n\nhola');
       final up = notes.byId(note.id)!;
       expect((up.onServer, up.uploadedOnce, up.uploadedCurrent, up.versions.single.uploaded), (true, true, true, true));
-      await notes.save(note, title: 'Plan: Kyora/2', body: 'hola otra vez');
+      await notes.save(note, title: 'Plan: kyora/2', body: 'hola otra vez');
       expect(notes.byId(note.id)!.uploadedCurrent, isFalse);
     });
 

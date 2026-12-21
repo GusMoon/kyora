@@ -1,4 +1,4 @@
-"""Hoja de estilos de los paneles: los tokens del tema sobre los widgets de Qt, con la rúbrica de Docs/DISEÑO.md
+"""Hoja de estilos de los paneles: los tokens del tema sobre los widgets de Qt, con la rúbrica de docs/diseno.md
 (planos, rectos, líneas de 1 px y el acento para lo activo)."""
 from PySide6.QtGui import QColor
 

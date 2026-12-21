@@ -1,4 +1,4 @@
-"""Las letras de Kyora (ver Docs/DISEÑO.md): Space Grotesk para lo que se lee e IBM Plex Mono para los rótulos
+"""Las letras de Kyora (ver docs/diseno.md): Space Grotesk para lo que se lee e IBM Plex Mono para los rótulos
 técnicos. Van dentro del paquete (`assets/fonts`, licencia OFL); si faltaran, Qt usa Segoe UI.
 
 Tres papeles: `text` (contenido, `theme.text_px`), `label` (rótulos cortos en mayúsculas, `theme.label_px`) y

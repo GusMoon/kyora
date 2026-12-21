@@ -3,8 +3,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../../theme.dart';
-import 'cut_border.dart';
-import 'pixel_glyph.dart';
+import 'cutBorder.dart';
+import 'pixelGlyph.dart';
 
 /// La carátula de una canción o un álbum: una imagen de internet (`url`) o un archivo del teléfono (`file`, la imagen incrustada del .mp3).
 /// Se ve **entera y con sus colores**, dentro del marco de los componentes (esquinas cortadas y líneas de barrido). Sin carátula, o si no

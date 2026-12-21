@@ -6,9 +6,9 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
-import '../../KYORA/util/format.dart';
-import '../data/phone_library.dart';
-import '../state/hera_state.dart';
+import '../../kyora/util/format.dart';
+import '../data/phoneLibrary.dart';
+import '../state/heraState.dart';
 import '../theme/widgets.dart';
 import 'actions.dart';
 import 'pin.dart';
@@ -109,7 +109,7 @@ class _ImageCard extends StatelessWidget {
               File(file.path),
               fit: BoxFit.cover,
               cacheWidth: 500,
-              errorBuilder: (_, _, _) => const ColoredBox(color: Hc.sand, child: Icon(Icons.image_rounded, color: Hc.wine, size: 36)),
+              errorBuilder: (_, _, _) => ColoredBox(color: Hc.sand, child: Icon(Icons.image_rounded, color: Hc.wine, size: 36)),
             ),
           ),
           Padding(

@@ -1,6 +1,6 @@
 /// Arranque de **HERA**, la app de Kyora para la familia y los amigos (flavor `hera`). Aquí se arma con qué habla de verdad:
 ///
-/// `flutter run --flavor hera -t lib/HERA/main.dart --dart-define-from-file=env.json`
+/// `flutter run --flavor hera -t lib/hera/main.dart --dart-define-from-file=env.json`
 library;
 
 import 'package:audio_session/audio_session.dart';
@@ -10,29 +10,32 @@ import 'package:just_audio_background/just_audio_background.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../KYORA/config.dart';
-import '../KYORA/data/app_lock_store.dart';
-import '../KYORA/data/background_playback.dart';
-import '../KYORA/data/chat_repository.dart';
-import '../KYORA/data/duration_cache.dart';
-import '../KYORA/data/hera_chat.dart';
-import '../KYORA/data/installed_apps.dart';
-import '../KYORA/data/just_audio_engine.dart';
-import '../KYORA/data/local_notifier.dart';
-import '../KYORA/data/location_sharing.dart';
-import '../KYORA/data/music_store.dart';
-import '../KYORA/data/system_info.dart';
-import '../KYORA/data/tv/tv_discovery.dart';
-import '../KYORA/data/tv/tv_network.dart';
-import '../KYORA/data/tv/tv_store.dart';
-import '../KYORA/data/tv/wake_on_lan.dart';
-import '../KYORA/data/vault_source.dart';
-import '../KYORA/state/claude_controller.dart' show AndroidListenService;
-import '../KYORA/state/tv_directory.dart';
+import '../kyora/config.dart';
+import '../kyora/data/appLockStore.dart';
+import '../kyora/data/backgroundPlayback.dart';
+import '../kyora/data/chatRepository.dart';
+import '../kyora/data/durationCache.dart';
+import '../kyora/data/heraChat.dart';
+import '../kyora/data/installedApps.dart';
+import '../kyora/data/justAudioEngine.dart';
+import '../kyora/data/localNotifier.dart';
+import '../kyora/data/locationSharing.dart';
+import '../kyora/data/musicStore.dart';
+import '../kyora/data/phoneNotifications.dart';
+import '../kyora/data/systemInfo.dart';
+import '../kyora/data/tv/tvDiscovery.dart';
+import '../kyora/data/tv/tvNetwork.dart';
+import '../kyora/data/tv/tvStore.dart';
+import '../kyora/data/tv/wakeOnLan.dart';
+import '../kyora/data/vaultSource.dart';
+import '../kyora/data/weatherService.dart';
+import '../kyora/data/weatherStore.dart';
+import '../kyora/state/claudeController.dart' show AndroidListenService;
+import '../kyora/state/tvDirectory.dart';
 import 'app.dart';
 import 'data/location.dart';
 import 'data/store.dart';
-import 'state/hera_state.dart';
+import 'state/heraState.dart';
 import 'theme/theme.dart';
 
 Future<void> main() async {
@@ -42,7 +45,7 @@ Future<void> main() async {
   SystemChrome.setSystemUIOverlayStyle(heraOverlay);
 
   if (!AppConfig.isConfigured) {
-    runApp(const _Broken('Falta la configuración: compila HERA con scripts/Mobile/compilar_hera.bat (usa env.json).'));
+    runApp(const _Broken('Falta la configuración: compila HERA con docs/scripts/mobile/compilarHera.bat (usa env.json).'));
     return;
   }
 
@@ -95,6 +98,9 @@ Future<HeraServices> _services() async {
     tvWaker: UdpWaker(broadcast: network.broadcast),
     locationDevice: const AndroidLocationDevice(url: AppConfig.supabaseUrl, apiKey: AppConfig.supabaseAnonKey),
     locationBackend: SupabaseLocationSharing(client),
+    phone: AndroidPhoneNotifications(),
+    weather: OpenMeteoWeather(extended: true),
+    weatherStore: await PrefsWeatherStore.open(),
     downloadDir: () async => '${(await getApplicationSupportDirectory()).path}/chat',
     cacheDir: () async => (await getTemporaryDirectory()).path,
   );

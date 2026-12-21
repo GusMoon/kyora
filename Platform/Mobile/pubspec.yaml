@@ -91,31 +91,31 @@ flutter:
   fonts:
     - family: Space Grotesk
       fonts:
-        - asset: assets/fonts/SpaceGrotesk-Light.otf
+        - asset: assets/fonts/spaceGroteskLight.otf
           weight: 300
-        - asset: assets/fonts/SpaceGrotesk-Regular.otf
+        - asset: assets/fonts/spaceGroteskRegular.otf
           weight: 400
-        - asset: assets/fonts/SpaceGrotesk-Medium.otf
+        - asset: assets/fonts/spaceGroteskMedium.otf
           weight: 500
-        - asset: assets/fonts/SpaceGrotesk-SemiBold.otf
+        - asset: assets/fonts/spaceGroteskSemiBold.otf
           weight: 600
-        - asset: assets/fonts/SpaceGrotesk-Bold.otf
+        - asset: assets/fonts/spaceGroteskBold.otf
           weight: 700
-    # Orbitron (variable, OFL; licencia en assets/fonts/Orbitron-OFL.txt): los rótulos en mayúsculas del estilo holograma
+    # Orbitron (variable, OFL; licencia en assets/fonts/orbitronOfl.txt): los rótulos en mayúsculas del estilo holograma
     - family: Orbitron
       fonts:
-        - asset: assets/fonts/Orbitron.ttf
+        - asset: assets/fonts/orbitron.ttf
     - family: Bebas Neue
       fonts:
-        - asset: assets/fonts/BebasNeue-Regular.ttf
+        - asset: assets/fonts/bebasNeueRegular.ttf
     - family: IBM Plex Mono
       fonts:
-        - asset: assets/fonts/IBMPlexMono-Regular.ttf
-        - asset: assets/fonts/IBMPlexMono-Bold.ttf
+        - asset: assets/fonts/ibmPlexMonoRegular.ttf
+        - asset: assets/fonts/ibmPlexMonoBold.ttf
           weight: 700
-        - asset: assets/fonts/IBMPlexMono-Italic.ttf
+        - asset: assets/fonts/ibmPlexMonoItalic.ttf
           style: italic
-        - asset: assets/fonts/IBMPlexMono-BoldItalic.ttf
+        - asset: assets/fonts/ibmPlexMonoBoldItalic.ttf
           weight: 700
           style: italic
 
@@ -152,7 +152,7 @@ flutter:
     # HERA (variables, OFL; licencias junto a ellas)
     - family: Outfit
       fonts:
-        - asset: assets/fonts/hera/Outfit.ttf
+        - asset: assets/fonts/hera/outfit.ttf
     - family: Hanken Grotesk
       fonts:
-        - asset: assets/fonts/hera/HankenGrotesk.ttf
+        - asset: assets/fonts/hera/hankenGrotesk.ttf

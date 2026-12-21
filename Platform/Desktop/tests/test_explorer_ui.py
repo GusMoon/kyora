@@ -40,7 +40,7 @@ def test_kyora_icons_are_drawn_for_folders_and_files(tmp_path):
     from PySide6.QtCore import QFileInfo
     from PySide6.QtWidgets import QApplication
 
-    from kyora.ui.explorer.file_icons import KyoraIcons
+    from kyora.ui.explorer.fileIcons import KyoraIcons
 
     QApplication.instance() or QApplication([])
     (tmp_path / "nota.txt").write_text("hola", encoding="utf-8")
@@ -57,7 +57,7 @@ def test_kyora_icons_are_drawn_for_folders_and_files(tmp_path):
 def test_folder_icons_take_the_wallpaper_color_and_redraw_only_when_it_changes(tmp_path):
     from PySide6.QtWidgets import QApplication
 
-    from kyora.ui.explorer.file_icons import KyoraIcons, folder_tone
+    from kyora.ui.explorer.fileIcons import KyoraIcons, folder_tone
 
     QApplication.instance() or QApplication([])
     icons = KyoraIcons()

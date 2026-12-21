@@ -225,7 +225,7 @@ class _MoveScreenState extends State<MoveScreen> {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (open != null)
-            IconButton(key: Key('move-open-${folder.id}'), tooltip: 'Abrir carpeta', onPressed: open, icon: const Icon(Icons.chevron_right_rounded, color: Hc.muted)),
+            IconButton(key: Key('move-open-${folder.id}'), tooltip: 'Abrir carpeta', onPressed: open, icon: Icon(Icons.chevron_right_rounded, color: Hc.muted)),
           Icon(chosen ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded, color: chosen ? Hc.wine : Hc.sandLine),
         ],
       ),

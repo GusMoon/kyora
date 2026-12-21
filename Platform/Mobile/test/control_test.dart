@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/KYORA/data/control_favorites_store.dart';
-import 'package:kyora_mobile/KYORA/data/control_link.dart';
-import 'package:kyora_mobile/KYORA/models/bridge.dart';
-import 'package:kyora_mobile/KYORA/state/control_controller.dart';
-import 'package:kyora_mobile/KYORA/theme.dart';
-import 'package:kyora_mobile/KYORA/ui/control/control_section.dart';
-import 'package:kyora_mobile/KYORA/ui/control/window_grid.dart';
+import 'package:kyora_mobile/kyora/data/controlFavoritesStore.dart';
+import 'package:kyora_mobile/kyora/data/controlLink.dart';
+import 'package:kyora_mobile/kyora/models/bridge.dart';
+import 'package:kyora_mobile/kyora/state/controlController.dart';
+import 'package:kyora_mobile/kyora/theme.dart';
+import 'package:kyora_mobile/kyora/ui/control/controlSection.dart';
+import 'package:kyora_mobile/kyora/ui/control/windowGrid.dart';
 
-import 'fake_control.dart';
+import 'fakeControl.dart';
 import 'sections.dart';
 
 Future<void> settle() => Future<void>.delayed(Duration.zero);

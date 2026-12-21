@@ -7,10 +7,10 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
-import '../../KYORA/data/vault_source.dart';
-import '../../KYORA/util/format.dart';
-import '../data/phone_library.dart';
-import '../state/hera_state.dart';
+import '../../kyora/data/vaultSource.dart';
+import '../../kyora/util/format.dart';
+import '../data/phoneLibrary.dart';
+import '../state/heraState.dart';
 import '../theme/widgets.dart';
 import 'actions.dart';
 import 'shell.dart';
@@ -57,7 +57,7 @@ class _ImageViewerScreenState extends State<ImageViewerScreen> {
         onPageChanged: (i) => setState(() => _at = i),
         itemBuilder: (context, i) => InteractiveViewer(
           maxScale: 5,
-          child: Image.file(File(widget.images[i].path), fit: BoxFit.contain, errorBuilder: (_, _, _) => const Center(child: Icon(Icons.broken_image_rounded, color: Hc.muted, size: 48))),
+          child: Image.file(File(widget.images[i].path), fit: BoxFit.contain, errorBuilder: (_, _, _) => Center(child: Icon(Icons.broken_image_rounded, color: Hc.muted, size: 48))),
         ),
       ),
     );

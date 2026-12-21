@@ -1,23 +1,21 @@
-"""El escritorio de Kyora (ver Docs/DISEÑO.md): está siempre puesto, detrás de las ventanas, en lugar del escritorio de
+"""El escritorio de Kyora (ver docs/diseno.md): está siempre puesto, detrás de las ventanas, en lugar del escritorio de
 Windows. Ctrl+Shift+H lo trae al frente y Esc lo devuelve atrás.
 
-El fondo es el HUD propio (hud_backdrop.py: casi negro con un leve brillo azul detrás del modelo, sin marco y quieto) o, con la
-opción `desk.style = "wallpaper"`, el fondo de pantalla con un velo ligero. Las capas del escritorio (el edificio y su
-panel de la derecha: desk_scene.py; el panel de carpetas y el Server) ocupan toda la pantalla, y las ventanitas de los
-lados (la hora, el clima y la energía de la izquierda: desk_side.py; la música y el sistema de la derecha: desk_music.py
-y desk_pc.py) van siempre encima de ellas. Todo vive aquí mismo, como parte del fondo: nunca queda por encima de las
-ventanas. Un clic en un sitio vacío cierra lo emergente y lo elegido en el panel abierto (o el panel).
+El fondo (hudBackdrop.py) es el fondo de pantalla muy oscurecido y azulado, con su retícula de puntos y los círculos que salen
+del centro o, con la opción `desk.style = "wallpaper"`, el fondo de pantalla con un velo ligero. Encima va el reactor
+(deskScene.py), que ocupa toda la pantalla, y sobre él los paneles de las dos columnas (deskGrid.py). Todo vive aquí mismo,
+como parte del fondo: nunca queda por encima de las ventanas. Un clic en un sitio vacío cierra lo emergente y lo elegido.
 """
 import datetime
 
 from PySide6.QtCore import QEvent, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QCursor, QPainter, QPixmap
-from PySide6.QtWidgets import QApplication, QWidget
+from PySide6.QtWidgets import QApplication, QLineEdit, QWidget
 
 from kyora.system import wallpaper
 from kyora.system.win32 import force_foreground
-from kyora.ui.hud_backdrop import hud_backdrop_image
-from kyora.ui.wallpaper_bg import WallpaperBg
+from kyora.ui.hudBackdrop import hud_backdrop_image
+from kyora.ui.wallpaperBg import WallpaperBg, load_image
 from kyora.ui.win import desktop_lost, hwnd_of, to_desktop, to_front
 
 BLUR_CHECK_MS = 200
@@ -50,9 +48,8 @@ class HudScreen(QWidget):
         self._wall = WallpaperBg(screen_map)
         self._wall_seen = None
         self._ticks = 0
-        self.server = None  # el Server, si está puesto (ver attach_server)
-        self.layers = []  # las capas del escritorio (la escena, las carpetas, el Server): toda la pantalla
-        self.sides = []  # las ventanitas de los lados (la hora y la energía, la música y el sistema): encima de las capas
+        self.layers = []  # las capas del escritorio (el reactor): toda la pantalla
+        self.sides = []  # los paneles de las columnas y el mapa (hudPanel.py): encima de las capas, el último delante
         self._tick = QTimer(self)
         self._tick.setInterval(TICK_MS)
         self._tick.timeout.connect(self._clock_tick)
@@ -60,35 +57,28 @@ class HudScreen(QWidget):
         self._edge.setInterval(EDGE_MS)
         self._edge.timeout.connect(self._watch_edge)
 
-    # ---------- el Server, parte del fondo ----------
-
-    def attach_server(self, server):
-        """El Server pasa a ser parte del escritorio: ocupa toda la pantalla."""
-        self.server = server
-        self.attach_layer(server)
+    # ---------- lo que va encima del fondo ----------
 
     def attach_layer(self, layer):
-        """Una capa más del escritorio (la escena, el panel de carpetas o el Server): ocupa toda la pantalla y se
-        repinta el fondo cuando aparece o se va. Las teclas van a las capas en el orden en que se ponen."""
+        """Una capa del escritorio (el reactor): ocupa toda la pantalla y se repinta el fondo cuando aparece o se va."""
         if layer not in self.layers:
             self.layers.append(layer)
-        self._place_server()
+        self._place_parts()
         layer.shown_changed.connect(lambda _: self.update())
 
     def attach_side(self, side):
-        """Una ventanita de un lado (la columna de la izquierda, la música o el sistema): se coloca sola
-        (`side.place(ancho, alto)`) y queda siempre por encima de las capas, para que responda aunque el Server o
-        Archivos estén abiertos."""
+        """Un panel de una columna, o el mapa: se coloca solo (`side.place(ancho, alto)`) y queda encima de las capas. Las
+        teclas van primero al último que se puso (`side.handle_key`)."""
         if side not in self.sides:
             self.sides.append(side)
-        self._place_server()
+        self._place_parts()
 
     def raise_sides(self):
-        """Las ventanitas de los lados, otra vez encima (un panel que se abre se pone delante de todo)."""
+        """Los paneles, otra vez encima del reactor y en su orden."""
         for side in self.sides:
             side.raise_()
 
-    def _place_server(self):
+    def _place_parts(self):
         for layer in self.layers:
             layer.setGeometry(0, 0, self.width(), max(self.height(), 1))
         for side in self.sides:
@@ -96,7 +86,7 @@ class HudScreen(QWidget):
         self.raise_sides()
 
     def resizeEvent(self, event):
-        self._place_server()
+        self._place_parts()
         super().resizeEvent(event)
 
     # ---------- tiempo ----------
@@ -166,9 +156,14 @@ class HudScreen(QWidget):
     # ---------- teclado, foco y ratón ----------
 
     def focusNextPrevChild(self, _next):
-        return False  # Tab es del Server (cambia de categoría)
+        return False  # Tab es del panel del Server (cambia de categoría)
 
     def keyPressEvent(self, event):
+        typing = isinstance(QApplication.focusWidget(), QLineEdit)  # en un campo, de los paneles solo es el Esc
+        if event.key() == Qt.Key_Escape or not typing:
+            for part in reversed(self.sides):  # primero lo de más arriba (el mapa)
+                if part.isVisible() and part.handle_key(event):
+                    return
         for layer in self.layers:
             if layer.shown and layer.handle_key(event):
                 return
@@ -201,18 +196,19 @@ class HudScreen(QWidget):
     # ---------- pintura ----------
 
     def _background(self):
-        """El fondo: el HUD propio (hud_backdrop.py) o el fondo de pantalla con su velo ligero; se pinta una vez por
+        """El fondo: el HUD propio (hudBackdrop.py) o el fondo de pantalla con su velo ligero; se pinta una vez por
         fondo, tema y tamaño."""
         dpr = self.devicePixelRatioF()
         t = self.theme
         hud_style = t.desk_style == "hud"
-        path = "" if hud_style else (self._wallpaper_path() or "")
-        self._wall_seen = None if hud_style else path
+        path = self._wallpaper_path() or ""
+        self._wall_seen = path
         key = (path, self.width(), self.height(), dpr, t)
         if self._bg is not None and self._bg[0] == key:
             return self._bg[1]
         if hud_style:
-            pix = QPixmap.fromImage(hud_backdrop_image(self.width(), self.height(), t, dpr))
+            wall = load_image(path, self.size(), dpr) if path else None
+            pix = QPixmap.fromImage(hud_backdrop_image(self.width(), self.height(), t, dpr, wall))
         else:
             pix = QPixmap(round(self.width() * dpr), round(self.height() * dpr))
             pix.setDevicePixelRatio(dpr)
@@ -241,6 +237,6 @@ class HudScreen(QWidget):
     def paintEvent(self, _event):
         p = QPainter(self)
         p.drawPixmap(0, 0, self._background())
-        for layer in self.layers:  # lo que oscurece detrás del Server
+        for layer in self.layers:
             if layer.shown:
                 layer.paint_shade(p, QRectF(0, 0, self.width(), self.height()))

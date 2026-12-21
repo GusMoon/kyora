@@ -1,5 +1,5 @@
 /// Datos de la app. La URL y la clave pública (anon) de Supabase llegan al compilar con
-/// `--dart-define-from-file=env.json` (lo prepara Scripts/Mobile/preparar_movil.bat a partir de Server/supabase/.env).
+/// `--dart-define-from-file=env.json` (lo prepara docs/scripts/mobile/prepararMovil.bat a partir de server/supabase/.env).
 /// La contraseña nunca va dentro de la app: se escribe en la pantalla de acceso.
 class AppConfig {
   const AppConfig._();
@@ -11,7 +11,7 @@ class AppConfig {
   /// sus propios mensajes por este valor.
   static const deviceName = String.fromEnvironment('DEVICE', defaultValue: 'movil');
 
-  /// El bucket privado de Storage donde viven las fotos y los archivos (ver Server/supabase/schema.sql).
+  /// El bucket privado de Storage donde viven las fotos y los archivos (ver docs/data/schema.sql).
   static const bucket = 'chat-files';
 
   /// Lo máximo que pesa un archivo (el límite del plan gratuito de Supabase).

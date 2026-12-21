@@ -4,8 +4,8 @@ library;
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/HERA/data/phone_library.dart';
-import 'package:kyora_mobile/KYORA/data/vault_source.dart';
+import 'package:kyora_mobile/hera/data/phoneLibrary.dart';
+import 'package:kyora_mobile/kyora/data/vaultSource.dart';
 
 void main() {
   late String root;

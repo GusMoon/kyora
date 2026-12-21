@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="kyora_notifications_label">HERA: mensajes y notificaciones</string>
     <string name="listen_channel">HERA atenta a tus mensajes</string>
     <string name="listen_channel_description">Mantiene a HERA atenta para avisarte cuando te escriben</string>
     <string name="listen_title">HERA · atenta a tus mensajes</string>

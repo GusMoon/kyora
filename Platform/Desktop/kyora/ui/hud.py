@@ -1,4 +1,4 @@
-"""Las piezas HUD de Kyora (ver Docs/DISEÑO.md, «Estilo JARVIS»): el marco de los componentes (pestaña en ángulo,
+"""Las piezas HUD de Kyora (ver docs/diseno.md, «Estilo JARVIS»): el marco de los componentes (pestaña en ángulo,
 doble contorno, líneas de barrido y la línea que barre al aparecer), marcos y corchetes, rótulos con su triangulito,
 medidores (barras por segmentos inclinados, diales de reactor, reloj), retículas, interruptores y botones en ángulo.
 Solo pintura con QPainter: nada guarda estado ni conoce el núcleo. Todas reciben el tema y dejan el pintor como lo
@@ -288,7 +288,7 @@ def paint_segment_strip(p, x, y, theme, count=5, lit=1, side=4, gap=3):
 
 
 def paint_panel(p, rect, theme, title, subtitle="", code="", closer=True, drawn=1.0):
-    """El cuerpo de un componente con el estilo JARVIS (ver Docs/DISEÑO.md): marino casi opaco con líneas de barrido
+    """El cuerpo de un componente con el estilo JARVIS (ver docs/diseno.md): marino casi opaco con líneas de barrido
     tenues, doble contorno fino con las esquinas de arriba a la derecha y de abajo a la izquierda cortadas, escuadras en
     L en las otras dos, el título en una pestaña en ángulo seguida de una línea con cuadritos, el subtítulo debajo, el
     código del componente (`code`, «SRCH-01») entre corchetes arriba a la derecha, una línea bajo la cabecera con una

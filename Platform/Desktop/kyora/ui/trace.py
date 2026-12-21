@@ -1,4 +1,4 @@
-"""El trazado: cómo aparecen y se van los componentes (ver Docs/DISEÑO.md, «Componentes» y «Estilo JARVIS»).
+"""El trazado: cómo aparecen y se van los componentes (ver docs/diseno.md, «Componentes» y «Estilo JARVIS»).
 
 Al aparecer, el componente ya está en su sitio: parpadea un instante (como un holograma que se enciende), salen las
 escuadras en L de las esquinas, desde ellas se traza el contorno y una línea de barrido baja por el panel mientras el

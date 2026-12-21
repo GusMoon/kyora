@@ -7,10 +7,12 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
-import '../../KYORA/util/format.dart';
+import '../../kyora/util/format.dart';
 import '../app.dart';
-import '../state/hera_state.dart';
+import '../state/heraState.dart';
 import '../theme/widgets.dart';
 import 'location.dart';
 import 'pin.dart';
@@ -127,6 +129,18 @@ class _ConfigScreenState extends State<ConfigScreen> {
     }
   }
 
+  /// El selector deja la foto en la caché, que Android vacía cuando quiere: se guarda una copia propia (y se quita la anterior).
+  Future<String> _keepPhoto(String picked, String? previous) async {
+    try {
+      final dir = await getApplicationSupportDirectory();
+      final kept = await File(picked).copy('${dir.path}/avatar_${DateTime.now().millisecondsSinceEpoch}${p.extension(picked)}');
+      if (previous != null && previous.startsWith(dir.path) && await File(previous).exists()) await File(previous).delete();
+      return kept.path;
+    } on Object {
+      return picked;
+    }
+  }
+
   Future<void> _signOut(HeraState state) async {
     final session = HeraSession.of(context);
     final ok = await heraConfirm(context, title: 'Cerrar sesión', message: 'Para volver a entrar necesitarás tu contraseña. Tus archivos y recordatorios se quedan en el teléfono.', accept: 'Salir');
@@ -159,7 +173,7 @@ class _ConfigScreenState extends State<ConfigScreen> {
                       customBorder: const CircleBorder(),
                       onTap: () async {
                         final picked = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 512);
-                        if (picked != null) await settings.setAvatar(picked.path);
+                        if (picked != null) await settings.setAvatar(await _keepPhoto(picked.path, settings.avatarPath));
                       },
                       child: HeraAvatar(name: settings.displayName, imagePath: settings.avatarPath, size: 62),
                     ),
@@ -176,7 +190,7 @@ class _ConfigScreenState extends State<ConfigScreen> {
                             },
                             child: Text(settings.displayName, maxLines: 1, overflow: TextOverflow.ellipsis, style: hTitle(18)),
                           ),
-                          Text('@${settings.username} · ${state.signedIn ? 'Perfil local' : 'Sesión caducada: vuelve a entrar'}', style: hBody(12, color: Hc.muted)),
+                          Text(state.guest ? 'Sin cuenta · solo lo del teléfono' : '@${settings.username} · ${state.signedIn ? 'Perfil local' : 'Sesión caducada: vuelve a entrar'}', style: hBody(12, color: Hc.muted)),
                           const SizedBox(height: 6),
                           HeraTag(free == null ? 'Espacio: calculando…' : '${humanSize(free)} disponibles', wine: true),
                         ],
@@ -185,6 +199,14 @@ class _ConfigScreenState extends State<ConfigScreen> {
                   ],
                 ),
               ),
+              const HeraSection('Apariencia'),
+              HeraChips(
+                labels: const ['Automático', 'Claro', 'Oscuro'],
+                selected: const ['auto', 'light', 'dark'].indexOf(settings.themeMode).clamp(0, 2),
+                onSelected: (i) => unawaited(settings.setThemeMode(const ['auto', 'light', 'dark'][i])),
+              ),
+              const SizedBox(height: 6),
+              Text('«Automático» sigue al teléfono.', style: hBody(12, color: Hc.muted)),
               const HeraSection('Conexión y sincronización'),
               HeraList(
                 children: [
@@ -200,7 +222,7 @@ class _ConfigScreenState extends State<ConfigScreen> {
                     leading: const HeraIconBox.sand(Icons.library_music_rounded),
                     title: 'Carpeta de MP3 locales',
                     subtitle: state.music.settings.hasTree ? '/${state.music.settings.where}' : 'Sin elegir',
-                    trailing: const Icon(Icons.chevron_right_rounded, color: Hc.muted),
+                    trailing: Icon(Icons.chevron_right_rounded, color: Hc.muted),
                     onTap: () async {
                       final picked = await state.music.pickFolder();
                       if (picked == null) return;
@@ -213,7 +235,7 @@ class _ConfigScreenState extends State<ConfigScreen> {
                     leading: const HeraIconBox(Icons.folder_open_rounded),
                     title: 'Acceso a archivos e imágenes',
                     subtitle: library.access == true ? 'Permiso activo · ${folders == 1 ? '1 almacenamiento' : '$folders almacenamientos'}' : 'Sin permiso: toca para darlo',
-                    trailing: const Icon(Icons.chevron_right_rounded, color: Hc.muted),
+                    trailing: Icon(Icons.chevron_right_rounded, color: Hc.muted),
                     onTap: () => unawaited(library.askAccess()),
                   ),
                   HeraRow(
@@ -224,7 +246,7 @@ class _ConfigScreenState extends State<ConfigScreen> {
                   ),
                 ],
               ),
-              if (state.location.available) ...[
+              if (!state.guest && state.location.available) ...[
                 const HeraSection('Ubicación'),
                 HeraList(
                   children: [
@@ -242,7 +264,7 @@ class _ConfigScreenState extends State<ConfigScreen> {
                         leading: const HeraIconBox.sand(Icons.restart_alt_rounded),
                         title: 'Permitir todo el tiempo',
                         subtitle: 'Para que siga tras reiniciar el teléfono',
-                        trailing: const Icon(Icons.chevron_right_rounded, color: Hc.muted),
+                        trailing: Icon(Icons.chevron_right_rounded, color: Hc.muted),
                         onTap: () => unawaited(state.location.askBackground()),
                       ),
                   ],
@@ -270,7 +292,10 @@ class _ConfigScreenState extends State<ConfigScreen> {
               const SizedBox(height: 14),
               HeraButton(key: const Key('config-export'), label: 'Exportar respaldo local', pink: true, expand: true, onTap: () => unawaited(_export(state))),
               const SizedBox(height: 10),
-              HeraButton(key: const Key('config-sign-out'), label: 'Cerrar sesión', icon: Icons.logout_rounded, soft: true, expand: true, onTap: () => unawaited(_signOut(state))),
+              if (state.guest)
+                HeraButton(key: const Key('config-sign-in'), label: 'Entrar con mi correo', icon: Icons.login_rounded, expand: true, onTap: HeraSession.of(context).signIn)
+              else
+                HeraButton(key: const Key('config-sign-out'), label: 'Cerrar sesión', icon: Icons.logout_rounded, soft: true, expand: true, onTap: () => unawaited(_signOut(state))),
             ],
           ),
         );

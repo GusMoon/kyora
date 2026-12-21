@@ -1,24 +1,24 @@
 # Secretos: las credenciales del chat nunca se suben
 .env
 .env.*
-Server/supabase/.env
-Server/supabase/.temp/
+server/supabase/.env
+server/supabase/.temp/
 
 # Python
 __pycache__/
 *.pyc
-Platform/Desktop/.venv/
+platform/desktop/.venv/
 .pytest_cache/
 .ruff_cache/
 
 # La app del movil (Flutter): lo que se genera al compilar y los datos de tu proyecto de Supabase
-Platform/Mobile/env.json
-Platform/Mobile/build/
-Platform/Mobile/.dart_tool/
-Platform/Mobile/.flutter-plugins*
-Platform/Mobile/android/.gradle/
-Platform/Mobile/android/local.properties
-Platform/Mobile/android/captures/
+platform/mobile/env.json
+platform/mobile/build/
+platform/mobile/.dart_tool/
+platform/mobile/.flutter-plugins*
+platform/mobile/android/.gradle/
+platform/mobile/android/local.properties
+platform/mobile/android/captures/
 *.apk
 *.aab
 

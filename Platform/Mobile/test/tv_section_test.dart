@@ -1,18 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora_mobile/KYORA/data/control_favorites_store.dart';
-import 'package:kyora_mobile/KYORA/data/tv/tv_device.dart';
-import 'package:kyora_mobile/KYORA/data/tv/tv_store.dart';
-import 'package:kyora_mobile/KYORA/state/bridge_controller.dart';
-import 'package:kyora_mobile/KYORA/state/control_controller.dart';
-import 'package:kyora_mobile/KYORA/state/tv_directory.dart';
-import 'package:kyora_mobile/KYORA/theme.dart';
-import 'package:kyora_mobile/KYORA/ui/control/control_hub.dart';
-import 'package:kyora_mobile/KYORA/ui/control/device_models.dart';
+import 'package:kyora_mobile/kyora/data/controlFavoritesStore.dart';
+import 'package:kyora_mobile/kyora/data/tv/tvDevice.dart';
+import 'package:kyora_mobile/kyora/data/tv/tvStore.dart';
+import 'package:kyora_mobile/kyora/state/bridgeController.dart';
+import 'package:kyora_mobile/kyora/state/controlController.dart';
+import 'package:kyora_mobile/kyora/state/tvDirectory.dart';
+import 'package:kyora_mobile/kyora/theme.dart';
+import 'package:kyora_mobile/kyora/ui/control/controlHub.dart';
+import 'package:kyora_mobile/kyora/ui/control/deviceModels.dart';
 
-import 'fake_bridge.dart';
-import 'fake_control.dart';
-import 'fake_tv.dart';
+import 'fakeBridge.dart';
+import 'fakeControl.dart';
+import 'fakeTv.dart';
 import 'sections.dart';
 
 void main() {
