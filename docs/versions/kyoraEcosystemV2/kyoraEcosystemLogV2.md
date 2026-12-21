@@ -6,6 +6,14 @@
 
 ## Índice
 
+- [Parte 1 · Explicación general](#parte-1--explicación-general)
+  - [Estructura del proyecto](#estructura-del-proyecto)
+  - [Escritorio: lo que cambió en la PC](#escritorio-lo-que-cambió-en-la-pc)
+  - [Móvil: lo que cambió en el teléfono](#móvil-lo-que-cambió-en-el-teléfono)
+  - [HERA: la app de la familia](#hera-la-app-de-la-familia)
+  - [Servidor: la base de datos en la nube](#servidor-la-base-de-datos-en-la-nube)
+  - [Pendientes](#pendientes)
+- [Parte 2 · Parte técnica](#parte-2--parte-técnica)
 - [Cómo leer este registro](#cómo-leer-este-registro)
 - [Estructura del repositorio](#estructura-del-repositorio)
 - [Escritorio (PC)](#escritorio-pc)
@@ -14,6 +22,34 @@
 - [Servidor (Supabase)](#servidor-supabase)
 - [Resumen por tipo](#resumen-por-tipo)
 - [Pendientes para dar la V2 por cerrada](#pendientes-para-dar-la-v2-por-cerrada)
+
+## Parte 1 · Explicación general
+
+Este registro cuenta, en palabras sencillas, qué cambió entre la versión 1 y la versión 2 de Kyora. La parte técnica, con las tablas, viene después.
+
+### Estructura del proyecto
+Las carpetas quedaron en minúscula para que Windows, git y el código coincidan. Lo que era de la documentación, de los scripts y de la base de datos se agrupó en `docs/`. También se sacaron del repositorio los datos de conexión de Supabase.
+
+### Escritorio: lo que cambió en la PC
+- **Se quitó:** la torre de niveles, los paneles viejos de archivos y de apps destacadas, la lechuza del holograma y los rellenos negros del reactor.
+- **Se agregó:** una sola pantalla con todo, el chat familiar y el mapa, la sección de proyectos de Claude y el control con cuadrícula, contexto de ventana y atajos por programa.
+- **Se mejoró:** el fondo de pantalla, el holograma que cambia según lo que miras, y el aviso de mensajes leídos solo cuando la pantalla está a la vista.
+
+### Móvil: lo que cambió en el teléfono
+- **Se quitó:** la asistente Nika y la vista vertical de Notas.
+- **Se agregó:** contactos aparte, rutinas y subtareas en el calendario, selección con dos dedos en la música, dictado sin conexión en las notas, y el mando de televisiones.
+- **Se mejoró:** la música en discos, las notas con historial, y el uso de datos en Configuración.
+
+### HERA: la app de la familia
+Es nueva en esta versión. Cada persona tiene su chat, sus archivos, su música, sus recordatorios, su ubicación compartida y su control de televisores.
+
+### Servidor: la base de datos en la nube
+Se agregaron las tablas y funciones de HERA, las funciones para compartir ubicaciones y la función que crea cuentas de la familia.
+
+### Pendientes
+Falta probar todo con la app abierta, correr de nuevo las pruebas después de los cambios de carpetas, y ejecutar los pasos de la base de datos en Supabase si todavía no se hicieron.
+
+## Parte 2 · Parte técnica
 
 ## Cómo leer este registro
 
@@ -35,8 +71,9 @@
 | 21/12/2026 | Movido | Nombres de archivos del código en camelCase (`desk_scene.py` → `deskScene.py`, etc.). | Main |
 | 21/12/2026 | Eliminado | `supabase/.temp/` y las dos copias de `linked-project.json` salen del repositorio y se agregan a `.gitignore`. Los datos siguen en el historial de `main` (commits anteriores a `18e9a35`). | Main |
 | 21/12/2026 | Creado | Carpeta `docs/versions/`, con la V1 y la V2. | Main |
+| 21/12/2026 | Movido | El archivo de HERA quedó en `docs/versions/kyoraEcosystemV2/` (ya no está en la subcarpeta `heraMobile/`). | Por confirmar si fue intencional |
 | 21/12/2026 | Creado | `lib/kyora/` y `lib/hera/` dentro de `platform/mobile/lib/` (antes todo estaba plano en `lib/`). | Main |
-| 21/12/2026 | Por verificar | `git status` marca como borrados los archivos de fuentes de la PC en `ui/assets/fonts/`, y `globalAssets/Outfit_Complete/`. Confirmar si se movieron o se eliminaron. | Por verificar |
+| 21/12/2026 | Movido | Fuentes de la PC en `platform/desktop/kyora/ui/assets/fonts/` con nombres en camelCase, y `Outfit_Complete` en `globalAssets/Outfit_Complete/outfitComplete/`. Solo cambiaron de nombre. | Main |
 
 ---
 
@@ -144,6 +181,6 @@
 ## Pendientes para dar la V2 por cerrada
 
 - Probar el escritorio con Kyora reiniciado y con datos reales (chat, mapa, música, archivos y Control).
-- Correr las pruebas de escritorio y móvil después del renombrado.
+- Pruebas de escritorio: 668 en verde también después del renombrado. Pruebas del móvil: pendientes.
 - Ejecutar `hera.sql` y desplegar `admin-users` en Supabase, si todavía no se hizo.
-- Confirmar los elementos marcados como «Por verificar».
+- No quedan elementos por verificar: los movimientos de carpetas y fuentes están confirmados.

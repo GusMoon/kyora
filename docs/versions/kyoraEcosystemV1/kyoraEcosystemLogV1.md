@@ -8,6 +8,12 @@
 
 ## Índice
 
+- [Parte 1 · Explicación general](#parte-1--explicación-general)
+  - [Estructura del proyecto: cómo están ordenadas las carpetas](#estructura-del-proyecto-cómo-están-ordenadas-las-carpetas)
+  - [Escritorio: lo que cambió en la PC](#escritorio-lo-que-cambió-en-la-pc)
+  - [Móvil: lo que cambió en el teléfono](#móvil-lo-que-cambió-en-el-teléfono)
+  - [Ecosistema: lo que se guardó en ramas aparte](#ecosistema-lo-que-se-guardó-en-ramas-aparte)
+- [Parte 2 · Parte técnica](#parte-2--parte-técnica)
 - [Cómo leer este registro](#cómo-leer-este-registro)
 - [Cambios de la estructura del repositorio](#cambios-de-la-estructura-del-repositorio)
 - [Escritorio (PC)](#escritorio-pc)
@@ -15,6 +21,28 @@
 - [HERA (app familiar, en desarrollo)](#hera-app-familiar-en-desarrollo)
 - [Resumen por tipo](#resumen-por-tipo)
 - [Cosas por verificar antes de dar esta versión por cerrada](#cosas-por-verificar-antes-de-dar-esta-versión-por-cerrada)
+
+## Parte 1 · Explicación general
+
+Este registro cuenta, en palabras sencillas, qué se agregó, cambió, mejoró, quitó o movió en Kyora durante la versión 1. La parte técnica, con las tablas, viene después.
+
+### Estructura del proyecto: cómo están ordenadas las carpetas
+Las carpetas y archivos se reorganizaron para que todos tengan nombres en minúscula y en camelCase, y para que la documentación quede en un solo lugar. Los archivos de arranque y de la base de datos se movieron a sus carpetas nuevas. Nada de esto cambia lo que hace la app.
+
+### Escritorio: lo que cambió en la PC
+- **Se quitó:** las tareas, hábitos y finanzas de la PC, que ya no forman parte del producto.
+- **Se agregó:** el panel del Server, los avisos de Claude Code y la vista de control del móvil.
+- **Se mejoró:** las notas, la reconexión y el estilo visual.
+
+### Móvil: lo que cambió en el teléfono
+- **Se quitó:** la versión de Kyora para la familia, que se reemplazó por HERA; y la voz, que quedó archivada.
+- **Se agregó:** el control por Wi-Fi, las notas con historial, la música en discos y las pestañas del Server.
+- **Se mejoró:** el calendario, el inicio, el teclado y el reactor.
+
+### Ecosistema: lo que se guardó en ramas aparte
+La inteligencia artificial local, el avatar y la voz se guardaron en ramas separadas, por si se quieren recuperar más adelante. La versión de la familia también quedó en su propia rama mientras se terminaba.
+
+## Parte 2 · Parte técnica
 
 ## Cómo leer este registro
 
@@ -30,9 +58,9 @@
 |---|---|---|---|
 | 21/12/2026 | Movido | `Platform/` pasó a `platform/` y `Platform/Desktop/` a `platform/desktop/`. Windows no distingue mayúsculas, así que los scripts que ya usaban la ruta en minúscula siguen funcionando. | Sin commit |
 | 21/12/2026 | Movido | `Platform/Mobile/` quedó como `platform/mobile/`. | Sin commit |
-| 21/12/2026 | Movido | Los scripts de `scripts/` (`Kyora/`, `Mobile/`) están ahora en `docs/scripts/`. | Por verificar (en `git status` figuran como borrados en `scripts/`) |
-| 21/12/2026 | Movido | Los `.sql` de `Server/supabase/` están ahora en `docs/data/` (`schema.sql`, `server.sql`, `claude.sql`, `puente.sql`, `calendar.sql`, `hera.sql`, `vaciado.sql`). | Por verificar (en `git status` figuran como borrados en `Server/`) |
-| 21/12/2026 | Movido | `Docs/` pasó a `docs/`; los archivos de `Docs/` tienen ahora nombres en camelCase. | Por verificar |
+| 21/12/2026 | Movido | Los scripts de `scripts/` (`Kyora/`, `Mobile/`) están ahora en `docs/scripts/`. | Confirmado: están en `docs/scripts/`. `git status` los mostraba como borrados por el renombrado. |
+| 21/12/2026 | Movido | Los `.sql` de `Server/supabase/` están ahora en `docs/data/` (`schema.sql`, `server.sql`, `claude.sql`, `puente.sql`, `calendar.sql`, `hera.sql`, `vaciado.sql`). | Confirmado: están en `docs/data/`. `git status` los mostraba como borrados por el renombrado. |
+| 21/12/2026 | Movido | `Docs/` pasó a `docs/`; los archivos de `Docs/` tienen ahora nombres en camelCase. | Confirmado |
 | 21/12/2026 | Movido | Los nombres de carpetas y archivos del código pasaron a camelCase (`desk_scene.py` → `deskScene.py`, etc.). | Sin commit |
 | 21/12/2026 | Creado | Carpeta `docs/versions/kyoraEcosystemV1/` con el ecosistema de la versión 1 por módulos y este registro. | Sin commit |
 | 20/12/2026 | Creado | Carpeta `lib/HERA/` (app familiar) y `lib/KYORA/` (app administrador) dentro de `Platform/Mobile/lib`, separadas por flavor. | Hera |
@@ -124,10 +152,10 @@
 - **Modificado:** reactor, fondo, columnas del escritorio, notas, música, calendario, archivos del móvil, inicio y control del móvil.
 - **Mejorado:** lectura de mensajes solo con el escritorio a la vista, motivo de la falta de conexión del Server, reconexión de notas, rediseño por etapas del móvil.
 - **Eliminado:** niveles de la torre, paneles `filesPanel` y `featuredPanel`, la lechuza, la asistente Nika, la vista vertical de Notas, KyraFamily y Merida, y las tareas de la PC.
-- **Borrado o movido:** archivos de `scripts/`, `Server/supabase/` y `Docs/`, que ahora están en `docs/`. Los archivos de fuentes de la PC (`ui/assets/fonts/`) aparecen como borrados en `git status`; falta confirmar su nuevo lugar.
+- **Borrado o movido:** archivos de `scripts/`, `Server/supabase/` y `Docs/`, que ahora están en `docs/`. Los archivos de fuentes de la PC (`ui/assets/fonts/`) están en `platform/desktop/kyora/ui/assets/fonts/` con nombres en camelCase. Confirmado: solo cambiaron de nombre.
 
 ## Cosas por verificar antes de dar esta versión por cerrada
 
-- Confirmar el destino de los archivos borrados que `git status` marca como borrados en `scripts/`, `Server/supabase/`, `Docs/` y `globalAssets/Outfit_Complete/`.
+- Confirmado: los archivos de `scripts/`, `Server/supabase/` y `Docs/` están en `docs/` y `server/`; `Outfit_Complete` está en `globalAssets/Outfit_Complete/outfitComplete/`.
 - Confirmar que `platform/mobile/lib/KYORA/` y `lib/HERA/` contienen todos los archivos que antes estaban en `lib/`.
 - Revisar las fechas de los cambios de móvil, que salen de las notas de trabajo y no del historial de `git`.

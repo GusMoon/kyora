@@ -1,12 +1,30 @@
 # kyoraMobileEcosystemV2 · Funciones de Kyora Mobile (versión 2)
 
 > Versión 2 del ecosistema · Base: rama `main`, commit `18e9a35`. Incluye todo lo de la V1 (`61d4526`) más los cambios de la rama `hera` ya subidos.
-> Carpeta del código: `platform/mobile/`. El código de administración está en `lib/kyora/`; la app familiar, en `lib/hera/` (ver [heraMobile/heraMobileEcosystemV1.md](heraMobile/heraMobileEcosystemV1.md)).
+> Carpeta del código: `platform/mobile/`. El código de administración está en `lib/kyora/`; la app familiar, en `lib/hera/` (ver [heraMobileEcosystemV1.md](heraMobileEcosystemV1.md)).
 > Lo que cambió entre V1 y V2 está en [kyoraEcosystemLogV2.md](kyoraEcosystemLogV2.md).
 > Escrito para: Gustavo y quien mantenga el proyecto después. Cada módulo lista sus funciones, los atributos de sus datos y dónde está el código.
 
 ## Índice
 
+- [Parte 1 · Explicación general](#parte-1--explicación-general)
+  - [1. Acceso y cuentas: quién entra](#1-acceso-y-cuentas-quién-entra)
+  - [2. Inicio y estado: el resumen de todo](#2-inicio-y-estado-el-resumen-de-todo)
+  - [3. Chat: escribir a Claude y a la PC](#3-chat-escribir-a-claude-y-a-la-pc)
+  - [4. Contactos: tus personas](#4-contactos-tus-personas)
+  - [5. Música: tus canciones](#5-música-tus-canciones)
+  - [6. Calendario: rutinas y tareas](#6-calendario-rutinas-y-tareas)
+  - [7. Notas: tus textos](#7-notas-tus-textos)
+  - [8. Archivos y Server: tus archivos en tres partes](#8-archivos-y-server-tus-archivos-en-tres-partes)
+  - [9. Bóveda de contraseñas](#9-bóveda-de-contraseñas)
+  - [10. Control del escritorio y de las televisiones](#10-control-del-escritorio-y-de-las-televisiones)
+  - [11. Configuración: ajustes de la app](#11-configuración-ajustes-de-la-app)
+  - [12. Bloqueo: proteger una app](#12-bloqueo-proteger-una-app)
+  - [13. Avisos: lo que Kyora te avisa](#13-avisos-lo-que-kyora-te-avisa)
+  - [14. Clima y sistema](#14-clima-y-sistema)
+  - [15. Voz: dictado y hora](#15-voz-dictado-y-hora)
+  - [16. Utilidades](#16-utilidades)
+- [Parte 2 · Parte técnica](#parte-2--parte-técnica)
 - [Cómo leer este documento](#cómo-leer-este-documento)
 - [Módulo 1 · Acceso y cuentas (`ui/login_page.dart`, `ui/auth_gate.dart`, `data/account_backend.dart`, `data/role_cache.dart`, `state/users_controller.dart`, `ui/users_panel.dart`)](#módulo-1--acceso-y-cuentas-uilogin_pagedart-uiauth_gatedart-dataaccount_backenddart-datarole_cachedart-stateusers_controllerdart-uiusers_paneldart)
 - [Módulo 2 · Inicio y estado (`ui/mobile_shell.dart`, `ui/status/reactor_panel.dart`, `ui/status/status_icons.dart`, `ui/home/section_badge.dart`, `ui/widgets/app_backdrop.dart`, `ui/widgets/device_shell.dart`, `state/system_controller.dart`, `state/presence_beat.dart`, `state/server_controller.dart`, `data/system_info.dart`, `data/server_stats.dart`, `models/presence.dart`)](#módulo-2--inicio-y-estado-uimobile_shelldart-uistatusreactor_paneldart-uistatusstatus_iconsdart-uihomesection_badgedart-uiwidgetsapp_backdropdart-uiwidgetsdevice_shelldart-statesystem_controllerdart-statepresence_beatdart-stateserver_controllerdart-datasystem_infodart-dataserver_statsdart-modelspresencedart)
@@ -26,6 +44,60 @@
 - [Módulo 16 · Utilidades compartidas (`util/`, `theme.dart`, `config.dart`)](#módulo-16--utilidades-compartidas-util-themedart-configdart)
 - [Pruebas](#pruebas)
 - [Lo que queda fuera de esta versión](#lo-que-queda-fuera-de-esta-versión)
+
+## Parte 1 · Explicación general
+
+Esta parte explica, sin tecnicismos, qué hace cada pieza de Kyora Mobile en la versión 2. La parte técnica viene después.
+
+### 1. Acceso y cuentas: quién entra
+Entras con tu usuario y contraseña, y solo el administrador usa Kyora. Desde aquí creas cuentas para la familia, les das un código de entrada de 6 dígitos que vence en 72 horas, cambias su rol o las quitas.
+
+### 2. Inicio y estado: el resumen de todo
+El reactor muestra la PC y el servidor, con iconos de conexión, batería y espacio.
+
+### 3. Chat: escribir a Claude y a la PC
+El chat manda mensajes y archivos a la PC. La sección Claude tiene un chat por proyecto: eliges el proyecto, escribes y, con «@», mencionas archivos.
+
+### 4. Contactos: tus personas
+Una sección aparte para tus contactos y sus enlaces con conversaciones.
+
+### 5. Música: tus canciones
+Un disco 3D con los álbumes, pestañas para Álbum, Favoritas y Enviadas, y selección con dos dedos para mover varias canciones a Favoritas de una vez.
+
+### 6. Calendario: rutinas y tareas
+La agenda se ve deslizando entre días, y los eventos pueden repetirse como rutinas y tener subtareas. Kyora te avisa a la hora.
+
+### 7. Notas: tus textos
+Cápsulas con páginas, historial de versiones, botones para subir, actualizar o quitar una nota del servidor, y dictado sin conexión.
+
+### 8. Archivos y Server: tus archivos en tres partes
+A la izquierda las carpetas, en el centro los archivos, y entre el teléfono y el servidor puedes pasar archivos. También abres fotos y PDF.
+
+### 9. Bóveda de contraseñas
+Contraseñas cifradas con tu clave maestra. Si la olvidas, no se pueden recuperar.
+
+### 10. Control del escritorio y de las televisiones
+Un teclado curvo y una cuadrícula controlan la PC: ventanas, apps, volumen y escritura. También manejas televisores LG y Google TV, y las enciendes con Wake-on-LAN.
+
+### 11. Configuración: ajustes de la app
+Gestos, apps del inicio, muelle y uso de datos, que te muestra cuánto se ha subido y bajado.
+
+### 12. Bloqueo: proteger una app
+Pide una clave antes de abrir la app elegida.
+
+### 13. Avisos: lo que Kyora te avisa
+Aparecen arriba de la pantalla. Sin servicio de notificaciones de Google, con la app cerrada solo llegan los avisos programados.
+
+### 14. Clima y sistema
+El clima de tu zona y datos del teléfono.
+
+### 15. Voz: dictado y hora
+Dictas texto y pides la hora en español. La asistente Nika se quitó por completo.
+
+### 16. Utilidades
+Herramientas que usan todas las pantallas: formatos, selector de archivos y colores de carátulas.
+
+## Parte 2 · Parte técnica
 
 ## Cómo leer este documento
 
@@ -301,7 +373,7 @@
 
 - Carpeta `platform/mobile/test/` con unos 70 archivos (`flutter test`), y calidad con `flutter analyze`.
 - Subcarpeta `test/hera/` para HERA (ver la versión de HERA).
-- No se volvieron a correr después de renombrar las carpetas.
+- Pendiente: correr las pruebas del móvil después de renombrar las carpetas.
 
 ## Lo que queda fuera de esta versión
 

@@ -7,6 +7,23 @@
 
 ## Índice
 
+- [Parte 1 · Explicación general](#parte-1--explicación-general)
+  - [1. Núcleo de acciones: el panel de botones de Kyora](#1-núcleo-de-acciones-el-panel-de-botones-de-kyora)
+  - [2. Gestor de ventanas: el orden de tus ventanas](#2-gestor-de-ventanas-el-orden-de-tus-ventanas)
+  - [3. Windows y sistema: lo que controlas desde Kyora](#3-windows-y-sistema-lo-que-controlas-desde-kyora)
+  - [4. Buscador: encontrar cualquier cosa](#4-buscador-encontrar-cualquier-cosa)
+  - [5. Explorador de archivos y Server: tus carpetas y el servidor](#5-explorador-de-archivos-y-server-tus-carpetas-y-el-servidor)
+  - [6. Chat y Server: mensajes entre la PC y el móvil](#6-chat-y-server-mensajes-entre-la-pc-y-el-móvil)
+  - [7. Puente con Claude Code y proyectos](#7-puente-con-claude-code-y-proyectos)
+  - [8. Música: listas de YouTube](#8-música-listas-de-youtube)
+  - [9. Notas: textos con formato](#9-notas-textos-con-formato)
+  - [10. Control por Wi-Fi y del escritorio](#10-control-por-wi-fi-y-del-escritorio)
+  - [11. Configuración: elegir cómo funciona Kyora](#11-configuración-elegir-cómo-funciona-kyora)
+  - [12. Escritorio de una pantalla: todo en un solo lugar](#12-escritorio-de-una-pantalla-todo-en-un-solo-lugar)
+  - [13. Familia en la PC: hablar con tu familia desde el escritorio](#13-familia-en-la-pc-hablar-con-tu-familia-desde-el-escritorio)
+  - [14. Interfaz general: cómo se ve Kyora](#14-interfaz-general-cómo-se-ve-kyora)
+  - [15. Ciclo de la aplicación: arrancar y salir](#15-ciclo-de-la-aplicación-arrancar-y-salir)
+- [Parte 2 · Parte técnica](#parte-2--parte-técnica)
 - [Cómo leer este documento](#cómo-leer-este-documento)
 - [Módulo 1 · Núcleo de acciones (`core/`)](#módulo-1--núcleo-de-acciones-core)
 - [Módulo 2 · Gestor de ventanas y escritorios (`wm/`)](#módulo-2--gestor-de-ventanas-y-escritorios-wm)
@@ -25,6 +42,57 @@
 - [Módulo 15 · Ciclo de la aplicación (`app.py`, `__main__.py`)](#módulo-15--ciclo-de-la-aplicación-apppy-__main__py)
 - [Pruebas](#pruebas)
 - [Lo que queda fuera de esta versión](#lo-que-queda-fuera-de-esta-versión)
+
+## Parte 1 · Explicación general
+
+Esta parte explica, sin tecnicismos, qué hace cada pieza del escritorio de Kyora en la versión 2. La parte técnica viene después.
+
+### 1. Núcleo de acciones: el panel de botones de Kyora
+Cada función de Kyora tiene un nombre y se llama igual desde el escritorio, los atajos y el móvil. En esta versión puedes elegir qué secciones están encendidas desde Configuración, en lugar de la torre de niveles que había antes. Los atajos de teclado y los comandos viven aquí.
+
+### 2. Gestor de ventanas: el orden de tus ventanas
+Acomoda ventanas en mosaico, hasta tres por escritorio, y permite colocar una ventana en un lugar exacto de la pantalla. Puedes crear y cambiar escritorios virtuales y cambiar de ventana con vista previa.
+
+### 3. Windows y sistema: lo que controlas desde Kyora
+Volumen, Bluetooth, Wi-Fi, brillo, estadísticas del equipo, clima, fondo de pantalla, abrir programas y partes de Windows como tareas o unidades, y apagar, reiniciar o suspender.
+
+### 4. Buscador: encontrar cualquier cosa
+Busca en ventanas, apps, carpetas, archivos y páginas web. Los prefijos `<`, `/` y `@` limitan la búsqueda.
+
+### 5. Explorador de archivos y Server: tus carpetas y el servidor
+Navegas, creas, renombras, mueves y duplicas archivos, y todo lo que borras pasa por la papelera. El panel del Server, que se abre con `Ctrl+Shift+C`, muestra lo que tienes guardado para el móvil; doble clic abre un archivo.
+
+### 6. Chat y Server: mensajes entre la PC y el móvil
+Mandas mensajes y archivos, reintentas los que fallaron y revisas el historial. Ves qué dispositivos están conectados.
+
+### 7. Puente con Claude Code y proyectos
+Cada proyecto de Claude es una carpeta de tu repositorio. Desde el móvil mandas peticiones y la PC las ejecuta, y Kyora te avisa de los permisos que Claude pida.
+
+### 8. Música: listas de YouTube
+Buscas listas, descargas canciones, las mandas al móvil y las reproduces. En la pantalla principal, la columna derecha muestra las listas y lo que suena.
+
+### 9. Notas: textos con formato
+Crear, guardar y borrar notas, con negrita, cursiva, listas y títulos.
+
+### 10. Control por Wi-Fi y del escritorio
+El móvil manda órdenes a la PC de forma segura. Kyora ahora entiende qué ventana tienes enfocada, y si es un navegador o una app concreta, muestra atajos adecuados a esa app. Las televisiones también aparecen en la cuadrícula del control, y puedes presentar tu pantalla en una tele.
+
+### 11. Configuración: elegir cómo funciona Kyora
+Opciones generales, atajos, navegador predeterminado y el área Escritorio, donde eliges las secciones encendidas y las apps que aparecen en la pantalla principal.
+
+### 12. Escritorio de una pantalla: todo en un solo lugar
+Ya no hay niveles ni torres. Todo está en una pantalla: a la izquierda, la fecha, accesos rápidos, el Server y las carpetas; en el centro, un reactor con un holograma que cambia según lo que estés viendo (imágenes, audio, documentos, música o familia); a la derecha, la música y el chat familiar. El fondo de pantalla se ve oscurecido con un efecto de onda suave.
+
+### 13. Familia en la PC: hablar con tu familia desde el escritorio
+Ves a cada persona con sus mensajes sin leer, les escribes, les mandas archivos de hasta 25 MB y abres el mapa para ver dónde están quienes comparten su ubicación. Un mensaje se marca como leído solo cuando el escritorio está a la vista.
+
+### 14. Interfaz general: cómo se ve Kyora
+La pantalla principal, los colores, el estilo de holograma, el efecto de vidrio y los íconos.
+
+### 15. Ciclo de la aplicación: arrancar y salir
+Se abre, se cierra y se reinicia. Tiene salida limpia y salida de emergencia, y un modo de rescate que devuelve la pantalla si algo se queda raro.
+
+## Parte 2 · Parte técnica
 
 ## Cómo leer este documento
 
@@ -432,7 +500,7 @@ Archivos principales: `ui/app.py`, `ui/hud.py`, `ui/bar.py`, `ui/dock.py`, `ui/g
 ## Pruebas
 
 - Carpeta `platform/desktop/tests/` con unos 75 archivos (`pytest`), y calidad con `ruff`.
-- Última medición registrada: 668 pruebas en verde tras la etapa 2 del escritorio (21/12/2026). No se volvieron a correr después de renombrar las carpetas.
+- Última medición: 668 pruebas en verde (21/12/2026), también después de renombrar las carpetas a minúscula.
 
 ## Lo que queda fuera de esta versión
 

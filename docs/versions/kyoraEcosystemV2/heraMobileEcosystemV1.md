@@ -6,6 +6,20 @@
 
 ## Índice
 
+- [Parte 1 · Explicación general](#parte-1--explicación-general)
+  - [1. Entrar a HERA](#1-entrar-a-hera)
+  - [2. Tu chat con el administrador](#2-tu-chat-con-el-administrador)
+  - [3. Inicio: tus accesos](#3-inicio-tus-accesos)
+  - [4. Archivos, fotos y descargas](#4-archivos-fotos-y-descargas)
+  - [5. Música](#5-música)
+  - [6. Recordatorios](#6-recordatorios)
+  - [7. Tu ubicación](#7-tu-ubicación)
+  - [8. Búsqueda](#8-búsqueda)
+  - [9. Televisión](#9-televisión)
+  - [10. Configuración](#10-configuración)
+  - [11. Avisos](#11-avisos)
+  - [12. Administración de cuentas](#12-administración-de-cuentas)
+- [Parte 2 · Parte técnica](#parte-2--parte-técnica)
 - [Cómo leer este documento](#cómo-leer-este-documento)
 - [Módulo 1 · Acceso y cuenta (`ui/login.dart`, `state/heraState.dart`, `data/store.dart`)](#módulo-1--acceso-y-cuenta-uilogindart-stateherastatedart-datastoredart)
 - [Módulo 2 · Hilo de chat (`ui/chat.dart`, `ui/messages.dart`, `state/chat.dart`, `state/messages.dart`)](#módulo-2--hilo-de-chat-uichatdart-uimessagesdart-statechatdart-statemessagesdart)
@@ -22,6 +36,48 @@
 - [Datos en Supabase (`docs/data/hera.sql`)](#datos-en-supabase-docsdataherasql)
 - [Pruebas](#pruebas)
 - [Lo que queda pendiente](#lo-que-queda-pendiente)
+
+## Parte 1 · Explicación general
+
+HERA es la app para la familia y los amigos. Cada persona tiene un solo chat con el administrador. Esta parte explica, sin tecnicismos, qué hace cada parte; la parte técnica viene después.
+
+### 1. Entrar a HERA
+Con tu usuario y contraseña. Si tu cuenta es nueva, el administrador te da un código de 6 dígitos que vence en 72 horas. Después de entrar, HERA funciona aunque no tengas red.
+
+### 2. Tu chat con el administrador
+Escribes mensajes, mandas fotos y archivos de hasta 25 MB, y ves lo que llega en tiempo real. Puedes borrar lo que tú mandaste. El administrador ve todos los chats, con los mensajes sin leer.
+
+### 3. Inicio: tus accesos
+Fichas grandes para ir a tus chats, música, fotos, archivos, búsqueda, recordatorios, la tele y la configuración.
+
+### 4. Archivos, fotos y descargas
+Ves tus archivos y los que te mandaron, los abres, los mueves y los fijas con un PIN si son privados.
+
+### 5. Música
+Escuchas los MP3 de tu teléfono y los que te mandaron por el chat.
+
+### 6. Recordatorios
+Escribes algo y eliges la hora. HERA te avisa con una alarma.
+
+### 7. Tu ubicación
+Puedes compartir dónde estás con el administrador, pausar o dejar de compartir, y borrar tu ubicación cuando quieras.
+
+### 8. Búsqueda
+Buscas en tus mensajes, archivos y fotos.
+
+### 9. Televisión
+Controlas televisores LG y Google TV desde el teléfono, y las enciendes con Wake-on-LAN si están en la misma red. HERA nunca controla la computadora.
+
+### 10. Configuración
+Modo sin conexión, sincronizar solo con Wi-Fi, carpeta de MP3, caché, avisos, PIN para los archivos y cerrar sesión.
+
+### 11. Avisos
+Te avisa de mensajes nuevos si la app está abierta o sonando en segundo plano. No hay notificaciones de Google, así que con la app cerrada no llegan.
+
+### 12. Administración de cuentas
+Lo hace el administrador desde Kyora: crea cuentas, cambia roles, regenera códigos y quita cuentas. Hay un límite de 5 cuentas de visitante.
+
+## Parte 2 · Parte técnica
 
 ## Cómo leer este documento
 

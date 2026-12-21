@@ -7,6 +7,24 @@
 
 ## Índice
 
+- [Parte 1 · Explicación general](#parte-1--explicación-general)
+  - [1. Acceso y cuentas: quién entra](#1-acceso-y-cuentas-quién-entra)
+  - [2. Inicio y estado: cómo está todo de un vistazo](#2-inicio-y-estado-cómo-está-todo-de-un-vistazo)
+  - [3. Chat: escribir a la PC](#3-chat-escribir-a-la-pc)
+  - [4. Contactos: tus personas](#4-contactos-tus-personas)
+  - [5. Música: tus canciones](#5-música-tus-canciones)
+  - [6. Calendario: tu agenda](#6-calendario-tu-agenda)
+  - [7. Notas: tus textos](#7-notas-tus-textos)
+  - [8. Archivos y Server: tus archivos en dos lados](#8-archivos-y-server-tus-archivos-en-dos-lados)
+  - [9. Bóveda de contraseñas: guardar claves con seguridad](#9-bóveda-de-contraseñas-guardar-claves-con-seguridad)
+  - [10. Control del escritorio: manejar la PC desde el móvil](#10-control-del-escritorio-manejar-la-pc-desde-el-móvil)
+  - [11. Configuración: ajustar la app](#11-configuración-ajustar-la-app)
+  - [12. Bloqueo: proteger una app](#12-bloqueo-proteger-una-app)
+  - [13. Avisos: lo que Kyora te avisa](#13-avisos-lo-que-kyora-te-avisa)
+  - [14. Clima y sistema: el tiempo y tu teléfono](#14-clima-y-sistema-el-tiempo-y-tu-teléfono)
+  - [15. Voz: dictar y preguntar la hora](#15-voz-dictar-y-preguntar-la-hora)
+  - [16. Utilidades: piezas que usan todas las pantallas](#16-utilidades-piezas-que-usan-todas-las-pantallas)
+- [Parte 2 · Parte técnica](#parte-2--parte-técnica)
 - [Cómo leer este documento](#cómo-leer-este-documento)
 - [Módulo 1 · Acceso y cuentas (`ui/login_page.dart`, `ui/auth_gate.dart`, `data/account_backend.dart`, `data/role_cache.dart`, `state/users_controller.dart`, `ui/users_panel.dart`)](#módulo-1--acceso-y-cuentas-uilogin_pagedart-uiauth_gatedart-dataaccount_backenddart-datarole_cachedart-stateusers_controllerdart-uiusers_paneldart)
 - [Módulo 2 · Inicio y estado (`ui/mobile_shell.dart`, `ui/status/reactor_panel.dart`, `ui/status/status_icons.dart`, `ui/home/section_badge.dart`, `ui/widgets/app_backdrop.dart`, `ui/widgets/device_shell.dart`, `state/system_controller.dart`, `state/presence_beat.dart`, `state/server_controller.dart`, `data/system_info.dart`, `data/server_stats.dart`)](#módulo-2--inicio-y-estado-uimobile_shelldart-uistatusreactor_paneldart-uistatusstatus_iconsdart-uihomesection_badgedart-uiwidgetsapp_backdropdart-uiwidgetsdevice_shelldart-statesystem_controllerdart-statepresence_beatdart-stateserver_controllerdart-datasystem_infodart-dataserver_statsdart)
@@ -26,6 +44,60 @@
 - [Módulo 16 · Utilidades compartidas (`util/`, `theme.dart`, `config.dart`, `main.dart`)](#módulo-16--utilidades-compartidas-util-themedart-configdart-maindart)
 - [Pruebas](#pruebas)
 - [Lo que queda fuera de esta versión](#lo-que-queda-fuera-de-esta-versión)
+
+## Parte 1 · Explicación general
+
+Esta parte explica, sin tecnicismos, qué hace cada pieza de Kyora Mobile en la versión 1. La parte técnica viene después.
+
+### 1. Acceso y cuentas: quién entra
+Entras con tu usuario y contraseña. Solo el administrador entra a Kyora; la app comprueba que tu cuenta tenga ese rol. Desde aquí también se administran las cuentas de visitante.
+
+### 2. Inicio y estado: cómo está todo de un vistazo
+La pantalla principal muestra el reactor, con la PC y el servidor, y pequeños íconos de conexión, batería y espacio libre. Sabes si la PC está encendida y conectada.
+
+### 3. Chat: escribir a la PC
+Mandas mensajes y archivos. Si no hay red, el mensaje se guarda y sale cuando vuelva la conexión, sin duplicarse. Llega en tiempo real y puedes abrir el historial.
+
+### 4. Contactos: tus personas
+Una lista aparte del chat, con nombres y datos de contacto, que puedes enlazar con una conversación.
+
+### 5. Música: tus canciones
+Reproduces las canciones con controles en la pantalla y en la notificación, aunque salgas de la app. Los álbumes se ven en un disco 3D y puedes marcar favoritas.
+
+### 6. Calendario: tu agenda
+Creas eventos con título, fecha, hora y color. Puedes ver la agenda deslizando entre días o semanas, y Kyora te avisa a la hora que elijas.
+
+### 7. Notas: tus textos
+Las notas se guardan en tu teléfono como «cápsulas» con páginas. Conservas un historial de versiones y puedes subir una nota al servidor.
+
+### 8. Archivos y Server: tus archivos en dos lados
+Puedes ver los archivos del teléfono y los del servidor, subirlos, bajarlos, moverlos y abrir fotos o PDF.
+
+### 9. Bóveda de contraseñas: guardar claves con seguridad
+Las contraseñas se guardan cifradas con una clave maestra que solo tú conoces. Si la olvidas, no hay forma de recuperarlas.
+
+### 10. Control del escritorio: manejar la PC desde el móvil
+Con un teclado curvo y una cuadrícula puedes elegir ventanas, abrir apps, subir el volumen o escribir en la PC. También puedes mandar peticiones a Claude.
+
+### 11. Configuración: ajustar la app
+Activas o apagas gestos, cambias las apps del inicio y eliges qué aparece abajo en la pantalla.
+
+### 12. Bloqueo: proteger una app
+Puedes pedir una clave antes de abrir la app que elijas.
+
+### 13. Avisos: lo que Kyora te avisa
+Los avisos aparecen arriba de la pantalla. Como no hay servicio de notificaciones de Google, con la app cerrada solo llegan los avisos programados.
+
+### 14. Clima y sistema: el tiempo y tu teléfono
+Muestra el clima de tu zona y datos del teléfono, como batería y red.
+
+### 15. Voz: dictar y preguntar la hora
+Puedes dictar texto y pedir la hora en español.
+
+### 16. Utilidades: piezas que usan todas las pantallas
+Dan formato a fechas y tamaños, permiten elegir archivos y ajustan los colores de las carátulas.
+
+## Parte 2 · Parte técnica
 
 ## Cómo leer este documento
 

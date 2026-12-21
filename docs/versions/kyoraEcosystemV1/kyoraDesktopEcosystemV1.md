@@ -7,6 +7,21 @@
 
 ## Índice
 
+- [Parte 1 · Explicación general](#parte-1--explicación-general)
+  - [1. Núcleo de acciones: el panel de botones de Kyora](#1-núcleo-de-acciones-el-panel-de-botones-de-kyora)
+  - [2. Gestor de ventanas: el orden de tus ventanas](#2-gestor-de-ventanas-el-orden-de-tus-ventanas)
+  - [3. Windows y sistema: lo que controlas desde Kyora](#3-windows-y-sistema-lo-que-controlas-desde-kyora)
+  - [4. Buscador: encontrar cualquier cosa](#4-buscador-encontrar-cualquier-cosa)
+  - [5. Explorador de archivos y Server: tus carpetas y tus archivos compartidos](#5-explorador-de-archivos-y-server-tus-carpetas-y-tus-archivos-compartidos)
+  - [6. Chat y Server: mensajes entre la PC y el móvil](#6-chat-y-server-mensajes-entre-la-pc-y-el-móvil)
+  - [7. Puente con Claude Code: hablar con Claude desde el móvil](#7-puente-con-claude-code-hablar-con-claude-desde-el-móvil)
+  - [8. Música: listas de YouTube en tu PC y tu móvil](#8-música-listas-de-youtube-en-tu-pc-y-tu-móvil)
+  - [9. Notas: escribir como en un documento sencillo](#9-notas-escribir-como-en-un-documento-sencillo)
+  - [10. Control por Wi-Fi: el móvil maneja la PC](#10-control-por-wi-fi-el-móvil-maneja-la-pc)
+  - [11. Configuración: elegir cómo funciona Kyora](#11-configuración-elegir-cómo-funciona-kyora)
+  - [12. Interfaz: cómo se ve Kyora](#12-interfaz-cómo-se-ve-kyora)
+  - [13. Ciclo de la aplicación: arrancar y salir sin problemas](#13-ciclo-de-la-aplicación-arrancar-y-salir-sin-problemas)
+- [Parte 2 · Parte técnica](#parte-2--parte-técnica)
 - [Cómo leer este documento](#cómo-leer-este-documento)
 - [Módulo 1 · Núcleo de acciones (`core/`)](#módulo-1--núcleo-de-acciones-core)
 - [Módulo 2 · Gestor de ventanas y escritorios (`wm/`)](#módulo-2--gestor-de-ventanas-y-escritorios-wm)
@@ -23,6 +38,51 @@
 - [Módulo 13 · Ciclo de la aplicación (`app.py`, `__main__.py`)](#módulo-13--ciclo-de-la-aplicación-apppy-__main__py)
 - [Pruebas](#pruebas)
 - [Lo que queda fuera de esta versión](#lo-que-queda-fuera-de-esta-versión)
+
+## Parte 1 · Explicación general
+
+Esta parte explica, sin tecnicismos, qué hace cada pieza del escritorio de Kyora en la versión 1. La parte técnica viene después.
+
+### 1. Núcleo de acciones: el panel de botones de Kyora
+Cada cosa que Kyora puede hacer tiene un nombre, como «subir volumen» o «enviar un mensaje». Así el escritorio, los atajos de teclado y el control desde el móvil usan siempre las mismas órdenes. Si apagas una sección en Configuración, sus órdenes dejan de funcionar. También aquí viven los atajos de teclado, los comandos que aparecen en el buscador y la forma de guardar las notas.
+
+### 2. Gestor de ventanas: el orden de tus ventanas
+Kyora puede acomodar tus ventanas en mosaico, con hasta tres por escritorio. Puedes crear escritorios virtuales, pasar de uno a otro, cerrar, minimizar o mandar una ventana a otro escritorio. Con la vista previa cambias de ventana sin perder de vista lo que haces.
+
+### 3. Windows y sistema: lo que controlas desde Kyora
+Desde Kyora puedes subir o bajar el volumen, encender o apagar el Bluetooth, ver y conectar redes Wi-Fi, cambiar el brillo, ver cuánto procesador y memoria usa la PC, consultar el clima, cambiar el fondo de pantalla, abrir programas y apagar, reiniciar o suspender el equipo.
+
+### 4. Buscador: encontrar cualquier cosa
+Escribes y Kyora busca entre ventanas abiertas, apps, carpetas, archivos y páginas web. Si escribes `<` busca solo apps, `/` solo carpetas y `@` solo archivos. Al elegir un resultado, se abre.
+
+### 5. Explorador de archivos y Server: tus carpetas y tus archivos compartidos
+Puedes navegar por las carpetas de la PC, crear, renombrar, mover y duplicar archivos, y enviarlos a la papelera. Si te equivocas, deshacer revierte la última acción. El Server es el espacio donde guardas archivos para compartirlos con el móvil.
+
+### 6. Chat y Server: mensajes entre la PC y el móvil
+Escribes o mandas un archivo al móvil y Kyora lo guarda primero en su cola local y después lo envía. Si falla la red, se reintenta solo, y no se duplica el mensaje. Puedes ver el historial, abrir archivos recibidos y saber qué dispositivos están conectados.
+
+### 7. Puente con Claude Code: hablar con Claude desde el móvil
+Desde el móvil puedes mandar una petición a Claude que trabaja en la PC. La PC la recoge, la ejecuta y responde. Kyora también te avisa cuando Claude Code necesita una respuesta o un permiso.
+
+### 8. Música: listas de YouTube en tu PC y tu móvil
+Kyora descarga canciones de listas de YouTube y las guarda como MP3. Puedes enviarlas al móvil, y cada canción se sube una sola vez.
+
+### 9. Notas: escribir como en un documento sencillo
+Las notas se guardan como texto con formato (negrita, cursiva, listas, títulos). Cada nota es un archivo aparte, así que se puede abrir en cualquier editor.
+
+### 10. Control por Wi-Fi: el móvil maneja la PC
+Desde el móvil puedes mover el cursor, escribir, cambiar de ventana o subir el volumen, siempre que estén en la misma red y el móvil tenga la clave de emparejamiento. Solo se permiten las órdenes de una lista autorizada.
+
+### 11. Configuración: elegir cómo funciona Kyora
+Aquí cambias opciones, atajos de teclado, el navegador predeterminado y qué secciones están encendidas.
+
+### 12. Interfaz: cómo se ve Kyora
+Es la parte visual: la pantalla principal, los colores (un acento tomado de tu fondo de pantalla), las fuentes y los íconos.
+
+### 13. Ciclo de la aplicación: arrancar y salir sin problemas
+Kyora se abre, se cierra y se reinicia desde aquí. Tiene una salida limpia con `Ctrl+Alt+Q` y una salida de emergencia con `Ctrl+Alt+Shift+Q` por si algo se traba. Si la pantalla queda rara, un script de rescate devuelve la barra y las ventanas.
+
+## Parte 2 · Parte técnica
 
 ## Cómo leer este documento
 
